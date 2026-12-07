@@ -52,12 +52,14 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *, CFStr
     [self.mutablePages removeAllObjects];
     NSString *path = @CC27_LAYOUT_STATE_PATH;
     NSArray *saved = [NSArray arrayWithContentsOfFile:path];
-    if ([saved isKindOfClass:NSArray.class] && saved.count >= 2) {
+    // v0.1.1 expects 4 pages (Favorites / Media / Connectivity / Utilities)
+    if ([saved isKindOfClass:NSArray.class] && saved.count >= 4) {
         for (NSDictionary *pd in saved) {
             if (![pd isKindOfClass:NSDictionary.class]) continue;
             CC27PageModel *page = [CC27PageModel new];
             page.title = [pd[@"title"] isKindOfClass:NSString.class] ? pd[@"title"] : @"页面";
             page.symbolName = [pd[@"symbol"] isKindOfClass:NSString.class] ? pd[@"symbol"] : @"circle.grid.2x2";
+            page.pageKind = (CC27PageKind)[pd[@"pageKind"] integerValue];
             page.tiles = [NSMutableArray array];
             NSArray *tilesArr = pd[@"tiles"];
             if ([tilesArr isKindOfClass:NSArray.class]) {
@@ -80,7 +82,7 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *, CFStr
             }
             [self.mutablePages addObject:page];
         }
-        if (self.mutablePages.count >= 2) return;
+        if (self.mutablePages.count >= 4) return;
     }
     [self buildDefaultPages];
 }
@@ -92,13 +94,23 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *, CFStr
     CC27PageModel *fav = [CC27PageModel new];
     fav.title = @"常用";
     fav.symbolName = @"heart.fill";
+    fav.pageKind = CC27PageKindFavorites;
     fav.tiles = [NSMutableArray array];
     [self.mutablePages addObject:fav];
 
-    // Page 1: Connectivity (independent 27.3 controls missing as standalone tiles on iOS 17)
+    // Page 1: Media (dedicated 27.3 Now Playing page)
+    CC27PageModel *media = [CC27PageModel new];
+    media.title = @"媒体";
+    media.symbolName = @"play.fill";
+    media.pageKind = CC27PageKindMedia;
+    media.tiles = [NSMutableArray array];
+    [self.mutablePages addObject:media];
+
+    // Page 2: Connectivity (full 27.3 independent wireless controls)
     CC27PageModel *conn = [CC27PageModel new];
     conn.title = @"连接";
     conn.symbolName = @"antenna.radiowaves.left.and.right";
+    conn.pageKind = CC27PageKindGrid;
     conn.tiles = [NSMutableArray array];
     const struct { const char *ident; CC27ControlKind kind; CC27GridRect r; } connDefaults[] = {
         { "cc27.airplane",  CC27ControlKindAirplane,  {0, 0, 2, 1} },
@@ -117,16 +129,22 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *, CFStr
     }
     [self.mutablePages addObject:conn];
 
-    // Page 2: Quick Utilities (Low Power, Dark Mode, Orientation Lock, Power)
+    // Page 3: Utilities & Quick Launchers
     CC27PageModel *util = [CC27PageModel new];
     util.title = @"快捷";
     util.symbolName = @"slider.horizontal.3";
+    util.pageKind = CC27PageKindGrid;
     util.tiles = [NSMutableArray array];
     const struct { const char *ident; CC27ControlKind kind; CC27GridRect r; } utilDefaults[] = {
         { "cc27.lowpower",    CC27ControlKindLowPower,        {0, 0, 2, 1} },
         { "cc27.darkmode",    CC27ControlKindDarkMode,        {2, 0, 2, 1} },
         { "cc27.orientation", CC27ControlKindOrientationLock, {0, 1, 2, 1} },
-        { "cc27.power",       CC27ControlKindPowerMenu,       {2, 1, 2, 1} },
+        { "cc27.lock",        CC27ControlKindLockScreen,      {2, 1, 2, 1} },
+        { "cc27.camera",      CC27ControlKindCamera,          {0, 2, 1, 1} },
+        { "cc27.calculator",  CC27ControlKindCalculator,      {1, 2, 1, 1} },
+        { "cc27.timer",       CC27ControlKindTimer,           {2, 2, 1, 1} },
+        { "cc27.settings",    CC27ControlKindSettings,        {3, 2, 1, 1} },
+        { "cc27.power",       CC27ControlKindPowerMenu,       {0, 3, 4, 2} },
     };
     for (const auto &d : utilDefaults) {
         CC27GridTileItem *t = [CC27GridTileItem new];
@@ -170,7 +188,6 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *, CFStr
         return YES;
     }
 
-    // Reflow: find nearest non-overlapping slot on the 4-column grid
     for (uint8_t r = 0; r + rows <= CC27_GRID_MAX_ROWS; ++r) {
         for (uint8_t c = 0; c + cols <= CC27_GRID_COLUMNS; ++c) {
             CC27GridRect slot = { c, r, cols, rows };
@@ -187,6 +204,7 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *, CFStr
 - (BOOL)addControlKind:(CC27ControlKind)kind toPage:(NSUInteger)pageIndex {
     if (pageIndex >= self.mutablePages.count) return NO;
     CC27PageModel *page = self.mutablePages[pageIndex];
+    if (page.pageKind != CC27PageKindGrid) return NO;
     for (uint8_t r = 0; r < CC27_GRID_MAX_ROWS; ++r) {
         for (uint8_t c = 0; c < CC27_GRID_COLUMNS; ++c) {
             CC27GridRect slot = { c, r, 1, 1 };
@@ -239,6 +257,7 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *, CFStr
         [arr addObject:@{
             @"title": p.title ?: @"",
             @"symbol": p.symbolName ?: @"",
+            @"pageKind": @(p.pageKind),
             @"tiles": tiles,
         }];
     }
@@ -273,7 +292,6 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         self.backgroundColor = UIColor.clearColor;
 
         _addGlass = [[CC27GlassSurfaceView alloc] initWithStyle:CC27GlassStyleFrost shape:CC27GlassShapeCircle];
-        _addGlass.backdropGroupName = kCC27GridSharedBackdropGroupName;
         _addButton = [UIButton buttonWithType:UIButtonTypeSystem];
         _addButton.tintColor = UIColor.whiteColor;
         [_addButton setImage:[UIImage systemImageNamed:@"plus"] forState:UIControlStateNormal];
@@ -282,10 +300,9 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         [self addSubview:_addButton];
 
         _powerGlass = [[CC27GlassSurfaceView alloc] initWithStyle:CC27GlassStyleFrost shape:CC27GlassShapeCircle];
-        _powerGlass.backdropGroupName = kCC27GridSharedBackdropGroupName;
         _powerButton = [UIButton buttonWithType:UIButtonTypeSystem];
         _powerButton.tintColor = UIColor.whiteColor;
-        [_powerButton setImage:[CC27ControlActions glyphImageForKind:CC27ControlKindPowerMenu active:NO pointSize:17.0]
+        [_powerButton setImage:[CC27ControlActions glyphImageForKind:CC27ControlKindPowerMenu active:NO pointSize:16.0]
                       forState:UIControlStateNormal];
         [_powerButton insertSubview:_powerGlass atIndex:0];
         UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(cc27_powerLongPressed:)];
@@ -304,11 +321,11 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat btnSize = 36.0;
+    CGFloat btnSize = 34.0;
     CGFloat y = MAX((self.bounds.size.height - btnSize) * 0.5, 0.0);
-    self.addButton.frame = CGRectMake(20.0, y, btnSize, btnSize);
+    self.addButton.frame = CGRectMake(24.0, y, btnSize, btnSize);
     self.addGlass.frame = self.addButton.bounds;
-    self.powerButton.frame = CGRectMake(self.bounds.size.width - 20.0 - btnSize, y, btnSize, btnSize);
+    self.powerButton.frame = CGRectMake(self.bounds.size.width - 24.0 - btnSize, y, btnSize, btnSize);
     self.powerGlass.frame = self.powerButton.bounds;
 }
 
@@ -357,7 +374,6 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
     if (self) {
         _pageButtons = [NSMutableArray array];
         _railGlass = [[CC27GlassSurfaceView alloc] initWithStyle:CC27GlassStyleSubdued shape:CC27GlassShapeCapsule];
-        _railGlass.backdropGroupName = kCC27GridSharedBackdropGroupName;
         [self addSubview:_railGlass];
     }
     return self;
@@ -367,44 +383,35 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
     for (UIButton *b in self.pageButtons) [b removeFromSuperview];
     [self.pageButtons removeAllObjects];
 
-    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:13.0
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:12.0
                                                                                       weight:UIImageSymbolWeightSemibold];
     for (NSUInteger i = 0; i < pages.count; ++i) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
         b.tag = (NSInteger)i;
         UIImage *img = [UIImage systemImageNamed:pages[i].symbolName withConfiguration:cfg];
         [b setImage:img forState:UIControlStateNormal];
+        b.tintColor = (i == self.selectedPageIndex) ? UIColor.whiteColor : [UIColor colorWithWhite:1.0 alpha:0.42];
         [b addTarget:self action:@selector(cc27_pageTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:b];
         [self.pageButtons addObject:b];
     }
-    [self cc27_updateSelectionVisuals];
     [self setNeedsLayout];
 }
 
 - (void)setSelectedPageIndex:(NSUInteger)selectedPageIndex {
     _selectedPageIndex = selectedPageIndex;
-    [self cc27_updateSelectionVisuals];
-}
-
-- (void)cc27_updateSelectionVisuals {
     for (NSUInteger i = 0; i < self.pageButtons.count; ++i) {
-        UIButton *b = self.pageButtons[i];
-        BOOL sel = (i == self.selectedPageIndex);
-        b.tintColor = sel ? UIColor.whiteColor : [UIColor colorWithWhite:1.0 alpha:0.45];
-        b.transform = sel ? CGAffineTransformMakeScale(1.12, 1.12) : CGAffineTransformIdentity;
+        self.pageButtons[i].tintColor = (i == selectedPageIndex) ? UIColor.whiteColor : [UIColor colorWithWhite:1.0 alpha:0.42];
     }
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.railGlass.frame = self.bounds;
-    CGFloat itemH = 30.0;
-    CGFloat totalH = itemH * self.pageButtons.count;
-    CGFloat y = (self.bounds.size.height - totalH) * 0.5;
-    for (UIButton *b in self.pageButtons) {
-        b.frame = CGRectMake(0.0, y, self.bounds.size.width, itemH);
-        y += itemH;
+    CGFloat itemH = 28.0;
+    CGFloat startY = MAX((self.bounds.size.height - itemH * self.pageButtons.count) * 0.5, 4.0);
+    for (NSUInteger i = 0; i < self.pageButtons.count; ++i) {
+        self.pageButtons[i].frame = CGRectMake(0.0, startY + i * itemH, self.bounds.size.width, itemH);
     }
 }
 
@@ -413,16 +420,17 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
 }
 
 - (void)cc27_pageTapped:(UIButton *)sender {
-    self.selectedPageIndex = (NSUInteger)sender.tag;
-    UIImpactFeedbackGenerator *g = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft];
+    NSUInteger idx = (NSUInteger)sender.tag;
+    self.selectedPageIndex = idx;
+    UIImpactFeedbackGenerator *g = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     [g impactOccurred];
-    if (self.onSelectPage) self.onSelectPage(self.selectedPageIndex);
+    if (self.onSelectPage) self.onSelectPage(idx);
 }
 
 @end
 
 // ============================================================================
-// CC27ResizeHandleView: 27.3 Curved Arc Resize Handle (SBHIconResizeHandle)
+// CC27ResizeHandleView: 27.3 Curved Bottom-Right Arc Handle
 // ============================================================================
 
 @interface CC27ResizeHandleView ()
@@ -437,13 +445,12 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         self.backgroundColor = UIColor.clearColor;
         _arcLayer = [CAShapeLayer layer];
         _arcLayer.fillColor = UIColor.clearColor.CGColor;
-        _arcLayer.strokeColor = [UIColor colorWithWhite:1.0 alpha:0.88].CGColor;
-        _arcLayer.lineCap = kCALineCapRound;
-        // Scaled visually from SBHIconResizingSettings (resizeHandleLineWidth = 13pt hit stroke -> 4.5pt visual arc)
+        _arcLayer.strokeColor = [UIColor colorWithWhite:1.0 alpha:0.92].CGColor;
         _arcLayer.lineWidth = 4.5;
+        _arcLayer.lineCap = kCALineCapRound;
         [self.layer addSublayer:_arcLayer];
 
-        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(cc27_pan:)];
+        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(cc27_panned:)];
         [self addGestureRecognizer:pan];
     }
     return self;
@@ -452,21 +459,21 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect b = self.bounds;
-    CGFloat r = MIN(b.size.width, b.size.height) * 0.55;
-    CGPoint center = CGPointMake(b.size.width - r - 4.0, b.size.height - r - 4.0);
-    UIBezierPath *p = [UIBezierPath bezierPathWithArcCenter:center
-                                                     radius:r
-                                                 startAngle:0.12
-                                                   endAngle:(CGFloat)M_PI_2 - 0.12
-                                                  clockwise:YES];
-    self.arcLayer.path = p.CGPath;
+    CGPoint center = CGPointMake(CGRectGetMidX(b) - 4.0, CGRectGetMidY(b) - 4.0);
+    CGFloat radius = MIN(b.size.width, b.size.height) * 0.42;
+    UIBezierPath *path = [UIBezierPath bezierPathWithArcCenter:center
+                                                        radius:radius
+                                                    startAngle:0.15
+                                                      endAngle:M_PI_2 - 0.15
+                                                     clockwise:YES];
+    self.arcLayer.path = path.CGPath;
 }
 
-- (void)cc27_pan:(UIPanGestureRecognizer *)gr {
-    CGPoint t = [gr translationInView:self.superview];
-    BOOL ended = (gr.state == UIGestureRecognizerStateEnded || gr.state == UIGestureRecognizerStateCancelled);
+- (void)cc27_panned:(UIPanGestureRecognizer *)pan {
+    CGPoint t = [pan translationInView:self.superview];
+    BOOL ended = (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled);
     if (ended) {
-        UIImpactFeedbackGenerator *g = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleRigid];
+        UIImpactFeedbackGenerator *g = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
         [g impactOccurredWithIntensity:kCC27ResizeHapticIntensity];
     }
     if (self.onResizeDelta) self.onResizeDelta(t, ended);
@@ -475,7 +482,7 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
 @end
 
 // ============================================================================
-// CC27SecondaryPageOverlayView: Renders Pages 1+ (Connectivity / Utilities)
+// CC27SecondaryPageOverlayView: Full-Page 27.3 Media / Connectivity / Utilities
 // ============================================================================
 
 @interface CC27SecondaryPageOverlayView ()
@@ -483,6 +490,10 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
 @property (nonatomic, strong) NSMutableArray<CC27GlassSurfaceView *> *tileGlassViews;
 @property (nonatomic, strong, nullable) CC27PageModel *currentPage;
 @property (nonatomic, assign) NSUInteger currentPageIndex;
+@property (nonatomic, strong, nullable) UILabel *mediaTitleLabel;
+@property (nonatomic, strong, nullable) UILabel *mediaArtistLabel;
+@property (nonatomic, strong, nullable) UIImageView *mediaArtView;
+@property (nonatomic, strong, nullable) UIButton *mediaPlayBtn;
 @end
 
 @implementation CC27SecondaryPageOverlayView
@@ -490,13 +501,31 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        self.backgroundColor = UIColor.clearColor;
         _tileGlassViews = [NSMutableArray array];
         _scrollView = [[UIScrollView alloc] initWithFrame:frame];
-        _scrollView.alwaysBounceVertical = YES;
         _scrollView.showsVerticalScrollIndicator = NO;
+        _scrollView.alwaysBounceVertical = YES;
         [self addSubview:_scrollView];
+
+        // Support vertical swipe to move cleanly between 27.3 pages
+        UISwipeGestureRecognizer *swipeUp = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(cc27_swipedUp)];
+        swipeUp.direction = UISwipeGestureRecognizerDirectionUp;
+        [self addGestureRecognizer:swipeUp];
+
+        UISwipeGestureRecognizer *swipeDown = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(cc27_swipedDown)];
+        swipeDown.direction = UISwipeGestureRecognizerDirectionDown;
+        [self addGestureRecognizer:swipeDown];
     }
     return self;
+}
+
+- (void)cc27_swipedUp {
+    if (self.onRequestPageStep) self.onRequestPageStep(1);
+}
+
+- (void)cc27_swipedDown {
+    if (self.onRequestPageStep) self.onRequestPageStep(-1);
 }
 
 - (void)layoutSubviews {
@@ -516,21 +545,129 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
     [self cc27_rebuildTiles];
 }
 
+- (void)cc27_buildMediaPage {
+    CGFloat sidePad = 24.0;
+    CGFloat cardW = MAX(self.bounds.size.width - sidePad * 2.0 - 26.0, 220.0);
+    CGFloat cardH = MIN(self.bounds.size.height - 60.0, 390.0);
+    CGRect cardRect = CGRectMake(sidePad, 16.0, cardW, cardH);
+
+    UIView *card = [[UIView alloc] initWithFrame:cardRect];
+    CC27GlassSurfaceView *glass = [[CC27GlassSurfaceView alloc] initWithStyle:CC27CurrentSettings().glassStyle shape:CC27GlassShapeSquircle];
+    glass.frame = card.bounds;
+    [glass applyCornerRadius:34.0 continuous:YES];
+    [card addSubview:glass];
+    [self.tileGlassViews addObject:glass];
+
+    CGFloat artSize = MIN(cardW - 56.0, 180.0);
+    UIImageView *art = [[UIImageView alloc] initWithFrame:CGRectMake((cardW - artSize) * 0.5, 28.0, artSize, artSize)];
+    art.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.12];
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.layer.cornerRadius = 22.0;
+    art.layer.cornerCurve = kCACornerCurveContinuous;
+    art.clipsToBounds = YES;
+    art.tintColor = [UIColor colorWithWhite:1.0 alpha:0.65];
+    art.image = [UIImage systemImageNamed:@"music.note"];
+    [card addSubview:art];
+    self.mediaArtView = art;
+
+    UILabel *titleLbl = [[UILabel alloc] initWithFrame:CGRectMake(24.0, CGRectGetMaxY(art.frame) + 18.0, cardW - 48.0, 26.0)];
+    titleLbl.text = @"正在读取媒体…";
+    titleLbl.textAlignment = NSTextAlignmentCenter;
+    titleLbl.textColor = UIColor.whiteColor;
+    titleLbl.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightBold];
+    [card addSubview:titleLbl];
+    self.mediaTitleLabel = titleLbl;
+
+    UILabel *artistLbl = [[UILabel alloc] initWithFrame:CGRectMake(24.0, CGRectGetMaxY(titleLbl.frame) + 4.0, cardW - 48.0, 20.0)];
+    artistLbl.text = @"";
+    artistLbl.textAlignment = NSTextAlignmentCenter;
+    artistLbl.textColor = [UIColor colorWithWhite:1.0 alpha:0.72];
+    artistLbl.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
+    [card addSubview:artistLbl];
+    self.mediaArtistLabel = artistLbl;
+
+    CGFloat btnY = CGRectGetMaxY(artistLbl.frame) + 22.0;
+    CGFloat btnW = 54.0;
+    CGFloat midX = cardW * 0.5;
+    UIImageSymbolConfiguration *symCfg = [UIImageSymbolConfiguration configurationWithPointSize:24.0 weight:UIImageSymbolWeightBold];
+
+    UIButton *prevBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    prevBtn.frame = CGRectMake(midX - btnW * 1.8, btnY, btnW, btnW);
+    prevBtn.tintColor = UIColor.whiteColor;
+    [prevBtn setImage:[UIImage systemImageNamed:@"backward.fill" withConfiguration:symCfg] forState:UIControlStateNormal];
+    __weak CC27SecondaryPageOverlayView *weakSelf = self;
+    [prevBtn addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+        [CC27ControlActions sendMediaCommand:CC27MediaCommandPreviousTrack];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250000000ll), dispatch_get_main_queue(), ^{ [weakSelf cc27_refreshMediaInfo]; });
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:prevBtn];
+
+    UIButton *playBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    playBtn.frame = CGRectMake(midX - btnW * 0.5, btnY, btnW, btnW);
+    playBtn.tintColor = UIColor.whiteColor;
+    [playBtn setImage:[UIImage systemImageNamed:@"play.fill" withConfiguration:symCfg] forState:UIControlStateNormal];
+    [playBtn addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+        [CC27ControlActions sendMediaCommand:CC27MediaCommandTogglePlayPause];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250000000ll), dispatch_get_main_queue(), ^{ [weakSelf cc27_refreshMediaInfo]; });
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:playBtn];
+    self.mediaPlayBtn = playBtn;
+
+    UIButton *nextBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    nextBtn.frame = CGRectMake(midX + btnW * 0.8, btnY, btnW, btnW);
+    nextBtn.tintColor = UIColor.whiteColor;
+    [nextBtn setImage:[UIImage systemImageNamed:@"forward.fill" withConfiguration:symCfg] forState:UIControlStateNormal];
+    [nextBtn addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+        [CC27ControlActions sendMediaCommand:CC27MediaCommandNextTrack];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250000000ll), dispatch_get_main_queue(), ^{ [weakSelf cc27_refreshMediaInfo]; });
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:nextBtn];
+
+    [self.scrollView addSubview:card];
+    self.scrollView.contentSize = CGSizeMake(self.bounds.size.width, CGRectGetMaxY(cardRect) + 40.0);
+    [self cc27_refreshMediaInfo];
+}
+
+- (void)cc27_refreshMediaInfo {
+    __weak CC27SecondaryPageOverlayView *weakSelf = self;
+    [CC27ControlActions fetchNowPlayingWithCompletion:^(CC27NowPlayingInfo *info) {
+        CC27SecondaryPageOverlayView *s = weakSelf;
+        if (!s) return;
+        s.mediaTitleLabel.text = info.title;
+        s.mediaArtistLabel.text = info.artist;
+        if (info.artwork) {
+            s.mediaArtView.image = info.artwork;
+            s.mediaArtView.contentMode = UIViewContentModeScaleAspectFill;
+        } else {
+            s.mediaArtView.image = [UIImage systemImageNamed:@"music.note"];
+            s.mediaArtView.contentMode = UIViewContentModeCenter;
+        }
+        UIImageSymbolConfiguration *symCfg = [UIImageSymbolConfiguration configurationWithPointSize:24.0 weight:UIImageSymbolWeightBold];
+        [s.mediaPlayBtn setImage:[UIImage systemImageNamed:(info.playing ? @"pause.fill" : @"play.fill") withConfiguration:symCfg]
+                        forState:UIControlStateNormal];
+    }];
+}
+
 - (void)cc27_rebuildTiles {
     for (UIView *v in [self.scrollView.subviews copy]) [v removeFromSuperview];
     [self.tileGlassViews removeAllObjects];
     if (!self.currentPage || CGRectIsEmpty(self.bounds)) return;
 
+    if (self.currentPage.pageKind == CC27PageKindMedia) {
+        [self cc27_buildMediaPage];
+        return;
+    }
+
     CGFloat sidePad = 24.0;
     CGFloat gap = 14.0;
-    CGFloat availW = MAX(self.bounds.size.width - sidePad * 2.0 - 24.0, 200.0);
+    CGFloat availW = MAX(self.bounds.size.width - sidePad * 2.0 - 26.0, 200.0);
     CGFloat cell = floor((availW - gap * (CC27_GRID_COLUMNS - 1)) / (CGFloat)CC27_GRID_COLUMNS);
     CGFloat maxY = 0.0;
 
     for (CC27GridTileItem *item in self.currentPage.tiles) {
         CGRect f = CGRectMake(
             sidePad + item.rect.col * (cell + gap),
-            12.0 + item.rect.row * (cell + gap),
+            16.0 + item.rect.row * (cell + gap),
             item.rect.cols * cell + (item.rect.cols - 1) * gap,
             item.rect.rows * cell + (item.rect.rows - 1) * gap);
         maxY = MAX(maxY, CGRectGetMaxY(f));
@@ -543,7 +680,6 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         UIView *tile = [[UIView alloc] initWithFrame:f];
         CC27GlassSurfaceView *glass = [[CC27GlassSurfaceView alloc] initWithStyle:CC27CurrentSettings().glassStyle shape:shape];
         glass.frame = tile.bounds;
-        glass.backdropGroupName = kCC27GridSharedBackdropGroupName;
         [glass applyCornerRadius:rad continuous:!pill];
         [tile addSubview:glass];
         [self.tileGlassViews addObject:glass];
@@ -552,7 +688,7 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
         btn.frame = tile.bounds;
         btn.tintColor = active ? [CC27ControlActions activeTintForKind:item.controlKind] : UIColor.whiteColor;
-        [btn setImage:[CC27ControlActions glyphImageForKind:item.controlKind active:active pointSize:(item.rect.cols >= 2 && item.rect.rows >= 2 ? 32.0 : 22.0)]
+        [btn setImage:[CC27ControlActions glyphImageForKind:item.controlKind active:active pointSize:(item.rect.cols >= 2 && item.rect.rows >= 2 ? 30.0 : 21.0)]
              forState:UIControlStateNormal];
         if (item.rect.cols >= 2) {
             [btn setTitle:[NSString stringWithFormat:@"  %@", [CC27ControlActions displayTitleForKind:item.controlKind]]
@@ -564,14 +700,13 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         [btn addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
             if (weakSelf.editing) return;
             [CC27ControlActions toggleControl:kind fromPresenter:weakSelf.presenter];
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150000000ll), dispatch_get_main_queue(), ^{
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 180000000ll), dispatch_get_main_queue(), ^{
                 [weakSelf cc27_rebuildTiles];
             });
         }] forControlEvents:UIControlEventTouchUpInside];
         [tile addSubview:btn];
 
         if (self.editing && CC27CurrentSettings().editResizeEnabled) {
-            // 27.3 CCUIEditingSettings pulsing 3.0pt edit border
             CALayer *border = [CALayer layer];
             border.frame = tile.bounds;
             border.cornerRadius = rad;
@@ -587,9 +722,22 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
             [border addAnimation:pulse forKey:@"cc27.editPulse"];
             [tile.layer addSublayer:border];
 
+            // Top-left '-' remove badge
+            UIButton *delBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+            delBtn.frame = CGRectMake(-4.0, -4.0, 24.0, 24.0);
+            delBtn.backgroundColor = [UIColor colorWithWhite:0.92 alpha:0.90];
+            delBtn.tintColor = UIColor.darkGrayColor;
+            delBtn.layer.cornerRadius = 12.0;
+            [delBtn setImage:[UIImage systemImageNamed:@"minus"] forState:UIControlStateNormal];
+            NSString *tileId = item.identifier;
+            [delBtn addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+                [[CC27LayoutStore sharedStore] removeTileWithIdentifier:tileId onPage:weakSelf.currentPageIndex];
+                [weakSelf cc27_rebuildTiles];
+            }] forControlEvents:UIControlEventTouchUpInside];
+            [tile addSubview:delBtn];
+
             // Curved bottom-right resize handle
             CC27ResizeHandleView *handle = [[CC27ResizeHandleView alloc] initWithFrame:CGRectMake(f.size.width - 34.0, f.size.height - 34.0, 34.0, 34.0)];
-            NSString *tileId = item.identifier;
             CC27GridRect curRect = item.rect;
             handle.onResizeDelta = ^(CGPoint delta, BOOL ended) {
                 if (!ended) return;
@@ -610,6 +758,25 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         }
 
         [self.scrollView addSubview:tile];
+    }
+
+    if (self.editing) {
+        UIButton *addMore = [UIButton buttonWithType:UIButtonTypeSystem];
+        addMore.frame = CGRectMake((self.bounds.size.width - 170.0) * 0.5, maxY + 24.0, 170.0, 44.0);
+        addMore.tintColor = UIColor.whiteColor;
+        [addMore setImage:[UIImage systemImageNamed:@"plus.circle.fill"] forState:UIControlStateNormal];
+        [addMore setTitle:@"  添加控制项" forState:UIControlStateNormal];
+        addMore.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
+        CC27GlassSurfaceView *btnGlass = [[CC27GlassSurfaceView alloc] initWithStyle:CC27GlassStyleGallery shape:CC27GlassShapeCapsule];
+        btnGlass.frame = addMore.bounds;
+        [addMore insertSubview:btnGlass atIndex:0];
+        [self.tileGlassViews addObject:btnGlass];
+        __weak CC27SecondaryPageOverlayView *weakSelf = self;
+        [addMore addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+            if (weakSelf.onRequestOpenGallery) weakSelf.onRequestOpenGallery();
+        }] forControlEvents:UIControlEventTouchUpInside];
+        [self.scrollView addSubview:addMore];
+        maxY = CGRectGetMaxY(addMore.frame);
     }
 
     self.scrollView.contentSize = CGSizeMake(self.bounds.size.width, maxY + 48.0);
@@ -636,13 +803,13 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
-        self.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.28];
+        self.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.32];
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissAnimated)];
         tap.cancelsTouchesInView = NO;
         [self addGestureRecognizer:tap];
 
-        CGFloat h = MIN(frame.size.height * 0.56, 460.0);
-        UIView *card = [[UIView alloc] initWithFrame:CGRectMake(14.0, frame.size.height - h - 20.0, frame.size.width - 28.0, h)];
+        CGFloat h = MIN(frame.size.height * 0.60, 500.0);
+        UIView *card = [[UIView alloc] initWithFrame:CGRectMake(14.0, frame.size.height - h - 22.0, frame.size.width - 28.0, h)];
         card.layer.cornerRadius = 32.0;
         card.layer.cornerCurve = kCACornerCurveContinuous;
         card.clipsToBounds = YES;
@@ -663,8 +830,9 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
         [card addSubview:grid];
 
         CGFloat colW = (grid.bounds.size.width - 12.0) * 0.5;
-        CGFloat rowH = 54.0;
-        for (NSInteger k = CC27ControlKindWiFi; k <= CC27ControlKindPowerMenu; ++k) {
+        CGFloat rowH = 50.0;
+        NSInteger rows = (CC27ControlKindCount + 1) / 2;
+        for (NSInteger k = 0; k < CC27ControlKindCount; ++k) {
             NSInteger col = k % 2;
             NSInteger row = k / 2;
             UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -683,7 +851,7 @@ static void CC27ResetLayoutDarwinCallback(CFNotificationCenterRef, void *observe
             }] forControlEvents:UIControlEventTouchUpInside];
             [grid addSubview:b];
         }
-        grid.contentSize = CGSizeMake(grid.bounds.size.width, 5.0 * (rowH + 10.0) + 16.0);
+        grid.contentSize = CGSizeMake(grid.bounds.size.width, rows * (rowH + 10.0) + 16.0);
     }
     return self;
 }

@@ -3,16 +3,17 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
-NSString * const kCC27GridSharedBackdropGroupName = @"CC27Grid.L0";
-
 static const void *kCC27PausedBackdropAssocKey = &kCC27PausedBackdropAssocKey;
+static const void *kCC27HiddenMaterialAssocKey = &kCC27HiddenMaterialAssocKey;
 
-// Forward declarations
+// Forward declarations (every static function declared before first use)
 static NSString *CC27StyleName(CC27GlassStyle style);
 static NSString *CC27ShapeName(CC27GlassShape shape);
-static NSString *CC27FilterNameFor(CC27GlassStyle style, CC27GlassShape shape, BOOL isDark, BOOL refreshBit);
+static NSString *CC27FilterNameFor(CC27GlassStyle style, CC27GlassShape shape, BOOL isDark);
 static BOOL CC27LayerIsBackdrop(CALayer *layer);
+static BOOL CC27ViewIsNativeMaterial(UIView *view);
 static void CC27PauseBackdropLayersRecursive(CALayer *layer, BOOL paused, CALayer *excludeRoot, NSUInteger depth);
+static void CC27SuppressNativeMaterialViewsRecursive(UIView *view, BOOL suppress, UIView *excludeSubtree, NSUInteger depth);
 
 static NSString *CC27StyleName(CC27GlassStyle style) {
     switch (style) {
@@ -28,13 +29,12 @@ static NSString *CC27ShapeName(CC27GlassShape shape) {
     return (shape == CC27GlassShapeSquircle) ? @"squircle" : @"capsule";
 }
 
-static NSString *CC27FilterNameFor(CC27GlassStyle style, CC27GlassShape shape, BOOL isDark, BOOL refreshBit) {
-    return [NSString stringWithFormat:@"%s%@.%@.%@%@",
+static NSString *CC27FilterNameFor(CC27GlassStyle style, CC27GlassShape shape, BOOL isDark) {
+    return [NSString stringWithFormat:@"%s%@.%@.%@",
             CC27_FILTER_PREFIX,
             CC27StyleName(style),
             CC27ShapeName(shape),
-            isDark ? @"dark" : @"light",
-            refreshBit ? @".r" : @""];
+            isDark ? @"dark" : @"light"];
 }
 
 id CC27CreateCAFilterWithType(NSString *filterType) {
@@ -55,8 +55,20 @@ static BOOL CC27LayerIsBackdrop(CALayer *layer) {
     return sBackdropCls != Nil && [layer isKindOfClass:sBackdropCls];
 }
 
+static BOOL CC27ViewIsNativeMaterial(UIView *view) {
+    if (!view || [view isKindOfClass:CC27GlassSurfaceView.class]) return NO;
+    static Class sMTMatCls = Nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        sMTMatCls = NSClassFromString(@"MTMaterialView");
+    });
+    if (sMTMatCls && [view isKindOfClass:sMTMatCls]) return YES;
+    NSString *clsName = NSStringFromClass(view.class);
+    return [clsName containsString:@"MaterialView"] && ![clsName containsString:@"OverlayBackground"];
+}
+
 static void CC27PauseBackdropLayersRecursive(CALayer *layer, BOOL paused, CALayer *excludeRoot, NSUInteger depth) {
-    if (!layer || layer == excludeRoot || depth > 6) return;
+    if (!layer || layer == excludeRoot || depth > 5) return;
     if (CC27LayerIsBackdrop(layer)) {
         SEL setEnabledSel = NSSelectorFromString(@"setEnabled:");
         SEL isEnabledSel = NSSelectorFromString(@"isEnabled");
@@ -80,9 +92,42 @@ static void CC27PauseBackdropLayersRecursive(CALayer *layer, BOOL paused, CALaye
     }
 }
 
+static void CC27SuppressNativeMaterialViewsRecursive(UIView *view, BOOL suppress, UIView *excludeSubtree, NSUInteger depth) {
+    if (!view || view == excludeSubtree || depth > 3) return;
+    if (CC27ViewIsNativeMaterial(view)) {
+        // Only suppress pure background material views (no interactive/label/image foreground children)
+        BOOL hasForeground = NO;
+        for (UIView *child in view.subviews) {
+            if ([child isKindOfClass:UIImageView.class] ||
+                [child isKindOfClass:UILabel.class] ||
+                [child isKindOfClass:UIControl.class]) {
+                hasForeground = YES;
+                break;
+            }
+        }
+        if (!hasForeground) {
+            NSNumber *savedAlpha = objc_getAssociatedObject(view, kCC27HiddenMaterialAssocKey);
+            if (suppress) {
+                if (!savedAlpha) {
+                    objc_setAssociatedObject(view, kCC27HiddenMaterialAssocKey, @(view.alpha), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                if (view.alpha > 0.001) view.alpha = 0.0;
+            } else if (savedAlpha) {
+                view.alpha = savedAlpha.doubleValue;
+                objc_setAssociatedObject(view, kCC27HiddenMaterialAssocKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            CC27PauseBackdropLayersRecursive(view.layer, suppress, excludeSubtree.layer, 0);
+            return;
+        }
+    }
+    for (UIView *sub in [view.subviews copy]) {
+        CC27SuppressNativeMaterialViewsRecursive(sub, suppress, excludeSubtree, depth + 1);
+    }
+}
+
 void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *excludeSubtree) {
     if (!containerView) return;
-    CC27PauseBackdropLayersRecursive(containerView.layer, paused, excludeSubtree.layer, 0);
+    CC27SuppressNativeMaterialViewsRecursive(containerView, paused, excludeSubtree, 0);
 }
 
 @interface CC27GlassSurfaceView ()
@@ -91,7 +136,6 @@ void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *exc
 @property (nonatomic, strong) CALayer *fallbackRimLayer;
 @property (nonatomic, copy, nullable) NSString *appliedFilterName;
 @property (nonatomic, assign) float appliedScale;
-@property (nonatomic, assign) BOOL refreshToggle;
 @property (nonatomic, assign) BOOL usingLiveGlass;
 @end
 
@@ -126,10 +170,39 @@ void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *exc
         CALayer *bd = [[bdCls alloc] init];
         bd.masksToBounds = YES;
         bd.allowsEdgeAntialiasing = YES;
-        SEL setGroupSel = NSSelectorFromString(@"setAllowsInPlaceFiltering:");
+
+        // CRITICAL (proven on iOS 17.2.1):
+        // 1. NEVER share groupName across differently-sized tiles (causes src/dst mismatch & flicker)
+        // 2. marginWidth=0, zoom=0, reducesCaptureBitDepth=NO, ignoresScreenClip=YES keep captures 1:1
+        SEL setGroupSel = NSSelectorFromString(@"setGroupName:");
         if ([bd respondsToSelector:setGroupSel]) {
-            ((void (*)(id, SEL, BOOL))objc_msgSend)(bd, setGroupSel, NO);
+            ((void (*)(id, SEL, id))objc_msgSend)(bd, setGroupSel, nil);
         }
+        SEL setInPlaceSel = NSSelectorFromString(@"setAllowsInPlaceFiltering:");
+        if ([bd respondsToSelector:setInPlaceSel]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(bd, setInPlaceSel, NO);
+        }
+        SEL setMarginSel = NSSelectorFromString(@"setMarginWidth:");
+        if ([bd respondsToSelector:setMarginSel]) {
+            ((void (*)(id, SEL, double))objc_msgSend)(bd, setMarginSel, 0.0);
+        }
+        SEL setZoomSel = NSSelectorFromString(@"setZoom:");
+        if ([bd respondsToSelector:setZoomSel]) {
+            ((void (*)(id, SEL, double))objc_msgSend)(bd, setZoomSel, 0.0);
+        }
+        SEL setBitDepthSel = NSSelectorFromString(@"setReducesCaptureBitDepth:");
+        if ([bd respondsToSelector:setBitDepthSel]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(bd, setBitDepthSel, NO);
+        }
+        SEL setClipSel = NSSelectorFromString(@"setIgnoresScreenClip:");
+        if ([bd respondsToSelector:setClipSel]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(bd, setClipSel, YES);
+        }
+        SEL setAwareSel = NSSelectorFromString(@"setWindowServerAware:");
+        if ([bd respondsToSelector:setAwareSel]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(bd, setAwareSel, YES);
+        }
+
         [self.layer addSublayer:bd];
         _backdropLayer = bd;
     }
@@ -189,30 +262,18 @@ void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *exc
 }
 
 - (void)applyCornerRadius:(CGFloat)radius continuous:(BOOL)continuous {
+    BOOL changed = (fabs(self.customCornerRadius - radius) > 0.25) ||
+                   ((self.glassShape == CC27GlassShapeSquircle) != continuous);
     self.customCornerRadius = radius;
     self.glassShape = continuous ? CC27GlassShapeSquircle : CC27GlassShapeCapsule;
-    [self setNeedsLayout];
-    [self refreshAppearanceAndPerformance];
-}
-
-- (void)setBackdropGroupName:(NSString *)backdropGroupName {
-    if ([_backdropGroupName isEqualToString:backdropGroupName]) return;
-    _backdropGroupName = [backdropGroupName copy];
-    [self cc27_applyGroupName];
+    if (changed) {
+        [self setNeedsLayout];
+        [self refreshAppearanceAndPerformance];
+    }
 }
 
 - (void)prepareForExpansionOrDrag:(BOOL)active {
-    if (_expandedOrDragging == active) return;
     _expandedOrDragging = active;
-    [self cc27_applyGroupName];
-}
-
-- (void)cc27_applyGroupName {
-    if (!self.backdropLayer) return;
-    SEL setGroupSel = NSSelectorFromString(@"setGroupName:");
-    if (![self.backdropLayer respondsToSelector:setGroupSel]) return;
-    NSString *effectiveGroup = self.expandedOrDragging ? nil : self.backdropGroupName;
-    ((void (*)(id, SEL, id))objc_msgSend)(self.backdropLayer, setGroupSel, effectiveGroup);
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
@@ -248,7 +309,6 @@ void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *exc
             ((void (*)(id, SEL, BOOL))objc_msgSend)(self.backdropLayer, setEnabledSel, YES);
         }
 
-        // Apply adaptive backdrop scale (0.35 Eco/Throttled, 0.50 Balanced 120Hz, 0.75 High)
         float targetScale = CC27EffectiveBackdropScale();
         if (fabsf(targetScale - self.appliedScale) > 0.01f) {
             SEL setScaleSel = NSSelectorFromString(@"setScale:");
@@ -260,7 +320,7 @@ void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *exc
 
         CC27GlassStyle activeStyle = (self.glassStyle == CC27GlassStyleGallery || self.glassStyle == CC27GlassStyleSubdued)
             ? self.glassStyle : cfg.glassStyle;
-        NSString *filterName = CC27FilterNameFor(activeStyle, self.glassShape, isDark, self.refreshToggle);
+        NSString *filterName = CC27FilterNameFor(activeStyle, self.glassShape, isDark);
         if (![filterName isEqualToString:self.appliedFilterName] || self.backdropLayer.filters.count == 0) {
             id filter = CC27CreateCAFilterWithType(filterName);
             if (filter) {
@@ -268,7 +328,6 @@ void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *exc
                 self.appliedFilterName = filterName;
             }
         }
-        [self cc27_applyGroupName];
     } else {
         if (self.backdropLayer) {
             self.backdropLayer.hidden = YES;
@@ -280,7 +339,6 @@ void CC27SetNativeBackdropPaused(UIView *containerView, BOOL paused, UIView *exc
         }
         self.appliedFilterName = nil;
         if (cfg.enabled && cfg.glassEnabled) {
-            // Graceful fallback while waiting for Userspace Reboot to load CC27Backboard
             self.fallbackBlurView.hidden = NO;
             self.fallbackRimLayer.hidden = NO;
             self.fallbackRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:(isDark ? 0.24 : 0.40)].CGColor;

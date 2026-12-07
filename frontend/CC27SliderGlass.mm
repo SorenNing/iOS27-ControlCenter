@@ -8,8 +8,9 @@
 
 static const void *kCC27SliderGlassViewKey = &kCC27SliderGlassViewKey;
 static const void *kCC27SliderFillMaskKey  = &kCC27SliderFillMaskKey;
+static const void *kCC27SliderOrigBgAlphaKey = &kCC27SliderOrigBgAlphaKey;
 
-// Forward declarations
+// Forward declarations (every static function declared before first use)
 static void (*gOrigBaseSliderLayout)(id, SEL) = nullptr;
 static void (*gOrigContSliderLayout)(id, SEL) = nullptr;
 static void (*gOrigStepSliderLayout)(id, SEL) = nullptr;
@@ -32,7 +33,6 @@ static UIView *CC27SafeValueView(id obj, NSString *key) {
     }
 }
 
-// Pure GPU circular CALayer mask synchronized in the exact same CATransaction (zero polling lag)
 static void CC27SyncSliderFillCircularMask(UIView *slider, CGRect trackBounds, BOOL enabled) {
     UIView *clipping = CC27SafeValueView(slider, @"valueIndicatorClippingView");
     if (!clipping) clipping = CC27SafeValueView(slider, @"_valueIndicatorClippingView");
@@ -57,7 +57,6 @@ static void CC27SyncSliderFillCircularMask(UIView *slider, CGRect trackBounds, B
     CGRect insetTrack = CGRectInset(trackBounds, kCC27SliderFillBodyInsetPt, kCC27SliderFillBodyInsetPt);
     if (insetTrack.size.width <= 1.0 || insetTrack.size.height <= 1.0) return;
 
-    // Convert track rect into clipping view's coordinate space for exact 0.00px alignment
     CGRect localTrack = [slider convertRect:insetTrack toView:clipping];
     CGFloat trueRadius = MIN(insetTrack.size.width, insetTrack.size.height) * 0.5;
 
@@ -78,8 +77,16 @@ static void CC27ApplySliderGlass(UIView *slider) {
     BOOL active = cfg.enabled && cfg.glassEnabled;
 
     CC27GlassSurfaceView *glass = objc_getAssociatedObject(slider, kCC27SliderGlassViewKey);
+    UIView *trackRef = CC27SafeValueView(slider, @"backgroundView");
     if (!active) {
         if (glass) {
+            if (trackRef) {
+                NSNumber *origA = objc_getAssociatedObject(trackRef, kCC27SliderOrigBgAlphaKey);
+                if (origA) {
+                    trackRef.alpha = origA.doubleValue;
+                    objc_setAssociatedObject(trackRef, kCC27SliderOrigBgAlphaKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+            }
             CC27SetNativeBackdropPaused(slider, NO, glass);
             [glass removeFromSuperview];
             objc_setAssociatedObject(slider, kCC27SliderGlassViewKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -90,12 +97,10 @@ static void CC27ApplySliderGlass(UIView *slider) {
 
     if (!glass) {
         glass = [[CC27GlassSurfaceView alloc] initWithStyle:cfg.glassStyle shape:CC27GlassShapeCapsule];
-        glass.backdropGroupName = kCC27GridSharedBackdropGroupName;
         [slider insertSubview:glass atIndex:0];
         objc_setAssociatedObject(slider, kCC27SliderGlassViewKey, glass, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    UIView *trackRef = CC27SafeValueView(slider, @"backgroundView");
     CGRect trackRect = (trackRef && !CGRectIsEmpty(trackRef.bounds))
         ? [trackRef convertRect:trackRef.bounds toView:slider]
         : slider.bounds;
@@ -112,8 +117,20 @@ static void CC27ApplySliderGlass(UIView *slider) {
         [glass refreshAppearanceAndPerformance];
     }];
 
-    // Pause native slider background blur pass only when live backboardd glass is active
-    CC27SetNativeBackdropPaused(slider, glass.isUsingLiveBackboardGlass, glass);
+    BOOL hideNative = glass.isUsingLiveBackboardGlass;
+    if (trackRef) {
+        NSNumber *origA = objc_getAssociatedObject(trackRef, kCC27SliderOrigBgAlphaKey);
+        if (hideNative) {
+            if (!origA) {
+                objc_setAssociatedObject(trackRef, kCC27SliderOrigBgAlphaKey, @(trackRef.alpha), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            if (trackRef.alpha > 0.001) trackRef.alpha = 0.0;
+        } else if (origA) {
+            trackRef.alpha = origA.doubleValue;
+            objc_setAssociatedObject(trackRef, kCC27SliderOrigBgAlphaKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    CC27SetNativeBackdropPaused(slider, hideNative, glass);
     CC27SyncSliderFillCircularMask(slider, trackRect, YES);
 }
 

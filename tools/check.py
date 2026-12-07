@@ -89,13 +89,32 @@ def check_static_contracts():
                     f"Missing forward declaration in {f.relative_to(ROOT)}: '{name}' called at line {first_use} before definition at line {def_ln}"
                 )
 
-    # Check author/maintainer/package/depends
+    # Check author/maintainer/package/depends and version parity
     ctl = (ROOT / "control").read_text()
     assert "Author: Ning\n" in ctl
     assert "Maintainer: Ning\n" in ctl
     assert "Name: iOS27控制中心\n" in ctl
     assert "Depends: mobilesubstrate, preferenceloader\n" in ctl
-    print(f"OK: {len(src_files)} translation units passed C99 forward-decl & clean-architecture audits")
+    ver_m = re.search(r'^Version:\s*(\S+)', ctl, re.M)
+    assert ver_m, "Missing Version in control"
+    version = ver_m.group(1)
+    assert f'#define CC27_VERSION_STRING        "{version}"' in (ROOT / "common/CC27Protocol.h").read_text()
+    prefs_info = plistlib.loads((ROOT / "prefs/Info.plist").read_bytes())
+    assert prefs_info.get("CFBundleShortVersionString") == version
+    assert prefs_info.get("CFBundleVersion") == version
+
+    # Regression guards for v0.1.0 device bugs:
+    # 1. Preferences crash (ivar shadow + specifierForID recursion)
+    prefs_src = (ROOT / "prefs/CC27PrefsController.mm").read_text()
+    assert "NSArray *_specifiers;" not in prefs_src, "Do not shadow PSListController._specifiers ivar"
+    assert "specifierForID:" not in prefs_src, "Do not call specifierForID: inside specifiers (infinite recursion)"
+    # 2. Cross-size shared backdrop groupName (caused src=[229,504]/dst=[171,171] flicker)
+    for f in sorted(ROOT.glob("frontend/*.mm")) + sorted(ROOT.glob("frontend/*.h")):
+        ftxt = f.read_text()
+        assert "CC27Grid.L0" not in ftxt and "kCC27GridSharedBackdropGroupName" not in ftxt, (
+            f"Shared cross-size backdrop groupName forbidden in {f.relative_to(ROOT)}"
+        )
+    print(f"OK: {len(src_files)} translation units passed C99 forward-decl, version ({version}) & anti-regression audits")
 
 
 def check_cpp_unit_tests():

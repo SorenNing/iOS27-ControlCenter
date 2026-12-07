@@ -1,8 +1,8 @@
 Package: com.ning.ios27controlcenter
 Name: iOS27控制中心
-Version: 0.1.0
+Version: 0.1.1
 Architecture: iphoneos-arm64e
-Description: 完全自包含的 iOS 27.3 控制中心移植：内置单遍低耗 Metal 液态玻璃引擎（无锁路由、共享背景捕获组、原生模糊暂停与发热/录屏自动降档）、27.3 多页自由网格、顶栏画廊/电源键、缩放把手与原生配方素材。
+Description: 完全自包含的 iOS 27.3 控制中心移植：内置单遍低耗 Metal 液态玻璃引擎（无锁路由、独立尺寸自适应防闪烁渲染、原生模糊可逆隐藏与发热/录屏自动降档）、27.3 多页控制中心（常用/媒体/连接/快捷）、顶栏画廊/电源键、缩放把手与原生配方素材。
 Maintainer: Ning
 Author: Ning
 Section: Tweaks

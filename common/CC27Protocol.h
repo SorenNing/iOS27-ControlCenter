@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 // Package identity and versioning
-#define CC27_VERSION_STRING        "0.1.0"
+#define CC27_VERSION_STRING        "0.1.1"
 #define CC27_BUNDLE_ID             "com.ning.ios27controlcenter"
 #define CC27_PREFS_DOMAIN          "com.ning.ios27controlcenter"
 #define CC27_FILTER_PREFIX         "com.ning.cc27."

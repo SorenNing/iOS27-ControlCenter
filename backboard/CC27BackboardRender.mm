@@ -87,7 +87,8 @@ static void RecordRenderTelemetry(bool ok, const char *reason, uint32_t srcW, ui
 static void EnsureParamsMapping(void);
 static bool ReadParamSlot(uint8_t slotIdx, CC27SlotParams &out);
 static void RunStock(const RenderCall &a);
-static bool DimensionMatches(NSUInteger src, NSUInteger dst);
+static bool DimensionCompatible(NSUInteger src, NSUInteger dst);
+static bool IsFullscreenFramebuffer(NSUInteger w, NSUInteger h);
 static bool UsageAllowsRead(MTLTextureUsage usage);
 static bool UsageAllowsRenderTarget(MTLTextureUsage usage);
 static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &route,
@@ -102,7 +103,10 @@ static T ReadMem(const void *base, ptrdiff_t offset) {
 }
 
 static id ReadObj(const void *base, ptrdiff_t offset) {
-    return (__bridge id)ReadMem<void *>(base, offset);
+    if (!base || offset < 0) return nil;
+    uintptr_t raw = ReadMem<uintptr_t>(base, offset);
+    if (raw < 0x10000u) return nil;
+    return (__bridge id)(void *)raw;
 }
 
 static void Log(const char *msg) {
@@ -115,7 +119,6 @@ static void LogError(NSString *prefix, NSError *error) {
 
 static void RecordRenderTelemetry(bool ok, const char *reason, uint32_t srcW, uint32_t srcH,
                                   uint32_t dstW, uint32_t dstH, NSUInteger srcUsage, NSUInteger dstUsage) {
-    // Bounded diagnostic capture: at most 8 successes and 64 failures per backboardd lifetime
     Lock guard(&gDiagLock);
     if (ok) {
         if (gDiagSuccessCount >= 8) return;
@@ -187,14 +190,19 @@ static void RunStock(const RenderCall &a) {
     }
 }
 
-static bool DimensionMatches(NSUInteger src, NSUInteger dst) {
-    if (!src || !dst) return false;
-    // Allow 128px-aligned GPU surfaces while rejecting full-screen framebuffer mismatch
-    return dst >= src ? ((dst - src <= 192) && (dst <= src * 2)) : (src - dst <= 64);
+static bool DimensionCompatible(NSUInteger src, NSUInteger dst) {
+    if (src < 8 || dst < 8) return false;
+    // Accept normal tile-aligned / padded local surfaces while rejecting full-screen framebuffer swaps
+    NSUInteger hi = src > dst ? src : dst;
+    NSUInteger lo = src > dst ? dst : src;
+    return (hi - lo <= 256) || (hi <= lo * 2);
+}
+
+static bool IsFullscreenFramebuffer(NSUInteger w, NSUInteger h) {
+    return (w >= 1000 && h >= 2000) || (w >= 2000 && h >= 1000);
 }
 
 static bool UsageAllowsRead(MTLTextureUsage usage) {
-    // MTLTextureUsageUnknown (0) is Metal's flexible usage on iOS 17.2.1 backboardd
     return (usage == MTLTextureUsageUnknown) || ((usage & MTLTextureUsageShaderRead) != 0);
 }
 
@@ -204,7 +212,8 @@ static bool UsageAllowsRenderTarget(MTLTextureUsage usage) {
 
 static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &route,
                              float scale, float opacity) {
-    const float shortest = fminf(u.resolution.x, u.resolution.y);
+    // Compute optical radii strictly in output tile dimensions (prevents half-arch clipping)
+    const float shortest = fminf(u.outputResolution.x, u.outputResolution.y);
     const float pxPerPt = fmaxf(scale * 2.0f, 0.5f);
     const bool eco = (route.perfTier == CC27PerfTierEco);
     const float dispTierMul = eco ? 0.0f : ((route.perfTier == CC27PerfTierHigh) ? 1.25f : 1.0f);
@@ -238,8 +247,7 @@ static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &rout
         }
     }
 
-    // Tuned iOS 27.3 Liquid Glass zero-IPC presets (Frost / Clear / Subdued / Gallery)
-    u.glassThickness = 20.0f; // Verified 27.3 CASDFGlassDisplacementEffect default
+    u.glassThickness = 20.0f;
     u.bezelWidthPx = fminf(15.0f * pxPerPt, shortest * 0.44f);
     u.radiusPx = (route.shape == CC27GlassShapeSquircle)
         ? fminf(28.0f * pxPerPt, shortest * 0.5f)
@@ -247,7 +255,6 @@ static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &rout
 
     switch (route.style) {
         case CC27GlassStyleClear:
-            // ccui_applyClearGlass: crystal clear lens, zero micro-blur, crisp rim
             u.refractionScale    = 2.15f * route.refractionMul;
             u.dispersionStrength = 1.15f * route.dispersionMul * dispTierMul;
             u.microBlurPx        = 0.0f;
@@ -260,7 +267,6 @@ static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &rout
             break;
 
         case CC27GlassStyleSubdued:
-            // ccui_applySubduedGlass: softer edge, calmer refraction for secondary tiles
             u.refractionScale    = 1.25f * route.refractionMul;
             u.dispersionStrength = 0.45f * route.dispersionMul * dispTierMul;
             u.microBlurPx        = eco ? 0.0f : (1.1f * pxPerPt);
@@ -273,7 +279,6 @@ static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &rout
             break;
 
         case CC27GlassStyleGallery:
-            // ccui_applyGalleryGlass: airy gallery card with soft micro-frost
             u.refractionScale    = 1.55f * route.refractionMul;
             u.dispersionStrength = 0.70f * route.dispersionMul * dispTierMul;
             u.microBlurPx        = eco ? 0.0f : (1.4f * pxPerPt);
@@ -287,7 +292,6 @@ static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &rout
 
         case CC27GlassStyleFrost:
         default:
-            // ccui_applyGlass: signature iOS 27.3 Control Center Liquid Glass
             u.refractionScale    = 1.85f * route.refractionMul;
             u.dispersionStrength = 0.95f * route.dispersionMul * dispTierMul;
             u.microBlurPx        = eco ? 0.0f : (1.25f * pxPerPt);
@@ -302,9 +306,13 @@ static void PopulateUniforms(CC27GlassUniforms &u, const CC27ResolvedRoute &rout
 }
 
 static void ExecuteRender(const RenderCall &a) {
-    if (!gConfigured) return;
+    if (!gConfigured) {
+        RunStock(a);
+        return;
+    }
     const CC27RendererLayout &layout = gBindings.layout;
-    if (layout.commandBufferOffset < 0 || layout.sourceTextureOffset < 0) {
+    if (layout.commandBufferOffset < 0 || layout.sourceTextureOffset < 0 ||
+        layout.contextDestinationOffset < 0 || layout.destinationTextureOffset < 0) {
         RunStock(a);
         return;
     }
@@ -316,41 +324,28 @@ static void ExecuteRender(const RenderCall &a) {
         return;
     }
 
-    id<MTLTexture> preSource = ReadObj(a.surface, layout.sourceTextureOffset);
-    if (!preSource || !preSource.device || !preSource.width || !preSource.height) {
-        RecordRenderTelemetry(false, "pre-source-invalid", 0, 0, 0, 0, 0, 0);
-        RunStock(a);
-        return;
-    }
-    id<MTLDevice> device = preSource.device;
-    if (!CC27RenderEnsureLibrary(device)) {
-        RecordRenderTelemetry(false, "metal-library-unavailable",
-                              (uint32_t)preSource.width, (uint32_t)preSource.height, 0, 0, preSource.usage, 0);
-        RunStock(a);
-        return;
-    }
-
-    // Step 1: Run stock gaussian pass at scale=0 so QuartzCore allocates and binds destination surface
+    // Step 1: Run stock gaussian pass at scale=0 so QuartzCore allocates and binds destination surface.
     RunStock(a);
 
-    if (layout.contextDestinationOffset < 0 || layout.destinationTextureOffset < 0) return;
-
-    // Step 2: Re-read source & destination textures AFTER stock pass (handles iOS 17.2.1 surface swap)
+    // Step 2: Read post-stock source & destination textures (never blit destination -> avoids black tiles).
     id<MTLTexture> source = ReadObj(a.surface, layout.sourceTextureOffset);
     void *destSurface = ReadMem<void *>(a.context, layout.contextDestinationOffset);
-    if (!source || reinterpret_cast<uintptr_t>(destSurface) < 0x10000) {
+    if (!source || reinterpret_cast<uintptr_t>(destSurface) < 0x10000u) {
         RecordRenderTelemetry(false, "post-stock-surface-missing", 0, 0, 0, 0, 0, 0);
         return;
     }
     id<MTLTexture> destination = ReadObj(destSurface, layout.destinationTextureOffset);
-    if (!destination || source.device != device || destination.device != device) {
-        RecordRenderTelemetry(false, "device-mismatch",
+    if (!destination || !source.device || !destination.device ||
+        source.device != destination.device || source == destination ||
+        !source.width || !source.height || !destination.width || !destination.height) {
+        RecordRenderTelemetry(false, "surface-or-device-invalid",
                               (uint32_t)source.width, (uint32_t)source.height,
                               destination ? (uint32_t)destination.width : 0,
                               destination ? (uint32_t)destination.height : 0,
                               source.usage, destination ? destination.usage : 0);
         return;
     }
+    id<MTLDevice> device = source.device;
     if (!UsageAllowsRead(source.usage) || !UsageAllowsRenderTarget(destination.usage)) {
         RecordRenderTelemetry(false, "texture-usage-incompatible",
                               (uint32_t)source.width, (uint32_t)source.height,
@@ -358,9 +353,17 @@ static void ExecuteRender(const RenderCall &a) {
                               source.usage, destination.usage);
         return;
     }
-    if (!DimensionMatches(source.width, destination.width) ||
-        !DimensionMatches(source.height, destination.height)) {
-        RecordRenderTelemetry(false, "dimension-mismatch",
+    if (IsFullscreenFramebuffer(destination.width, destination.height) ||
+        !DimensionCompatible(source.width, destination.width) ||
+        !DimensionCompatible(source.height, destination.height)) {
+        RecordRenderTelemetry(false, "dimension-incompatible",
+                              (uint32_t)source.width, (uint32_t)source.height,
+                              (uint32_t)destination.width, (uint32_t)destination.height,
+                              source.usage, destination.usage);
+        return;
+    }
+    if (!CC27RenderEnsureLibrary(device)) {
+        RecordRenderTelemetry(false, "metal-library-unavailable",
                               (uint32_t)source.width, (uint32_t)source.height,
                               (uint32_t)destination.width, (uint32_t)destination.height,
                               source.usage, destination.usage);
@@ -370,10 +373,18 @@ static void ExecuteRender(const RenderCall &a) {
     if (!gBindings.stopEncoders) return;
     gBindings.stopEncoders(a.context);
 
-    // Step 3: Re-read active MTLCommandBuffer after stopEncoders
     id<MTLCommandBuffer> command = ReadObj(a.context, layout.commandBufferOffset);
-    if (!command) {
+    if (!command || command.device != device) {
         RecordRenderTelemetry(false, "command-buffer-missing",
+                              (uint32_t)source.width, (uint32_t)source.height,
+                              (uint32_t)destination.width, (uint32_t)destination.height,
+                              source.usage, destination.usage);
+        return;
+    }
+    const MTLCommandBufferStatus cmdStatus = command.status;
+    if (cmdStatus != MTLCommandBufferStatusNotEnqueued &&
+        cmdStatus != MTLCommandBufferStatusEnqueued) {
+        RecordRenderTelemetry(false, "command-buffer-already-committed",
                               (uint32_t)source.width, (uint32_t)source.height,
                               (uint32_t)destination.width, (uint32_t)destination.height,
                               source.usage, destination.usage);
@@ -505,12 +516,16 @@ id<MTLRenderPipelineState> CC27RenderPipeline(id<MTLDevice> device, MTLPixelForm
 
 void CC27Render13(void *self, void *filter, uintptr_t opaque2, void *context, float opacity,
                   void *surface, float scale, uintptr_t flags, uintptr_t a, uintptr_t b, uintptr_t c) {
-    RenderCall call{self, filter, opaque2, context, opacity, surface, scale, flags, a, b, c, false, 0.0};
-    ExecuteRender(call);
+    @autoreleasepool {
+        RenderCall call{self, filter, opaque2, context, opacity, surface, scale, flags, a, b, c, false, 0.0};
+        ExecuteRender(call);
+    }
 }
 
 void CC27Render14(void *self, void *filter, uintptr_t opaque2, void *context, float opacity,
                   void *surface, float scale, double d2, uintptr_t a, uintptr_t b, uintptr_t c) {
-    RenderCall call{self, filter, opaque2, context, opacity, surface, scale, 0, a, b, c, true, d2};
-    ExecuteRender(call);
+    @autoreleasepool {
+        RenderCall call{self, filter, opaque2, context, opacity, surface, scale, 0, a, b, c, true, d2};
+        ExecuteRender(call);
+    }
 }

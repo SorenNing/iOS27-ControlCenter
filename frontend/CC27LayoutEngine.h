@@ -5,6 +5,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+typedef NS_ENUM(NSInteger, CC27PageKind) {
+    CC27PageKindFavorites = 0, // Hosts native iOS 17 CC modules wrapped in 27.3 Liquid Glass
+    CC27PageKindMedia     = 1, // Dedicated 27.3 Now Playing full media page
+    CC27PageKindGrid      = 2, // Customizable 4-column free-grid page (Connectivity / Utilities)
+};
+
 @interface CC27GridTileItem : NSObject
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, assign) CC27ControlKind controlKind;
@@ -14,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface CC27PageModel : NSObject
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *symbolName;
+@property (nonatomic, assign) CC27PageKind pageKind;
 @property (nonatomic, strong) NSMutableArray<CC27GridTileItem *> *tiles;
 @end
 
@@ -27,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)save;
 @end
 
-// 27.3 Header Pocket (+ edit/gallery & long-press Power button) in live Liquid Glass
+// 27.3 Header Pocket (+ edit & long-press Power button) in live Liquid Glass
 @interface CC27HeaderOverlayView : UIView
 @property (nonatomic, copy, nullable) void (^onTapAddButton)(void);
 @property (nonatomic, copy, nullable) void (^onTriggerPowerButton)(void);
@@ -43,15 +50,17 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)refreshGlass;
 @end
 
-// 27.3 Curved Arc Resize Handle + Pulsing Edit Border
+// 27.3 Curved Arc Resize Handle
 @interface CC27ResizeHandleView : UIView
 @property (nonatomic, copy, nullable) void (^onResizeDelta)(CGPoint translation, BOOL ended);
 @end
 
-// 27.3 Gallery Glass Sheet + Secondary Pages (Media / Connectivity) Overlay
+// 27.3 Secondary Pages Overlay (Media / Connectivity / Utilities) with vertical page swipe
 @interface CC27SecondaryPageOverlayView : UIView
 @property (nonatomic, weak, nullable) UIViewController *presenter;
 @property (nonatomic, assign) BOOL editing;
+@property (nonatomic, copy, nullable) void (^onRequestOpenGallery)(void);
+@property (nonatomic, copy, nullable) void (^onRequestPageStep)(NSInteger delta);
 - (void)displayPage:(CC27PageModel *)page pageIndex:(NSUInteger)pageIndex;
 - (void)refreshAllGlass;
 @end

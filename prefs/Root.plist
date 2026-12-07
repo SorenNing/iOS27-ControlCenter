@@ -44,7 +44,7 @@
 			<key>label</key>
 			<string>玻璃样式与性能温控</string>
 			<key>footerText</key>
-			<string>均衡档默认 0.50x 共享背景组 + 边缘色散，兼顾 27.3 液态观感与 120Hz 低温流畅。</string>
+			<string>均衡档默认 0.50x 独立防闪烁捕获 + 边缘色散，兼顾 27.3 液态观感与 120Hz 低温流畅。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -278,7 +278,7 @@
 			<key>label</key>
 			<string>维护与关于</string>
 			<key>footerText</key>
-			<string>iOS27控制中心 0.1.0 · 作者：Ning</string>
+			<string>iOS27控制中心 0.1.1 · 作者：Ning</string>
 		</dict>
 		<dict>
 			<key>action</key>

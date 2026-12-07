@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>materialSettingsVersion</key>
+	<integer>2</integer>
+	<key>styles</key>
+	<dict>
+		<key>stroke</key>
+		<string>moduleStroke</string>
+		<key>fill</key>
+		<string>moduleFill</string>
+	</dict>
+	<key>baseMaterial</key>
+	<dict>
+		<key>materialFiltering</key>
+		<dict>
+			<key>blurRadius</key>
+			<integer>3</integer>
+			<key>variableBlurInputMaskName</key>
+			<string>blurgradient</string>
+			<key>blurAtEnd</key>
+			<true/>
+		</dict>
+	</dict>
+</dict>
+</plist>

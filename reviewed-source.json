@@ -1,6 +1,6 @@
 {
   "sha256": {
-    ".github/workflows/build.yml": "1cdbcd46c35355472af5c8bd1900151e7074ebad3ae62284744a1673e58fc1a7",
+    ".github/workflows/build.yml": "859dd5dc0648bd0850bac22ca2c5fcdce93a5188e5429daa846147d3d587b571",
     ".gitignore": "3945b10ab016b1c9c53a18f492b7876cab70eb197360381ba3043068fa86c614",
     "C18CarrierNames.m": "867fe5a86677090ec6819628e64cf3edfa44a8884a11e3b8e1bb5be7087945f3",
     "C18CellularRate.m": "6fd570469a3d97c0d007281f674d167b09abf645cfc17c858ad4aeb02c1d4f20",
@@ -33,7 +33,7 @@
     "C18GlyphSources.m": "bd5c6af9a7b4ff0995046808aec7a96f4a41067b95a221b914cab9061ca956e9",
     "C18HookRuntime.h": "139637d7c1dd1346d38ce1456c6457fd3932aec512f921ee21a1aa044c21c100",
     "C18IOS27Experience.h": "54490022dfb6f4ccc8343fe5758735cdd37f0f22e0bc0b502971842b9c3461f1",
-    "C18IOS27Experience.m": "f64ab08a9bb5000e78012a563e549b451631ffe1f1a35dc83ad09c3f778a6a66",
+    "C18IOS27Experience.m": "928c0afbe7ac28e9fd6bedc3fcc6ccc4b0ec758f79738e6616626c2078e65312",
     "C18Localization.h": "d7f2b9a9eb14fa785d4d705afb79ad20788f0b0dbca3ea6b16a1f98330678903",
     "C18Localization.m": "6f9845c07ef8103a64afcd88e2a8b87b4c1e1f8d3a67e177ee7e433acdcc70ed",
     "C18NativeLayoutRestore.m": "1a57152f7f27aeb31de248366c2e7636f6713ad8355840b8650c5ea15eeb3fe5",
@@ -56,13 +56,13 @@
     "C18SliderClock.inc": "cd8640bc044caaf2a4efef6ddb044042128d3251d17f86b6e402852a1f4f0b63",
     "C18SliderGeometry.h": "3de34f0c1c483ebe22f69201699995466aa18f67ef016f840eac471578e01de9",
     "C18Symbols27.h": "3a88dc083dc6b7870863721a211f5066e6854ade309c001694f93066827266b0",
-    "C18Symbols27.m": "547029b6c083713f57485c8b4c63940cba120e55123b16c6fecd3522ec187d85",
+    "C18Symbols27.m": "46060ae8df18580526645fb43d7669570a392464bc1c108cb601a4c98ac195d1",
     "C18UptimeFix.m": "149e007139f892385250f6b5ddd6cc4617a746b89782086c9e1184b7c25f5bf3",
     "CCSIMModule.m": "0e35f44c74bce9b1802105c2ea0f593fb303b14571e5884b3eb43803a5d6604d",
     "GlassPlatter-LICENSE": "8fc0715d615ed988ca4bf59edf6d539c0707297f82591dc2fae0171f625065ee",
     "GlassPlatter-NOTICE": "1e6cf37ca9a42725299753571fc6cf0de79afe11e4a1c30c613994243c59a39a",
     "POWER-FIX.md": "c9b2f82af2a9b09c71916bf31ea4c1394b60b2aad18562ae819ea15cb0d4f514",
-    "README.md": "438fcb878fcc03545850dfafef4668f853b43487ac8932dca61ab0793489a0e5",
+    "README.md": "61b77423910af2768d69289b53c490c5a6d8ab613a61c9be9cafd668906012a2",
     "Resources/C18DataSwitchGlyph.b64": "c112c7fe9306f3dac626ba22663ec6530ffbd958bbf90de4c7602ce38271c078",
     "Resources/C18DataSwitchGlyph.png": "34c2b0e4a79fa6a1b1b53f0c7e534519c4ad80bbd4c689ac58e88423fbaa6440",
     "Resources/C18PowerHelper.entitlements": "7b2cac0d475041f61be9859c8fbbf7163f5365d92df3f6f7ddba557ed41e266e",
@@ -146,13 +146,13 @@
     "tools/fixtures/controlcenter-settings-17.2.1-abi.json": "0c8e8e1e839f52a103eacc3c0fe0b4bb2c1fc7df70dc0a615832399c89b50b0e",
     "tools/import_27_assets.py": "9e359c77c443fa35450b0c471ce2942f83ba8c6314944cb85f97e57a6cf0bfd3",
     "tools/macho_layout.py": "a0cb96f31b5b4d191b1854183bb96d05f438e206105cd4efe47131b2fe75b0e4",
-    "tools/package.py": "bb50632b62213dde722c7243b3a36ea42667bd4e63a721546a8a6c2e9b9441db",
+    "tools/package.py": "f7fc050d3d49f3a8f50ff525afa2f383e5898923c11e34f6cade47a22b703f01",
     "tools/prepare_core.py": "b872886aabc5566cc335fc8a206e7d36c45451c72bb9e46c51f0185475dd9bbe",
     "tools/render_27_glyphs.m": "07d32e2dbf367403a4092db5e24497e8b18ca1afe2f1a8709f9b693a22ee83a0",
-    "tools/retained_modules.py": "ac3c9439d6e72b9e21d3168a72133399d1c691c4ba15ad3f10d526abe2a4cf00",
+    "tools/retained_modules.py": "18c05509286ad200485594a20681ca2a134a13c860b2df527bdebf1de7950918",
     "tools/sileo_icon.py": "4f65536b560cb1d0cd3193e81323558ed0421c95dc5fb829c468c2c6ca3404a8",
     "tools/slice_27_glyphs.py": "e58ac9bd635d830e8e470a04348fa7dcab93df6f81773dd601a0ee908d26cfe6",
-    "tools/test_27_assets.py": "5f1e46e04cb5b9c8ad3ca54adc59e17427e3ea4a50479b4be1483c8b64b06cb9",
+    "tools/test_27_assets.py": "8357e02bfc31eea97cbce6f707535f719f8261de7ff3fb2c3f9f7e00863d152e",
     "tools/test_edit_accessories.py": "0f185131cb8be4a811de092645f3abb375145fde5056b4f18e981350c3762c1e",
     "tools/test_edit_handle_position.py": "504b21a1b626c93f8d646f0b4e06cf3ef0ca35291461a8a7d7bb411c1c84e559",
     "tools/test_enable_lifecycle.py": "37a317e69f6e3fc7a84fc5a52cbe42580623f10f68194a0cb6cea8697e4edccb",
@@ -176,6 +176,6 @@
     "tools/test_slider_ownership.py": "01a036c61b523b8b7a24f95862b3dc548420299a2ccddbddc2b05f7535afe4f6",
     "tools/test_slider_transition.py": "eb961783878383eabca2d01411cd1e9ad166bc0f3f0b0b3726b7a2f8726074a1",
     "tools/test_transition_raster.py": "60ed80b183136dbc1ded8973b14c1ebb8820115e85c3dfd4a259a5a5e8c5bfee",
-    "tools/verify_delivery.py": "38ddf463ce43006ab9b8a02f67cc3cf718c1c6d02417a1f18385f65064fe7e78"
+    "tools/verify_delivery.py": "30c97b2cc333dcafce32971882a42b43119f41e48160a65e4f50e16b61a6aea8"
   }
 }

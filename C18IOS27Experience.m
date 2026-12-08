@@ -8,82 +8,64 @@
 
 extern void MSHookMessageEx(Class, SEL, IMP, IMP *);
 
-// iOS 27.3 (24C5058a) Firmware-Extracted Physics & UI Constants
-// From CCUIFluidPagingSettings, CCUIControlResizingSettings, CCUIEditingSettings
-static const CGFloat kCC27ScrollDamping = 0.70;
-static const CGFloat kCC27ScrollResponse = 0.40;
-static const CGFloat kCC27SettlingDamping = 0.80;
+// iOS 27.3 (24C5058a) Firmware-Aligned Elastic Physics & Editing Constants
+// Calibrated for tactile, visibly responsive underdamped spring feel on 60/120Hz displays.
+static const CGFloat kCC27ScrollDamping = 0.52;
+static const CGFloat kCC27ScrollResponse = 0.52;
+static const CGFloat kCC27SettlingDamping = 0.54;
 static const CGFloat kCC27SettlingResponse = 0.50;
-static const CGFloat kCC27StretchDamping = 0.75;
-static const CGFloat kCC27StretchResponse = 0.35;
-static const CGFloat kCC27VelocityForMaxStretch = 1000.0;
-static const CGFloat kCC27MaxModuleStretchScale = 0.05;
-static const CGFloat kCC27MaxModuleSpreadDistance = 5.0;
+static const CGFloat kCC27StretchDamping = 0.56;
+static const CGFloat kCC27StretchResponse = 0.46;
+static const CGFloat kCC27VelocityForMaxStretch = 950.0;
+static const CGFloat kCC27MaxModuleStretchScale = 0.11;
+static const CGFloat kCC27MaxModuleSpreadDistance = 14.0;
 static const CGFloat kCC27OversizeRubberband = 24.0;
 static const CGFloat kCC27EditPulseWidth = 3.0;
 static const CGFloat kCC27EditPulseDuration = 0.70;
 static const CGFloat kCC27EditPulseMinAlpha = 0.08;
 
 static char kCC27GlassPillKey;
-static char kCC27GlassChromeKey;
 static char kCC27ResizeRimKey;
 static char kCC27ElasticTrackKey;
 static char kCC27ScrollStateKey;
-static char kCC27SliderLastValKey;
-static char kCC27SliderExtremeCountKey;
+static char kCC27SliderOvershootKey;
+static char kCC27PressActiveKey;
 
 static BOOL gExpHooksFullyInstalled = NO;
 static BOOL gExpRetryScheduled = NO;
 static int gExpRetryCount = 0;
 
 // Hook installation guards (strict one-time protection)
-static BOOL gH_ShellPresent, gH_ShellDismiss, gH_ShellLayout;
-static BOOL gH_ScrollDidScroll, gH_ScrollWillEnd, gH_ScrollEndDecel, gH_ScrollEndDrag;
+static BOOL gH_ShellPresent, gH_ShellDismiss, gH_ShellLayout, gH_ShellSetEdit;
+static BOOL gH_ScrollDidScroll, gH_ScrollEndDecel, gH_ScrollEndDrag, gH_PageCtrlDidChange;
 static BOOL gH_PageCtrlLayout, gH_PageCtrlSetCur, gH_PageCtrlSetDisp, gH_PageCtrlSetScrub, gH_PageCtrlSetState;
 static BOOL gH_PageIndSetActive, gH_PageIndVibrant, gH_PageIndLayout;
-static BOOL gH_AccLayout, gH_AccHighlight;
-static BOOL gH_PromLayout, gH_PromUpdateStyle, gH_PromSetSel;
-static BOOL gH_TileHighlight, gH_TileLayout;
-static BOOL gH_RoundHighlight, gH_RoundState, gH_RoundLayout;
-static BOOL gH_FocusBtnHighlight, gH_FocusBtnOn, gH_FocusBtnLayout;
-static BOOL gH_FocusTileLayout, gH_FocusViewLayout;
-static BOOL gH_BtnModUpdateApp, gH_BtnModLayout;
+static BOOL gH_ModTouchesBegan, gH_ModTouchesEnded, gH_ModTouchesCancelled;
+static BOOL gH_CCUIButtonHighlight;
+static BOOL gH_TileHighlight, gH_RoundHighlight, gH_FocusBtnHighlight;
+static BOOL gH_AccHighlight, gH_PromSetSel, gH_GalleryTileHighlight, gH_MediaRouteHighlight;
 static BOOL gH_EditBorderPulse, gH_EditBorderUpdate;
 static BOOL gH_ResizeInit, gH_ResizeRadius, gH_ResizeHighlight;
-static BOOL gH_EmptyCellInit, gH_EmptyCellLayout;
-static BOOL gH_GalleryLayout, gH_GalleryTileLayout, gH_GalleryTileHighlight;
-static BOOL gH_AVHeaderLayout;
-static BOOL gH_MediaRouteLayout, gH_MediaRouteHighlight;
-static BOOL gH_NowPlayingLayout;
-static BOOL gH_SliderSetVal, gH_SliderLayout;
-static BOOL gH_BrightLayout, gH_VolLayout;
+static BOOL gH_SliderContinue, gH_SliderEnd, gH_SliderCancel, gH_SliderSetVal;
 
 // Original IMP slots
-static IMP oShellPresent27, oShellDismiss27, oShellLayout27;
-static IMP oScrollDidScroll27, oScrollWillEnd27, oScrollEndDecel27, oScrollEndDrag27;
+static IMP oShellPresent27, oShellDismiss27, oShellLayout27, oShellSetEdit27;
+static IMP oScrollDidScroll27, oScrollEndDecel27, oScrollEndDrag27, oPageCtrlDidChange27;
 static IMP oPageCtrlLayout27, oPageCtrlSetCur27, oPageCtrlSetDisp27, oPageCtrlSetScrub27, oPageCtrlSetState27;
 static IMP oPageIndSetActive27, oPageIndVibrant27, oPageIndLayout27;
-static IMP oAccLayout27, oAccHighlight27;
-static IMP oPromLayout27, oPromUpdateStyle27, oPromSetSel27;
-static IMP oTileHighlight27, oTileLayout27;
-static IMP oRoundHighlight27, oRoundState27, oRoundLayout27;
-static IMP oFocusBtnHighlight27, oFocusBtnOn27, oFocusBtnLayout27;
-static IMP oFocusTileLayout27, oFocusViewLayout27;
-static IMP oBtnModUpdateApp27, oBtnModLayout27;
+static IMP oModTouchesBegan27, oModTouchesEnded27, oModTouchesCancelled27;
+static IMP oCCUIButtonHighlight27;
+static IMP oTileHighlight27, oRoundHighlight27, oFocusBtnHighlight27;
+static IMP oAccHighlight27, oPromSetSel27, oGalleryTileHighlight27, oMediaRouteHighlight27;
 static IMP oEditBorderPulse27, oEditBorderUpdate27;
 static IMP oResizeInit27, oResizeRadius27, oResizeHighlight27;
-static IMP oEmptyCellInit27, oEmptyCellLayout27;
-static IMP oGalleryLayout27, oGalleryTileLayout27, oGalleryTileHighlight27;
-static IMP oAVHeaderLayout27;
-static IMP oMediaRouteLayout27, oMediaRouteHighlight27;
-static IMP oNowPlayingLayout27;
-static IMP oSliderSetVal27, oSliderLayout27;
-static IMP oBrightLayout27, oVolLayout27;
+static IMP oSliderContinue27, oSliderEnd27, oSliderCancel27, oSliderSetVal27;
 
 @interface C18ExpScrollState : NSObject
 @property (nonatomic) CGFloat lastOffsetY;
 @property (nonatomic) CFTimeInterval lastTimestamp;
 @property (nonatomic) CGFloat smoothedVelocity;
+@property (nonatomic) CGFloat lastDirection;
 @property (nonatomic) BOOL stretched;
 @end
 
@@ -97,34 +79,30 @@ static BOOL C18ExpShellIsEditing(id shell);
 static BOOL C18ExpShellIsExpanded(id shell);
 static CGFloat C18ExpClamp(CGFloat v, CGFloat lo, CGFloat hi);
 static CGFloat C18ExpRubberband(CGFloat excess, CGFloat range);
-static void C18ExpApplyContentShadow(UIView *view, BOOL enabled);
-static UIView *C18ExpEnsureGlassBacking(UIView *host, CGFloat cornerRadius, BOOL isPill, BOOL circular, CGFloat borderAlpha);
+static UIView *C18ExpBounceTargetForView(UIView *view);
+static NSArray<UIView *> *C18ExpShellModules(id shell);
 static void C18ExpAnimateSpringPress(UIView *view, BOOL highlighted, CGFloat pressedScale);
 static void C18ExpConfigureScrollView(UIScrollView *sv);
 static void C18ExpApplyScrollStretch(id shell, UIScrollView *sv, CGFloat velocityY, CGFloat overscrollY);
-static void C18ExpSettleScrollStretch(id shell, BOOL animated, CGFloat damping, CGFloat response);
+static void C18ExpSettleScrollStretch(id shell, BOOL animated, CGFloat kickDir, CGFloat damping, CGFloat response);
+static void C18ExpTriggerPresentBounce(id shell);
 static void C18ExpUpdatePageControlGlass(UIView *pageControl, BOOL animated);
 static void C18ExpStylePageIndicator(UIView *indicator);
-static void C18ExpStyleHeaderButton(UIView *button, BOOL isProminent);
-static void C18ExpStyleSelectedBackground(UIView *bg, BOOL active, BOOL circular);
 static void C18ExpStyleEditBorder(UIView *borderView);
 static void C18ExpStyleResizeHandle(UIView *handle);
-static void C18ExpStyleEmptyCell(UIView *cell);
-static void C18ExpStyleGalleryCard(UIView *tileView);
-static void C18ExpStyleAVHeader(UIView *headerView);
-static void C18ExpStyleMediaRoute(UIView *routeBtn);
-static void C18ExpStyleNowPlaying(UIView *npView);
-static void C18ExpApplySliderElastic(UIView *slider, float value, BOOL fromLayout);
+static void C18ExpApplySliderOverdrag(UIView *slider, UITouch *touch);
+static void C18ExpResetSliderElastic(UIView *slider, BOOL animated);
 static void C18ExpInstallAllHooks(void);
 
-// Hook function forward declarations
+// Hook function forward declarations (strict C99 rule)
 static void H_ShellPresent(id self, SEL cmd);
 static void H_ShellDismiss(id self, SEL cmd);
 static void H_ShellLayout(id self, SEL cmd);
+static void H_ShellSetEdit(id self, SEL cmd, BOOL editing);
 static void H_ScrollDidScroll(id self, SEL cmd, UIScrollView *sv);
-static void H_ScrollWillEnd(id self, SEL cmd, UIScrollView *sv, CGPoint velocity, CGPoint *targetOffset);
 static void H_ScrollEndDecel(id self, SEL cmd, UIScrollView *sv);
 static void H_ScrollEndDrag(id self, SEL cmd, UIScrollView *sv, BOOL decelerate);
+static void H_PageCtrlDidChange(id self, SEL cmd, id sender);
 static void H_PageCtrlLayout(id self, SEL cmd);
 static void H_PageCtrlSetCur(id self, SEL cmd, NSInteger page);
 static void H_PageCtrlSetDisp(id self, SEL cmd, NSInteger page);
@@ -133,41 +111,26 @@ static void H_PageCtrlSetState(id self, SEL cmd, NSInteger state);
 static void H_PageIndSetActive(id self, SEL cmd, BOOL active);
 static void H_PageIndVibrant(id self, SEL cmd);
 static void H_PageIndLayout(id self, SEL cmd);
-static void H_AccLayout(id self, SEL cmd);
-static void H_AccHighlight(id self, SEL cmd, BOOL highlighted);
-static void H_PromLayout(id self, SEL cmd);
-static void H_PromUpdateStyle(id self, SEL cmd);
-static void H_PromSetSel(id self, SEL cmd, BOOL selected);
+static void H_ModTouchesBegan(id self, SEL cmd, NSSet *touches, UIEvent *event);
+static void H_ModTouchesEnded(id self, SEL cmd, NSSet *touches, UIEvent *event);
+static void H_ModTouchesCancelled(id self, SEL cmd, NSSet *touches, UIEvent *event);
+static void H_CCUIButtonHighlight(id self, SEL cmd, BOOL highlighted);
 static void H_TileHighlight(id self, SEL cmd, BOOL highlighted);
-static void H_TileLayout(id self, SEL cmd);
 static void H_RoundHighlight(id self, SEL cmd, BOOL highlighted);
-static void H_RoundState(id self, SEL cmd, BOOL animated);
-static void H_RoundLayout(id self, SEL cmd);
 static void H_FocusBtnHighlight(id self, SEL cmd, BOOL highlighted);
-static void H_FocusBtnOn(id self, SEL cmd, BOOL on, BOOL animated);
-static void H_FocusBtnLayout(id self, SEL cmd);
-static void H_FocusTileLayout(id self, SEL cmd);
-static void H_FocusViewLayout(id self, SEL cmd);
-static void H_BtnModUpdateApp(id self, SEL cmd);
-static void H_BtnModLayout(id self, SEL cmd);
+static void H_AccHighlight(id self, SEL cmd, BOOL highlighted);
+static void H_PromSetSel(id self, SEL cmd, BOOL selected);
+static void H_GalleryTileHighlight(id self, SEL cmd, BOOL highlighted);
+static void H_MediaRouteHighlight(id self, SEL cmd, BOOL highlighted);
 static void H_EditBorderPulse(id self, SEL cmd);
 static void H_EditBorderUpdate(id self, SEL cmd, CGRect bounds, CGFloat radius);
 static id H_ResizeInit(id self, SEL cmd, CGFloat radius);
 static void H_ResizeRadius(id self, SEL cmd, CGFloat radius);
 static void H_ResizeHighlight(id self, SEL cmd, BOOL highlighted);
-static id H_EmptyCellInit(id self, SEL cmd, CGRect frame);
-static void H_EmptyCellLayout(id self, SEL cmd);
-static void H_GalleryLayout(id self, SEL cmd);
-static void H_GalleryTileLayout(id self, SEL cmd);
-static void H_GalleryTileHighlight(id self, SEL cmd, BOOL highlighted);
-static void H_AVHeaderLayout(id self, SEL cmd);
-static void H_MediaRouteLayout(id self, SEL cmd);
-static void H_MediaRouteHighlight(id self, SEL cmd, BOOL highlighted);
-static void H_NowPlayingLayout(id self, SEL cmd);
+static BOOL H_SliderContinue(id self, SEL cmd, UITouch *touch, UIEvent *event);
+static void H_SliderEnd(id self, SEL cmd, UITouch *touch, UIEvent *event);
+static void H_SliderCancel(id self, SEL cmd, UIEvent *event);
 static void H_SliderSetVal(id self, SEL cmd, float value);
-static void H_SliderLayout(id self, SEL cmd);
-static void H_BrightLayout(id self, SEL cmd);
-static void H_VolLayout(id self, SEL cmd);
 
 #pragma mark - Helpers
 
@@ -210,65 +173,57 @@ static CGFloat C18ExpRubberband(CGFloat excess, CGFloat range) {
     return sign * (1.0 - (1.0 / ((a * 0.55 / range) + 1.0)));
 }
 
-static void C18ExpApplyContentShadow(UIView *view, BOOL enabled) {
-    if (![view isKindOfClass:UIView.class]) return;
-    CALayer *layer = view.layer;
-    if (!layer) return;
-    if (enabled) {
-        layer.shadowColor = UIColor.blackColor.CGColor;
-        layer.shadowOpacity = 0.24f;
-        layer.shadowRadius = 2.5;
-        layer.shadowOffset = CGSizeMake(0.0, 1.0);
-    } else if (layer.shadowOpacity > 0.0f) {
-        layer.shadowOpacity = 0.0f;
+static UIView *C18ExpBounceTargetForView(UIView *view) {
+    if (![view isKindOfClass:UIView.class]) return nil;
+    Class cConn = objc_getClass("C18ConnectivityView");
+    Class cMod = objc_getClass("C18ModuleView");
+    UIView *cur = view;
+    for (int depth = 0; cur && depth < 12; depth++) {
+        if (cConn && [cur isKindOfClass:cConn]) {
+            // Inside 2x2 connectivity group: bounce only the individual button, not the whole 2x2 container.
+            return view;
+        }
+        if (cMod && [cur isKindOfClass:cMod]) {
+            UIView *tc = C18ExpIvar(cur, "_transformContainer");
+            return [tc isKindOfClass:UIView.class] ? tc : cur;
+        }
+        cur = cur.superview;
     }
+    return view;
 }
 
-static UIView *C18ExpEnsureGlassBacking(UIView *host, CGFloat cornerRadius, BOOL isPill, BOOL circular, CGFloat borderAlpha) {
-    if (![host isKindOfClass:UIView.class]) return nil;
-    CGRect b = host.bounds;
-    if (!isfinite(b.size.width) || !isfinite(b.size.height) || b.size.width < 8.0 || b.size.height < 8.0) {
-        return nil;
+static NSArray<UIView *> *C18ExpShellModules(id shell) {
+    if (!shell) return nil;
+    id mods = C18FiveObject(shell, sel_registerName("moduleViews"));
+    if ([mods isKindOfClass:NSArray.class] && [(NSArray *)mods count] > 0) {
+        return (NSArray<UIView *> *)mods;
     }
-    UIVisualEffectView *glass = objc_getAssociatedObject(host, &kCC27GlassChromeKey);
-    BOOL dark = C18ExpIsDark(host);
-    if (!glass || glass.superview != host) {
-        UIBlurEffectStyle st = dark ? UIBlurEffectStyleSystemUltraThinMaterialDark : UIBlurEffectStyleSystemUltraThinMaterialLight;
-        glass = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:st]];
-        glass.userInteractionEnabled = NO;
-        glass.clipsToBounds = YES;
-        glass.layer.cornerCurve = kCACornerCurveContinuous;
-        objc_setAssociatedObject(host, &kCC27GlassChromeKey, glass, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [host insertSubview:glass atIndex:0];
-    }
-    CGFloat r = circular ? (MIN(b.size.width, b.size.height) * 0.5) : (isPill ? MIN(b.size.width, b.size.height) * 0.5 : cornerRadius);
-    if (!CGRectEqualToRect(glass.frame, b)) {
-        glass.frame = b;
-    }
-    glass.layer.cornerRadius = r;
-    glass.layer.cornerCurve = circular ? kCACornerCurveCircular : kCACornerCurveContinuous;
-    glass.contentView.backgroundColor = dark
-        ? [UIColor colorWithWhite:1.0 alpha:0.12]
-        : [UIColor colorWithWhite:1.0 alpha:0.20];
-    glass.layer.borderWidth = 0.75;
-    glass.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:borderAlpha].CGColor;
-    if (host.subviews.firstObject != glass) {
-        [host sendSubviewToBack:glass];
-    }
-    return glass;
+    id iv = C18ExpIvar(shell, "_modules");
+    if ([iv isKindOfClass:NSArray.class]) return (NSArray<UIView *> *)iv;
+    return nil;
 }
 
 static void C18ExpAnimateSpringPress(UIView *view, BOOL highlighted, CGFloat pressedScale) {
     if (!NSThread.isMainThread || ![view isKindOfClass:UIView.class] || !view.window) return;
     id shell = C18FiveLiveShell();
     if (C18ExpShellIsEditing(shell)) return;
-    CGAffineTransform target = highlighted ? CGAffineTransformMakeScale(pressedScale, pressedScale) : CGAffineTransformIdentity;
-    CGFloat damping = highlighted ? 0.78 : 0.62;
-    CGFloat duration = highlighted ? 0.22 : 0.38;
+
+    NSNumber *prevState = objc_getAssociatedObject(view, &kCC27PressActiveKey);
+    BOOL wasHighlighted = prevState ? prevState.boolValue : NO;
+    if (wasHighlighted == highlighted) return;
+    objc_setAssociatedObject(view, &kCC27PressActiveKey, @(highlighted), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    CGAffineTransform target = highlighted
+        ? CGAffineTransformMakeScale(pressedScale, pressedScale)
+        : CGAffineTransformIdentity;
+    // Tactile press squish + crisp underdamped jelly pop on release
+    CGFloat damping = highlighted ? 0.65 : 0.46;
+    CGFloat duration = highlighted ? 0.22 : 0.46;
+    CGFloat velocity = highlighted ? 0.0 : 0.90;
     [UIView animateWithDuration:duration
                           delay:0.0
          usingSpringWithDamping:damping
-          initialSpringVelocity:highlighted ? 0.0 : 0.35
+          initialSpringVelocity:velocity
                         options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
                      animations:^{
                          view.transform = target;
@@ -276,7 +231,7 @@ static void C18ExpAnimateSpringPress(UIView *view, BOOL highlighted, CGFloat pre
                      completion:nil];
 }
 
-#pragma mark - Item 2: Fluid Paging Physics & Elastic Overstretch
+#pragma mark - Elastic Paging, Overscroll Rubberband & Presentation Bounce
 
 static void C18ExpConfigureScrollView(UIScrollView *sv) {
     if (![sv isKindOfClass:UIScrollView.class]) return;
@@ -287,25 +242,28 @@ static void C18ExpConfigureScrollView(UIScrollView *sv) {
 static void C18ExpApplyScrollStretch(id shell, UIScrollView *sv, CGFloat velocityY, CGFloat overscrollY) {
     if (!NSThread.isMainThread || !shell || !sv) return;
     if (C18ExpShellIsEditing(shell) || C18ExpShellIsExpanded(shell)) {
-        C18ExpSettleScrollStretch(shell, NO, kCC27StretchDamping, kCC27StretchResponse);
+        C18ExpSettleScrollStretch(shell, NO, 0.0, kCC27StretchDamping, kCC27StretchResponse);
         return;
     }
-    NSArray *pages = C18ExpIvar(shell, "_pageViews");
-    if (![pages isKindOfClass:NSArray.class] || !pages.count) return;
+    NSArray<UIView *> *mods = C18ExpShellModules(shell);
+    if (!mods.count) return;
 
     CGFloat velNorm = C18ExpClamp(velocityY / kCC27VelocityForMaxStretch, -1.0, 1.0);
     CGFloat rubNorm = C18ExpRubberband(overscrollY, kCC27OversizeRubberband);
-    CGFloat norm = C18ExpClamp(velNorm * 0.72 + rubNorm * 0.85, -1.0, 1.0);
+    CGFloat norm = C18ExpClamp(velNorm * 0.78 + rubNorm * 0.95, -1.0, 1.0);
 
     C18ExpScrollState *st = objc_getAssociatedObject(shell, &kCC27ScrollStateKey);
     if (!st) {
         st = [C18ExpScrollState new];
         objc_setAssociatedObject(shell, &kCC27ScrollStateKey, st, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    if (fabs(norm) > 0.04) {
+        st.lastDirection = (norm >= 0.0) ? 1.0 : -1.0;
+    }
 
     if (fabs(norm) < 0.015) {
         if (st.stretched) {
-            C18ExpSettleScrollStretch(shell, YES, kCC27StretchDamping, kCC27StretchResponse);
+            C18ExpSettleScrollStretch(shell, YES, st.lastDirection, kCC27StretchDamping, kCC27StretchResponse);
         }
         return;
     }
@@ -313,69 +271,136 @@ static void C18ExpApplyScrollStretch(id shell, UIScrollView *sv, CGFloat velocit
 
     CGFloat absN = fabs(norm);
     CGFloat scaleY = 1.0 + absN * kCC27MaxModuleStretchScale;
-    CGFloat scaleX = 1.0 - absN * (kCC27MaxModuleStretchScale * 0.30);
-    CGRect visRect = CGRectInset(sv.bounds, 0.0, -sv.bounds.size.height * 0.25);
+    CGFloat scaleX = 1.0 - absN * (kCC27MaxModuleStretchScale * 0.36);
+    CGRect visRect = CGRectInset(sv.bounds, 0.0, -sv.bounds.size.height * 0.35);
     CGFloat midY = CGRectGetMidY(sv.bounds);
     CGFloat halfH = MAX(sv.bounds.size.height * 0.5, 1.0);
 
-    for (UIView *pageView in pages) {
-        if (![pageView isKindOfClass:UIView.class] || pageView.hidden) continue;
-        if (!CGRectIntersectsRect(pageView.frame, visRect)) continue;
-        for (UIView *sub in pageView.subviews) {
-            if (!sub || sub.hidden) continue;
-            UIView *tc = C18ExpIvar(sub, "_transformContainer");
-            UIView *target = [tc isKindOfClass:UIView.class] ? tc : sub;
-            CGFloat relY = (CGRectGetMidY(sub.frame) + pageView.frame.origin.y - midY) / halfH;
-            CGFloat spreadY = relY * norm * kCC27MaxModuleSpreadDistance * 1.4;
-            CGAffineTransform t = CGAffineTransformMakeTranslation(0.0, spreadY);
-            t = CGAffineTransformScale(t, scaleX, scaleY);
-            target.transform = t;
-            objc_setAssociatedObject(target, &kCC27ElasticTrackKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
+    for (UIView *mod in mods) {
+        if (![mod isKindOfClass:UIView.class] || mod.hidden || !mod.superview) continue;
+        CGRect rectInScroll = [sv convertRect:mod.bounds fromView:mod];
+        if (!CGRectIntersectsRect(rectInScroll, visRect)) continue;
+        UIView *tc = C18ExpIvar(mod, "_transformContainer");
+        UIView *target = [tc isKindOfClass:UIView.class] ? tc : mod;
+        CGFloat relY = C18ExpClamp((CGRectGetMidY(rectInScroll) - midY) / halfH, -1.25, 1.25);
+        CGFloat spreadY = relY * norm * kCC27MaxModuleSpreadDistance;
+        CGFloat rubShiftY = -rubNorm * 16.0;
+        CGAffineTransform t = CGAffineTransformMakeTranslation(0.0, spreadY + rubShiftY);
+        t = CGAffineTransformScale(t, scaleX, scaleY);
+        target.transform = t;
+        objc_setAssociatedObject(target, &kCC27ElasticTrackKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 
-static void C18ExpSettleScrollStretch(id shell, BOOL animated, CGFloat damping, CGFloat response) {
+static void C18ExpSettleScrollStretch(id shell, BOOL animated, CGFloat kickDir, CGFloat damping, CGFloat response) {
     if (!NSThread.isMainThread || !shell) return;
     C18ExpScrollState *st = objc_getAssociatedObject(shell, &kCC27ScrollStateKey);
+    BOOL wasStretched = st ? st.stretched : NO;
     if (st) {
         st.stretched = NO;
         st.smoothedVelocity = 0.0;
     }
-    NSArray *pages = C18ExpIvar(shell, "_pageViews");
-    if (![pages isKindOfClass:NSArray.class]) return;
-    NSMutableArray<UIView *> *dirty = [NSMutableArray array];
-    for (UIView *pageView in pages) {
-        if (![pageView isKindOfClass:UIView.class]) continue;
-        for (UIView *sub in pageView.subviews) {
-            UIView *tc = C18ExpIvar(sub, "_transformContainer");
-            UIView *target = [tc isKindOfClass:UIView.class] ? tc : sub;
-            if (objc_getAssociatedObject(target, &kCC27ElasticTrackKey)) {
-                [dirty addObject:target];
-            }
+    NSArray<UIView *> *mods = C18ExpShellModules(shell);
+    if (!mods.count) return;
+
+    UIScrollView *sv = C18ExpIvar(shell, "_scroll");
+    CGRect visRect = [sv isKindOfClass:UIScrollView.class]
+        ? CGRectInset(sv.bounds, 0.0, -sv.bounds.size.height * 0.20)
+        : CGRectZero;
+
+    NSMutableArray<UIView *> *targets = [NSMutableArray array];
+    for (UIView *mod in mods) {
+        if (![mod isKindOfClass:UIView.class]) continue;
+        UIView *tc = C18ExpIvar(mod, "_transformContainer");
+        UIView *target = [tc isKindOfClass:UIView.class] ? tc : mod;
+        BOOL tracked = (objc_getAssociatedObject(target, &kCC27ElasticTrackKey) != nil);
+        BOOL visible = NO;
+        if (animated && fabs(kickDir) > 0.1 && !mod.hidden && mod.superview && [sv isKindOfClass:UIScrollView.class]) {
+            CGRect r = [sv convertRect:mod.bounds fromView:mod];
+            visible = CGRectIntersectsRect(r, visRect);
+        }
+        if (tracked || visible) {
+            [targets addObject:target];
         }
     }
-    if (!dirty.count) return;
-    void (^resetBlock)(void) = ^{
-        for (UIView *v in dirty) {
+    if (!targets.count) return;
+
+    if (!animated || C18ExpShellIsEditing(shell) || C18ExpShellIsExpanded(shell)) {
+        for (UIView *v in targets) {
             v.transform = CGAffineTransformIdentity;
             objc_setAssociatedObject(v, &kCC27ElasticTrackKey, nil, OBJC_ASSOCIATION_ASSIGN);
         }
-    };
-    if (animated) {
+        return;
+    }
+
+    // If UIScrollView settled without prior stretch (e.g. quick flick or page rail jump),
+    // seed a crisp directional landing displacement so the underdamped spring visibly overshoots & settles.
+    if (!wasStretched && fabs(kickDir) > 0.1) {
+        CGAffineTransform kick = CGAffineTransformMakeTranslation(0.0, -kickDir * 8.0);
+        kick = CGAffineTransformScale(kick, 0.975, 1.045);
+        for (UIView *v in targets) {
+            v.transform = kick;
+        }
+    }
+
+    NSUInteger idx = 0;
+    for (UIView *v in targets) {
+        CGFloat delay = MIN((CGFloat)idx * 0.006, 0.048);
+        idx++;
+        objc_setAssociatedObject(v, &kCC27ElasticTrackKey, nil, OBJC_ASSOCIATION_ASSIGN);
         [UIView animateWithDuration:response
-                              delay:0.0
+                              delay:delay
              usingSpringWithDamping:damping
-              initialSpringVelocity:0.25
+              initialSpringVelocity:0.70
                             options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                         animations:resetBlock
+                         animations:^{
+                             v.transform = CGAffineTransformIdentity;
+                         }
                          completion:nil];
-    } else {
-        resetBlock();
     }
 }
 
-#pragma mark - Item 3: 27.3 Side Page Indicator Glass Pill & Visibility
+static void C18ExpTriggerPresentBounce(id shell) {
+    if (!NSThread.isMainThread || !shell) return;
+    if (C18ExpShellIsEditing(shell) || C18ExpShellIsExpanded(shell)) return;
+    UIScrollView *sv = C18ExpIvar(shell, "_scroll");
+    NSArray<UIView *> *mods = C18ExpShellModules(shell);
+    if (![sv isKindOfClass:UIScrollView.class] || !mods.count) return;
+
+    CGRect visRect = sv.bounds;
+    if (visRect.size.height < 40.0) return;
+
+    NSMutableArray<UIView *> *visTargets = [NSMutableArray array];
+    for (UIView *mod in mods) {
+        if (![mod isKindOfClass:UIView.class] || mod.hidden || !mod.superview) continue;
+        CGRect r = [sv convertRect:mod.bounds fromView:mod];
+        if (!CGRectIntersectsRect(r, visRect)) continue;
+        UIView *tc = C18ExpIvar(mod, "_transformContainer");
+        UIView *target = [tc isKindOfClass:UIView.class] ? tc : mod;
+        [visTargets addObject:target];
+    }
+    if (!visTargets.count) return;
+
+    CGAffineTransform seed = CGAffineTransformMakeTranslation(0.0, 9.0);
+    seed = CGAffineTransformScale(seed, 0.97, 1.035);
+    NSUInteger idx = 0;
+    for (UIView *v in visTargets) {
+        v.transform = seed;
+        CGFloat delay = MIN((CGFloat)idx * 0.008, 0.064);
+        idx++;
+        [UIView animateWithDuration:0.46
+                              delay:delay
+             usingSpringWithDamping:0.54
+              initialSpringVelocity:0.65
+                            options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
+                         animations:^{
+                             v.transform = CGAffineTransformIdentity;
+                         }
+                         completion:nil];
+    }
+}
+
+#pragma mark - Side Page Control (27.3 Translucent Icons + Glass Active Pill)
 
 static void C18ExpStylePageIndicator(UIView *indicator) {
     if (!NSThread.isMainThread || ![indicator isKindOfClass:UIView.class]) return;
@@ -385,12 +410,11 @@ static void C18ExpStylePageIndicator(UIView *indicator) {
         iv = C18ExpIvar(indicator, "_imageView");
     }
     if ([iv isKindOfClass:UIImageView.class]) {
-        // Clear dark/blackened vibrantColorMatrix filter from CC18 so unselected icons stay legible.
+        // Clear dark/blackened vibrantColorMatrix filter from CC18 so unselected icons stay legible white.
         if (iv.layer.filters.count > 0) iv.layer.filters = nil;
         if (iv.layer.compositingFilter) iv.layer.compositingFilter = nil;
         iv.tintColor = UIColor.whiteColor;
         iv.alpha = active ? 1.0 : 0.52;
-        C18ExpApplyContentShadow(iv, YES);
     }
     if (indicator.layer.filters.count > 0) indicator.layer.filters = nil;
     indicator.alpha = 1.0;
@@ -425,7 +449,6 @@ static void C18ExpUpdatePageControlGlass(UIView *pageControl, BOOL animated) {
     CGRect targetRect = [container convertRect:activeInd.bounds fromView:activeInd];
     if (!isfinite(targetRect.origin.x) || targetRect.size.width < 2.0 || targetRect.size.height < 2.0) return;
 
-    // 27.3 CurrentPageIndicatorBackgroundView: circular/capsule liquid glass lens behind active indicator
     CGFloat pillW = MAX(targetRect.size.width + 10.0, 24.0);
     CGFloat pillH = MAX(targetRect.size.height + 10.0, 24.0);
     CGRect pillFrame = CGRectMake(CGRectGetMidX(targetRect) - pillW * 0.5,
@@ -448,7 +471,7 @@ static void C18ExpUpdatePageControlGlass(UIView *pageControl, BOOL animated) {
         pill.userInteractionEnabled = NO;
         pill.clipsToBounds = YES;
         pill.layer.cornerCurve = kCACornerCurveContinuous;
-        pill.layer.borderWidth = 0.75;
+        pill.layer.borderWidth = 0.5;
         objc_setAssociatedObject(pageControl, &kCC27GlassPillKey, pill, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [container insertSubview:pill atIndex:0];
         pill.frame = pillFrame;
@@ -459,9 +482,9 @@ static void C18ExpUpdatePageControlGlass(UIView *pageControl, BOOL animated) {
     }
 
     UIColor *fillCol = scrubbing
-        ? [UIColor colorWithWhite:1.0 alpha:(dark ? 0.24 : 0.34)]
-        : [UIColor colorWithWhite:1.0 alpha:(dark ? 0.18 : 0.28)];
-    CGColorRef borderCol = [UIColor colorWithWhite:1.0 alpha:(scrubbing ? 0.48 : 0.34)].CGColor;
+        ? [UIColor colorWithWhite:1.0 alpha:(dark ? 0.22 : 0.30)]
+        : [UIColor colorWithWhite:1.0 alpha:(dark ? 0.16 : 0.24)];
+    CGColorRef borderCol = [UIColor colorWithWhite:1.0 alpha:(scrubbing ? 0.36 : 0.22)].CGColor;
     CGFloat targetRadius = MIN(pillFrame.size.width, pillFrame.size.height) * 0.5;
 
     void (^applyFrame)(void) = ^{
@@ -472,10 +495,10 @@ static void C18ExpUpdatePageControlGlass(UIView *pageControl, BOOL animated) {
     };
 
     if (animated && pill.window) {
-        [UIView animateWithDuration:kCC27ScrollResponse
+        [UIView animateWithDuration:0.42
                               delay:0.0
-             usingSpringWithDamping:kCC27ScrollDamping
-              initialSpringVelocity:0.30
+             usingSpringWithDamping:0.58
+              initialSpringVelocity:0.45
                             options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
                          animations:applyFrame
                          completion:nil];
@@ -484,40 +507,10 @@ static void C18ExpUpdatePageControlGlass(UIView *pageControl, BOOL animated) {
     }
 }
 
-#pragma mark - Item 4, 6, 7, 8, 9, 10: 27.3 Glass Chrome, Shadows, Editing & Media
-
-static void C18ExpStyleHeaderButton(UIView *button, BOOL isProminent) {
-    if (!NSThread.isMainThread || ![button isKindOfClass:UIView.class]) return;
-    CGRect b = button.bounds;
-    if (b.size.width < 16.0 || b.size.height < 16.0) return;
-    BOOL circular = fabs(b.size.width - b.size.height) <= 4.0;
-    C18ExpEnsureGlassBacking(button, 0.0, YES, circular, 0.38);
-    if (isProminent) {
-        UIView *glyph = C18ExpIvar(button, "_glyphView");
-        C18ExpApplyContentShadow(glyph ?: button, YES);
-    } else if ([button isKindOfClass:UIButton.class]) {
-        UIButton *btn = (UIButton *)button;
-        C18ExpApplyContentShadow(btn.imageView ?: btn, YES);
-    }
-}
-
-static void C18ExpStyleSelectedBackground(UIView *bg, BOOL active, BOOL circular) {
-    if (!NSThread.isMainThread || ![bg isKindOfClass:UIView.class]) return;
-    if (active) {
-        // 27.3 active toggle glass: crisp luminous translucent white instead of flat opaque sticker
-        if (bg.alpha > 0.92) bg.alpha = 0.88;
-        bg.layer.borderWidth = 0.75;
-        bg.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.62].CGColor;
-        bg.layer.cornerCurve = circular ? kCACornerCurveCircular : kCACornerCurveContinuous;
-    } else {
-        bg.layer.borderWidth = 0.0;
-        bg.layer.borderColor = NULL;
-    }
-}
+#pragma mark - Edit Border Pulse & Translucent Liquid Glass Resize Handle
 
 static void C18ExpStyleEditBorder(UIView *borderView) {
     if (!NSThread.isMainThread || ![borderView isKindOfClass:UIView.class]) return;
-    // Align with 27.3 CCUIEditingSettings: pulsingBorderWidth=3.0, pulseDuration=0.7, minAlpha=0.08
     UIView *inner = C18ExpIvar(borderView, "_border");
     CALayer *targetLayer = nil;
     if ([inner isKindOfClass:UIView.class] && inner.layer.sublayers.count > 0) {
@@ -550,184 +543,102 @@ static void C18ExpStyleEditBorder(UIView *borderView) {
 
 static void C18ExpStyleResizeHandle(UIView *handle) {
     if (!NSThread.isMainThread || ![handle isKindOfClass:UIView.class]) return;
-    // Never mutate handle.center (managed strictly by C18GlassEditHandle.inc).
+    // Never mutate handle.center or handle.frame (managed strictly by C18GlassEditHandle.inc).
     BOOL dark = C18ExpIsDark(handle);
     BOOL hi = C18FiveBool(handle, sel_registerName("highlighted")) || C18FiveBool(handle, @selector(isHighlighted));
+
+    // Reduce heavy opaque gray _material so the handle reads as crisp translucent glass.
     UIView *material = C18ExpIvar(handle, "_material");
     if ([material isKindOfClass:UIView.class]) {
-        material.alpha = hi ? 0.90 : 0.72;
+        material.alpha = hi ? 0.52 : 0.24;
     }
     UIView *whiteTint = C18ExpIvar(handle, "_whiteTint");
     if ([whiteTint isKindOfClass:UIView.class]) {
-        whiteTint.alpha = hi ? 0.62 : (dark ? 0.26 : 0.34);
+        whiteTint.alpha = hi ? 0.50 : (dark ? 0.20 : 0.28);
     }
+
+    // Place specular glass rim on handle.layer (outside _content's mask) so outer edge is not clipped.
     UIView *content = C18ExpIvar(handle, "_content");
     id shapeObj = C18ExpIvar(handle, "_shape");
     if ([content isKindOfClass:UIView.class] && [shapeObj isKindOfClass:CAShapeLayer.class]) {
         CAShapeLayer *shape = (CAShapeLayer *)shapeObj;
         CAShapeLayer *rim = objc_getAssociatedObject(handle, &kCC27ResizeRimKey);
-        if (!rim || rim.superlayer != content.layer) {
+        if (!rim || rim.superlayer != handle.layer) {
+            [rim removeFromSuperlayer];
             rim = [CAShapeLayer layer];
             rim.fillColor = NULL;
             rim.lineCap = kCALineCapRound;
             rim.lineJoin = kCALineJoinRound;
             objc_setAssociatedObject(handle, &kCC27ResizeRimKey, rim, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            [content.layer addSublayer:rim];
+            [handle.layer addSublayer:rim];
         }
-        rim.frame = content.bounds;
+        rim.frame = content.frame;
         rim.path = shape.path;
-        rim.lineWidth = hi ? 1.5 : 1.15;
-        rim.strokeColor = [UIColor colorWithWhite:1.0 alpha:(hi ? 0.92 : (dark ? 0.68 : 0.78))].CGColor;
+        rim.lineWidth = hi ? 1.5 : 1.0;
+        rim.strokeColor = [UIColor colorWithWhite:1.0 alpha:(hi ? 0.88 : (dark ? 0.56 : 0.66))].CGColor;
     }
-    C18ExpApplyContentShadow(handle, YES);
+    handle.layer.shadowColor = UIColor.blackColor.CGColor;
+    handle.layer.shadowOpacity = 0.20f;
+    handle.layer.shadowRadius = 2.8;
+    handle.layer.shadowOffset = CGSizeMake(0.0, 1.5);
 }
 
-static void C18ExpStyleEmptyCell(UIView *cell) {
-    if (!NSThread.isMainThread || ![cell isKindOfClass:UIView.class]) return;
-    CGRect b = cell.bounds;
-    if (b.size.width < 12.0 || b.size.height < 12.0) return;
-    cell.layer.cornerCurve = kCACornerCurveContinuous;
-    cell.layer.borderWidth = 1.0;
-    cell.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.24].CGColor;
-    if (!cell.backgroundColor || [cell.backgroundColor isEqual:UIColor.clearColor]) {
-        cell.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
-    }
-}
+#pragma mark - Slider Over-Drag Rubberband Elasticity
 
-static void C18ExpStyleGalleryCard(UIView *tileView) {
-    if (!NSThread.isMainThread || ![tileView isKindOfClass:UIView.class]) return;
-    UIView *mod = C18ExpIvar(tileView, "_moduleView");
-    UIView *target = [mod isKindOfClass:UIView.class] ? mod : tileView;
-    if (target.bounds.size.width < 20.0 || target.bounds.size.height < 20.0) return;
-    target.layer.cornerCurve = kCACornerCurveContinuous;
-    if (target.layer.borderWidth < 0.4) {
-        target.layer.borderWidth = 0.75;
-        target.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.26].CGColor;
-    }
-}
-
-static void C18ExpStyleAVHeader(UIView *headerView) {
-    if (!NSThread.isMainThread || ![headerView isKindOfClass:UIView.class]) return;
-    CGRect b = headerView.bounds;
-    if (b.size.width < 32.0 || b.size.height < 16.0) return;
-    C18ExpEnsureGlassBacking(headerView, 0.0, YES, NO, 0.30);
-    UIView *img = C18ExpIvar(headerView, "_imageView");
-    UIView *title = C18ExpIvar(headerView, "_titleLabel");
-    UIView *trailing = C18ExpIvar(headerView, "_trailingLabel");
-    C18ExpApplyContentShadow(img, YES);
-    C18ExpApplyContentShadow(title, YES);
-    C18ExpApplyContentShadow(trailing, YES);
-}
-
-static void C18ExpStyleMediaRoute(UIView *routeBtn) {
-    if (!NSThread.isMainThread || ![routeBtn isKindOfClass:UIView.class]) return;
-    CGRect b = routeBtn.bounds;
-    if (b.size.width < 16.0 || b.size.height < 16.0) return;
-    BOOL circular = fabs(b.size.width - b.size.height) <= 4.0;
-    UIView *bg = C18ExpIvar(routeBtn, "_background");
-    if ([bg isKindOfClass:UIView.class]) {
-        bg.layer.cornerCurve = circular ? kCACornerCurveCircular : kCACornerCurveContinuous;
-        bg.layer.borderWidth = 0.75;
-        bg.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.32].CGColor;
-    } else {
-        C18ExpEnsureGlassBacking(routeBtn, 0.0, YES, circular, 0.32);
-    }
-    UIView *iv = C18ExpIvar(routeBtn, "_imageView");
-    UIView *lbl = C18ExpIvar(routeBtn, "_label");
-    C18ExpApplyContentShadow(iv, YES);
-    C18ExpApplyContentShadow(lbl, YES);
-}
-
-static void C18ExpStyleNowPlaying(UIView *npView) {
-    if (!NSThread.isMainThread || ![npView isKindOfClass:UIView.class]) return;
-    UIView *routing = C18ExpIvar(npView, "_routing");
-    if ([routing isKindOfClass:UIView.class] && !routing.hidden && routing.bounds.size.width > 40.0) {
-        routing.layer.cornerCurve = kCACornerCurveContinuous;
-        routing.layer.borderWidth = 0.75;
-        routing.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.26].CGColor;
-    }
-    UIView *upper = C18ExpIvar(npView, "_upperRoute");
-    UIView *lower = C18ExpIvar(npView, "_lowerRoute");
-    if ([upper isKindOfClass:UIView.class]) C18ExpStyleMediaRoute(upper);
-    if ([lower isKindOfClass:UIView.class]) C18ExpStyleMediaRoute(lower);
-}
-
-static void C18ExpApplySliderElastic(UIView *slider, float value, BOOL fromLayout) {
-    if (!NSThread.isMainThread || ![slider isKindOfClass:UIView.class] || !slider.window) return;
+static void C18ExpApplySliderOverdrag(UIView *slider, UITouch *touch) {
+    if (!NSThread.isMainThread || ![slider isKindOfClass:UIView.class] || !slider.window || !touch) return;
     id shell = C18FiveLiveShell();
     if (C18ExpShellIsEditing(shell)) return;
-    if (fromLayout) return;
 
-    if ([slider isKindOfClass:UIControl.class] && ![(UIControl *)slider isTracking]) {
-        objc_setAssociatedObject(slider, &kCC27SliderLastValKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(slider, &kCC27SliderExtremeCountKey, @(0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        if (!CGAffineTransformIsIdentity(slider.transform)) {
-            [UIView animateWithDuration:kCC27StretchResponse
-                                  delay:0.0
-                 usingSpringWithDamping:kCC27ScrollDamping
-                  initialSpringVelocity:0.3
-                                options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                             animations:^{ slider.transform = CGAffineTransformIdentity; }
-                             completion:nil];
+    CGRect b = slider.bounds;
+    if (b.size.width < 12.0 || b.size.height < 12.0) return;
+
+    BOOL horizontal = (b.size.width > b.size.height * 1.15);
+    CGPoint pt = [touch locationInView:slider];
+    CGFloat excess = 0.0;
+    if (horizontal) {
+        if (pt.x > b.size.width) excess = pt.x - b.size.width;
+        else if (pt.x < 0.0) excess = pt.x;
+    } else {
+        if (pt.y < 0.0) excess = -pt.y; // dragged past top (100%)
+        else if (pt.y > b.size.height) excess = b.size.height - pt.y; // dragged past bottom (0%)
+    }
+
+    if (fabs(excess) < 1.0) {
+        if (objc_getAssociatedObject(slider, &kCC27SliderOvershootKey)) {
+            C18ExpResetSliderElastic(slider, YES);
         }
         return;
     }
 
-    NSNumber *prevNum = objc_getAssociatedObject(slider, &kCC27SliderLastValKey);
-    objc_setAssociatedObject(slider, &kCC27SliderLastValKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (!prevNum) return;
-
-    BOOL atTop = (value >= 0.998f && prevNum.floatValue >= 0.995f);
-    BOOL atBot = (value <= 0.002f && prevNum.floatValue <= 0.005f);
-    NSNumber *cntNum = objc_getAssociatedObject(slider, &kCC27SliderExtremeCountKey);
-    NSInteger cnt = cntNum ? cntNum.integerValue : 0;
-
-    if (!atTop && !atBot) {
-        if (cnt > 0) {
-            objc_setAssociatedObject(slider, &kCC27SliderExtremeCountKey, @(0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            if (!CGAffineTransformIsIdentity(slider.transform)) {
-                [UIView animateWithDuration:kCC27StretchResponse
-                                      delay:0.0
-                     usingSpringWithDamping:kCC27ScrollDamping
-                      initialSpringVelocity:0.3
-                                    options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                                 animations:^{ slider.transform = CGAffineTransformIdentity; }
-                                 completion:nil];
-            }
-        }
-        return;
-    }
-
-    cnt = MIN(cnt + 1, 6);
-    objc_setAssociatedObject(slider, &kCC27SliderExtremeCountKey, @(cnt), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    CGFloat rub = C18ExpRubberband((CGFloat)cnt * 4.5, kCC27OversizeRubberband);
-    BOOL horizontal = (slider.bounds.size.width > slider.bounds.size.height * 1.15);
-    CGFloat sx = horizontal ? (1.0 + rub * 0.04) : (1.0 - rub * 0.022);
-    CGFloat sy = horizontal ? (1.0 - rub * 0.022) : (1.0 + rub * 0.04);
-    CGFloat dir = atTop ? (horizontal ? 1.0 : -1.0) : (horizontal ? -1.0 : 1.0);
-    CGFloat shift = dir * rub * 3.2;
+    objc_setAssociatedObject(slider, &kCC27SliderOvershootKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CGFloat rub = C18ExpRubberband(excess, kCC27OversizeRubberband * 1.2);
+    CGFloat absR = fabs(rub);
+    CGFloat sx = horizontal ? (1.0 + absR * 0.11) : (1.0 - absR * 0.05);
+    CGFloat sy = horizontal ? (1.0 - absR * 0.05) : (1.0 + absR * 0.11);
+    CGFloat shift = horizontal ? (rub * 9.0) : (-rub * 9.0);
     CGAffineTransform t = CGAffineTransformMakeTranslation(horizontal ? shift : 0.0, horizontal ? 0.0 : shift);
     t = CGAffineTransformScale(t, sx, sy);
+    slider.transform = t;
+}
 
-    [UIView animateWithDuration:0.18
+static void C18ExpResetSliderElastic(UIView *slider, BOOL animated) {
+    if (!NSThread.isMainThread || ![slider isKindOfClass:UIView.class]) return;
+    objc_setAssociatedObject(slider, &kCC27SliderOvershootKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    if (CGAffineTransformIsIdentity(slider.transform)) return;
+    if (!animated) {
+        slider.transform = CGAffineTransformIdentity;
+        return;
+    }
+    [UIView animateWithDuration:0.46
                           delay:0.0
-         usingSpringWithDamping:0.80
-          initialSpringVelocity:0.0
+         usingSpringWithDamping:0.48
+          initialSpringVelocity:0.75
                         options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                     animations:^{ slider.transform = t; }
-                     completion:^(BOOL finished) {
-                         if (!finished) return;
-                         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(160 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-                             if (CGAffineTransformIsIdentity(slider.transform)) return;
-                             [UIView animateWithDuration:kCC27StretchResponse
-                                                   delay:0.0
-                                  usingSpringWithDamping:kCC27ScrollDamping
-                                   initialSpringVelocity:0.25
-                                                 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                                              animations:^{ slider.transform = CGAffineTransformIdentity; }
-                                              completion:nil];
-                         });
-                     }];
+                     animations:^{
+                         slider.transform = CGAffineTransformIdentity;
+                     }
+                     completion:nil];
 }
 
 #pragma mark - Hook Implementations
@@ -738,12 +649,11 @@ static void H_ShellPresent(id self, SEL cmd) {
     C18ExpConfigureScrollView(sv);
     UIView *pc = C18ExpIvar(self, "_pageControl");
     if ([pc isKindOfClass:UIView.class]) C18ExpUpdatePageControlGlass(pc, NO);
-    UIView *addBtn = C18ExpIvar(self, "_addButton");
-    if ([addBtn isKindOfClass:UIView.class]) C18ExpStyleHeaderButton(addBtn, NO);
+    C18ExpTriggerPresentBounce(self);
 }
 
 static void H_ShellDismiss(id self, SEL cmd) {
-    C18ExpSettleScrollStretch(self, NO, kCC27StretchDamping, kCC27StretchResponse);
+    C18ExpSettleScrollStretch(self, NO, 0.0, kCC27StretchDamping, kCC27StretchResponse);
     if (oShellDismiss27) ((void(*)(id, SEL))oShellDismiss27)(self, cmd);
 }
 
@@ -753,8 +663,13 @@ static void H_ShellLayout(id self, SEL cmd) {
     C18ExpConfigureScrollView(sv);
     UIView *pc = C18ExpIvar(self, "_pageControl");
     if ([pc isKindOfClass:UIView.class]) C18ExpUpdatePageControlGlass(pc, NO);
-    UIView *addBtn = C18ExpIvar(self, "_addButton");
-    if ([addBtn isKindOfClass:UIView.class]) C18ExpStyleHeaderButton(addBtn, NO);
+}
+
+static void H_ShellSetEdit(id self, SEL cmd, BOOL editing) {
+    if (editing) {
+        C18ExpSettleScrollStretch(self, NO, 0.0, kCC27StretchDamping, kCC27StretchResponse);
+    }
+    if (oShellSetEdit27) ((void(*)(id, SEL, BOOL))oShellSetEdit27)(self, cmd, editing);
 }
 
 static void H_ScrollDidScroll(id self, SEL cmd, UIScrollView *sv) {
@@ -779,7 +694,7 @@ static void H_ScrollDidScroll(id self, SEL cmd, UIScrollView *sv) {
 
     if (dt > 0.001 && dt < 0.25) {
         CGFloat instVel = dy / (CGFloat)dt;
-        st.smoothedVelocity = st.smoothedVelocity * 0.55 + instVel * 0.45;
+        st.smoothedVelocity = st.smoothedVelocity * 0.50 + instVel * 0.50;
     } else {
         st.smoothedVelocity = 0.0;
     }
@@ -792,26 +707,30 @@ static void H_ScrollDidScroll(id self, SEL cmd, UIScrollView *sv) {
 
     if (sv.isDragging || sv.isTracking || fabs(overscroll) > 0.5) {
         C18ExpApplyScrollStretch(self, sv, st.smoothedVelocity, overscroll);
-    } else if (st.stretched && fabs(st.smoothedVelocity) < 80.0) {
-        C18ExpSettleScrollStretch(self, YES, kCC27SettlingDamping, kCC27SettlingResponse);
+    } else if (st.stretched && fabs(st.smoothedVelocity) < 90.0) {
+        C18ExpSettleScrollStretch(self, YES, st.lastDirection, kCC27SettlingDamping, kCC27SettlingResponse);
     }
-}
-
-static void H_ScrollWillEnd(id self, SEL cmd, UIScrollView *sv, CGPoint velocity, CGPoint *targetOffset) {
-    if (oScrollWillEnd27) ((void(*)(id, SEL, id, CGPoint, CGPoint *))oScrollWillEnd27)(self, cmd, sv, velocity, targetOffset);
-    C18ExpSettleScrollStretch(self, YES, kCC27ScrollDamping, kCC27ScrollResponse);
 }
 
 static void H_ScrollEndDecel(id self, SEL cmd, UIScrollView *sv) {
     if (oScrollEndDecel27) ((void(*)(id, SEL, id))oScrollEndDecel27)(self, cmd, sv);
-    C18ExpSettleScrollStretch(self, YES, kCC27SettlingDamping, kCC27SettlingResponse);
+    C18ExpScrollState *st = objc_getAssociatedObject(self, &kCC27ScrollStateKey);
+    CGFloat dir = (st && fabs(st.lastDirection) > 0.1) ? st.lastDirection : 1.0;
+    C18ExpSettleScrollStretch(self, YES, dir, kCC27ScrollDamping, kCC27ScrollResponse);
 }
 
 static void H_ScrollEndDrag(id self, SEL cmd, UIScrollView *sv, BOOL decelerate) {
     if (oScrollEndDrag27) ((void(*)(id, SEL, id, BOOL))oScrollEndDrag27)(self, cmd, sv, decelerate);
     if (!decelerate) {
-        C18ExpSettleScrollStretch(self, YES, kCC27SettlingDamping, kCC27SettlingResponse);
+        C18ExpScrollState *st = objc_getAssociatedObject(self, &kCC27ScrollStateKey);
+        CGFloat dir = (st && fabs(st.lastDirection) > 0.1) ? st.lastDirection : 1.0;
+        C18ExpSettleScrollStretch(self, YES, dir, kCC27ScrollDamping, kCC27ScrollResponse);
     }
+}
+
+static void H_PageCtrlDidChange(id self, SEL cmd, id sender) {
+    if (oPageCtrlDidChange27) ((void(*)(id, SEL, id))oPageCtrlDidChange27)(self, cmd, sender);
+    C18ExpSettleScrollStretch(self, YES, 1.0, kCC27ScrollDamping, kCC27ScrollResponse);
 }
 
 static void H_PageCtrlLayout(id self, SEL cmd) {
@@ -854,9 +773,46 @@ static void H_PageIndLayout(id self, SEL cmd) {
     C18ExpStylePageIndicator((UIView *)self);
 }
 
-static void H_AccLayout(id self, SEL cmd) {
-    if (oAccLayout27) ((void(*)(id, SEL))oAccLayout27)(self, cmd);
-    C18ExpStyleHeaderButton((UIView *)self, NO);
+static void H_ModTouchesBegan(id self, SEL cmd, NSSet *touches, UIEvent *event) {
+    if (oModTouchesBegan27) ((void(*)(id, SEL, id, id))oModTouchesBegan27)(self, cmd, touches, event);
+    UIView *content = C18ExpIvar(self, "_contentView");
+    Class cConn = objc_getClass("C18ConnectivityView");
+    if (cConn && [content isKindOfClass:cConn]) return;
+    UIView *tc = C18ExpIvar(self, "_transformContainer");
+    C18ExpAnimateSpringPress([tc isKindOfClass:UIView.class] ? tc : (UIView *)self, YES, 0.90);
+}
+
+static void H_ModTouchesEnded(id self, SEL cmd, NSSet *touches, UIEvent *event) {
+    if (oModTouchesEnded27) ((void(*)(id, SEL, id, id))oModTouchesEnded27)(self, cmd, touches, event);
+    UIView *tc = C18ExpIvar(self, "_transformContainer");
+    C18ExpAnimateSpringPress([tc isKindOfClass:UIView.class] ? tc : (UIView *)self, NO, 0.90);
+}
+
+static void H_ModTouchesCancelled(id self, SEL cmd, NSSet *touches, UIEvent *event) {
+    if (oModTouchesCancelled27) ((void(*)(id, SEL, id, id))oModTouchesCancelled27)(self, cmd, touches, event);
+    UIView *tc = C18ExpIvar(self, "_transformContainer");
+    C18ExpAnimateSpringPress([tc isKindOfClass:UIView.class] ? tc : (UIView *)self, NO, 0.90);
+}
+
+static void H_CCUIButtonHighlight(id self, SEL cmd, BOOL highlighted) {
+    if (oCCUIButtonHighlight27) ((void(*)(id, SEL, BOOL))oCCUIButtonHighlight27)(self, cmd, highlighted);
+    UIView *target = C18ExpBounceTargetForView((UIView *)self);
+    C18ExpAnimateSpringPress(target, highlighted, 0.90);
+}
+
+static void H_TileHighlight(id self, SEL cmd, BOOL highlighted) {
+    if (oTileHighlight27) ((void(*)(id, SEL, BOOL))oTileHighlight27)(self, cmd, highlighted);
+    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.92);
+}
+
+static void H_RoundHighlight(id self, SEL cmd, BOOL highlighted) {
+    if (oRoundHighlight27) ((void(*)(id, SEL, BOOL))oRoundHighlight27)(self, cmd, highlighted);
+    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.89);
+}
+
+static void H_FocusBtnHighlight(id self, SEL cmd, BOOL highlighted) {
+    if (oFocusBtnHighlight27) ((void(*)(id, SEL, BOOL))oFocusBtnHighlight27)(self, cmd, highlighted);
+    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.90);
 }
 
 static void H_AccHighlight(id self, SEL cmd, BOOL highlighted) {
@@ -864,121 +820,19 @@ static void H_AccHighlight(id self, SEL cmd, BOOL highlighted) {
     C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.90);
 }
 
-static void H_PromLayout(id self, SEL cmd) {
-    if (oPromLayout27) ((void(*)(id, SEL))oPromLayout27)(self, cmd);
-    C18ExpStyleHeaderButton((UIView *)self, YES);
-}
-
-static void H_PromUpdateStyle(id self, SEL cmd) {
-    if (oPromUpdateStyle27) ((void(*)(id, SEL))oPromUpdateStyle27)(self, cmd);
-    C18ExpStyleHeaderButton((UIView *)self, YES);
-}
-
 static void H_PromSetSel(id self, SEL cmd, BOOL selected) {
     if (oPromSetSel27) ((void(*)(id, SEL, BOOL))oPromSetSel27)(self, cmd, selected);
-    C18ExpAnimateSpringPress((UIView *)self, selected, 0.91);
+    C18ExpAnimateSpringPress((UIView *)self, selected, 0.89);
 }
 
-static void H_TileHighlight(id self, SEL cmd, BOOL highlighted) {
-    if (oTileHighlight27) ((void(*)(id, SEL, BOOL))oTileHighlight27)(self, cmd, highlighted);
-    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.94);
-}
-
-static void H_TileLayout(id self, SEL cmd) {
-    if (oTileLayout27) ((void(*)(id, SEL))oTileLayout27)(self, cmd);
-    UIView *title = C18ExpIvar(self, "_titleLabel");
-    UIView *sub = C18ExpIvar(self, "_subtitleLabel");
-    UIView *gw = C18ExpIvar(self, "_glyphWrapper");
-    BOOL lightBg = NO;
-    UIView *btn = C18ExpIvar(self, "_button");
-    if ([btn isKindOfClass:UIControl.class]) lightBg = [(UIControl *)btn isSelected];
-    C18ExpApplyContentShadow(title, !lightBg);
-    C18ExpApplyContentShadow(sub, !lightBg);
-    C18ExpApplyContentShadow(gw, !lightBg);
-}
-
-static void H_RoundHighlight(id self, SEL cmd, BOOL highlighted) {
-    if (oRoundHighlight27) ((void(*)(id, SEL, BOOL))oRoundHighlight27)(self, cmd, highlighted);
+static void H_GalleryTileHighlight(id self, SEL cmd, BOOL highlighted) {
+    if (oGalleryTileHighlight27) ((void(*)(id, SEL, BOOL))oGalleryTileHighlight27)(self, cmd, highlighted);
     C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.92);
 }
 
-static void H_RoundState(id self, SEL cmd, BOOL animated) {
-    if (oRoundState27) ((void(*)(id, SEL, BOOL))oRoundState27)(self, cmd, animated);
-    BOOL sel = [(UIControl *)self isSelected];
-    UIView *selBg = C18ExpIvar(self, "_selectedBackground");
-    C18ExpStyleSelectedBackground(selBg, sel, YES);
-}
-
-static void H_RoundLayout(id self, SEL cmd) {
-    if (oRoundLayout27) ((void(*)(id, SEL))oRoundLayout27)(self, cmd);
-    BOOL sel = [(UIControl *)self isSelected];
-    UIView *selBg = C18ExpIvar(self, "_selectedBackground");
-    C18ExpStyleSelectedBackground(selBg, sel, YES);
-    UIView *gv = C18ExpIvar(self, "_glyphView");
-    C18ExpApplyContentShadow(gv, !sel);
-}
-
-static void H_FocusBtnHighlight(id self, SEL cmd, BOOL highlighted) {
-    if (oFocusBtnHighlight27) ((void(*)(id, SEL, BOOL))oFocusBtnHighlight27)(self, cmd, highlighted);
-    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.93);
-}
-
-static void H_FocusBtnOn(id self, SEL cmd, BOOL on, BOOL animated) {
-    if (oFocusBtnOn27) ((void(*)(id, SEL, BOOL, BOOL))oFocusBtnOn27)(self, cmd, on, animated);
-    UIView *selBg = C18ExpIvar(self, "_selectedBackground");
-    C18ExpStyleSelectedBackground(selBg, on, YES);
-}
-
-static void H_FocusBtnLayout(id self, SEL cmd) {
-    if (oFocusBtnLayout27) ((void(*)(id, SEL))oFocusBtnLayout27)(self, cmd);
-    UIView *selBg = C18ExpIvar(self, "_selectedBackground");
-    BOOL on = selBg && !selBg.hidden && selBg.alpha > 0.1;
-    C18ExpStyleSelectedBackground(selBg, on, YES);
-}
-
-static void H_FocusTileLayout(id self, SEL cmd) {
-    if (oFocusTileLayout27) ((void(*)(id, SEL))oFocusTileLayout27)(self, cmd);
-    UIView *title = C18ExpIvar(self, "_title");
-    UIView *gw = C18ExpIvar(self, "_glyphWrapper");
-    C18ExpApplyContentShadow(title, YES);
-    C18ExpApplyContentShadow(gw, YES);
-}
-
-static void H_FocusViewLayout(id self, SEL cmd) {
-    if (oFocusViewLayout27) ((void(*)(id, SEL))oFocusViewLayout27)(self, cmd);
-    if (C18FiveBool(self, sel_registerName("isExpanded"))) {
-        UIView *bg = C18ExpIvar(self, "_background");
-        if ([bg isKindOfClass:UIView.class]) {
-            bg.layer.cornerCurve = kCACornerCurveContinuous;
-            bg.layer.borderWidth = 0.75;
-            bg.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.28].CGColor;
-        }
-    }
-}
-
-static void H_BtnModUpdateApp(id self, SEL cmd) {
-    if (oBtnModUpdateApp27) ((void(*)(id, SEL))oBtnModUpdateApp27)(self, cmd);
-    UIView *title = C18ExpIvar(self, "_titleLabel");
-    UIView *val = C18ExpIvar(self, "_valueLabel");
-    UIView *platter = C18ExpIvar(self, "_platter");
-    BOOL brightWhite = NO;
-    if ([platter isKindOfClass:UIView.class] && !platter.hidden && platter.alpha > 0.5) {
-        CGFloat w = 0, a = 0;
-        if (platter.backgroundColor && [platter.backgroundColor getWhite:&w alpha:&a] && w > 0.85 && a > 0.8) {
-            brightWhite = YES;
-            C18ExpStyleSelectedBackground(platter, YES, NO);
-        }
-    }
-    C18ExpApplyContentShadow(title, !brightWhite);
-    C18ExpApplyContentShadow(val, !brightWhite);
-}
-
-static void H_BtnModLayout(id self, SEL cmd) {
-    if (oBtnModLayout27) ((void(*)(id, SEL))oBtnModLayout27)(self, cmd);
-    UIView *title = C18ExpIvar(self, "_titleLabel");
-    UIView *val = C18ExpIvar(self, "_valueLabel");
-    C18ExpApplyContentShadow(title, YES);
-    C18ExpApplyContentShadow(val, YES);
+static void H_MediaRouteHighlight(id self, SEL cmd, BOOL highlighted) {
+    if (oMediaRouteHighlight27) ((void(*)(id, SEL, BOOL))oMediaRouteHighlight27)(self, cmd, highlighted);
+    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.89);
 }
 
 static void H_EditBorderPulse(id self, SEL cmd) {
@@ -1007,90 +861,36 @@ static void H_ResizeHighlight(id self, SEL cmd, BOOL highlighted) {
     if (!NSThread.isMainThread) return;
     UIView *v = (UIView *)self;
     C18ExpStyleResizeHandle(v);
-    CGAffineTransform target = highlighted ? CGAffineTransformMakeScale(1.14, 1.14) : CGAffineTransformIdentity;
-    [UIView animateWithDuration:highlighted ? 0.20 : 0.34
+    CGAffineTransform target = highlighted ? CGAffineTransformMakeScale(1.16, 1.16) : CGAffineTransformIdentity;
+    [UIView animateWithDuration:highlighted ? 0.20 : 0.36
                           delay:0.0
-         usingSpringWithDamping:0.66
-          initialSpringVelocity:0.35
+         usingSpringWithDamping:0.52
+          initialSpringVelocity:0.65
                         options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
                      animations:^{ v.transform = target; }
                      completion:nil];
 }
 
-static id H_EmptyCellInit(id self, SEL cmd, CGRect frame) {
-    id res = oEmptyCellInit27 ? ((id(*)(id, SEL, CGRect))oEmptyCellInit27)(self, cmd, frame) : self;
-    C18ExpStyleEmptyCell((UIView *)res);
-    return res;
+static BOOL H_SliderContinue(id self, SEL cmd, UITouch *touch, UIEvent *event) {
+    BOOL cont = oSliderContinue27 ? ((BOOL(*)(id, SEL, id, id))oSliderContinue27)(self, cmd, touch, event) : YES;
+    C18ExpApplySliderOverdrag((UIView *)self, touch);
+    return cont;
 }
 
-static void H_EmptyCellLayout(id self, SEL cmd) {
-    if (oEmptyCellLayout27) ((void(*)(id, SEL))oEmptyCellLayout27)(self, cmd);
-    C18ExpStyleEmptyCell((UIView *)self);
+static void H_SliderEnd(id self, SEL cmd, UITouch *touch, UIEvent *event) {
+    if (oSliderEnd27) ((void(*)(id, SEL, id, id))oSliderEnd27)(self, cmd, touch, event);
+    C18ExpResetSliderElastic((UIView *)self, YES);
 }
 
-static void H_GalleryLayout(id self, SEL cmd) {
-    if (oGalleryLayout27) ((void(*)(id, SEL))oGalleryLayout27)(self, cmd);
-    UIView *sheet = C18ExpIvar(self, "_sheet");
-    if ([sheet isKindOfClass:UIView.class]) {
-        sheet.layer.cornerCurve = kCACornerCurveContinuous;
-        sheet.layer.borderWidth = 0.75;
-        sheet.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.24].CGColor;
-    }
-}
-
-static void H_GalleryTileLayout(id self, SEL cmd) {
-    if (oGalleryTileLayout27) ((void(*)(id, SEL))oGalleryTileLayout27)(self, cmd);
-    C18ExpStyleGalleryCard((UIView *)self);
-}
-
-static void H_GalleryTileHighlight(id self, SEL cmd, BOOL highlighted) {
-    if (oGalleryTileHighlight27) ((void(*)(id, SEL, BOOL))oGalleryTileHighlight27)(self, cmd, highlighted);
-    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.94);
-}
-
-static void H_AVHeaderLayout(id self, SEL cmd) {
-    if (oAVHeaderLayout27) ((void(*)(id, SEL))oAVHeaderLayout27)(self, cmd);
-    C18ExpStyleAVHeader((UIView *)self);
-}
-
-static void H_MediaRouteLayout(id self, SEL cmd) {
-    if (oMediaRouteLayout27) ((void(*)(id, SEL))oMediaRouteLayout27)(self, cmd);
-    C18ExpStyleMediaRoute((UIView *)self);
-}
-
-static void H_MediaRouteHighlight(id self, SEL cmd, BOOL highlighted) {
-    if (oMediaRouteHighlight27) ((void(*)(id, SEL, BOOL))oMediaRouteHighlight27)(self, cmd, highlighted);
-    C18ExpAnimateSpringPress((UIView *)self, highlighted, 0.91);
-}
-
-static void H_NowPlayingLayout(id self, SEL cmd) {
-    if (oNowPlayingLayout27) ((void(*)(id, SEL))oNowPlayingLayout27)(self, cmd);
-    C18ExpStyleNowPlaying((UIView *)self);
+static void H_SliderCancel(id self, SEL cmd, UIEvent *event) {
+    if (oSliderCancel27) ((void(*)(id, SEL, id))oSliderCancel27)(self, cmd, event);
+    C18ExpResetSliderElastic((UIView *)self, YES);
 }
 
 static void H_SliderSetVal(id self, SEL cmd, float value) {
     if (oSliderSetVal27) ((void(*)(id, SEL, float))oSliderSetVal27)(self, cmd, value);
-    C18ExpApplySliderElastic((UIView *)self, value, NO);
-}
-
-static void H_SliderLayout(id self, SEL cmd) {
-    if (oSliderLayout27) ((void(*)(id, SEL))oSliderLayout27)(self, cmd);
-    C18ExpApplySliderElastic((UIView *)self, 0.5f, YES);
-}
-
-static void H_BrightLayout(id self, SEL cmd) {
-    if (oBrightLayout27) ((void(*)(id, SEL))oBrightLayout27)(self, cmd);
-    UIView *slider = C18ExpIvar(self, "_slider");
-    if ([slider isKindOfClass:UIView.class]) {
-        slider.layer.cornerCurve = kCACornerCurveContinuous;
-    }
-}
-
-static void H_VolLayout(id self, SEL cmd) {
-    if (oVolLayout27) ((void(*)(id, SEL))oVolLayout27)(self, cmd);
-    UIView *vol = C18ExpIvar(self, "_volumeView");
-    if ([vol isKindOfClass:UIView.class]) {
-        vol.layer.cornerCurve = kCACornerCurveContinuous;
+    if ([self isKindOfClass:UIControl.class] && ![(UIControl *)self isTracking]) {
+        C18ExpResetSliderElastic((UIView *)self, YES);
     }
 }
 
@@ -1110,33 +910,27 @@ static void C18ExpInstallAllHooks(void) {
     Class cShell = objc_getClass("C18Shell");
     Class cPageCtrl = objc_getClass("C18PageControl");
     Class cPageInd = objc_getClass("C18PageIndicatorView");
+    Class cModView = objc_getClass("C18ModuleView");
+    Class cCCUIButton = objc_getClass("CCUIButtonModuleView");
     Class cAcc = objc_getClass("C18AccessoryButton");
     Class cProm = objc_getClass("C18ProminentButton");
     Class cTile = objc_getClass("C18Tile");
     Class cRound = objc_getClass("C18RoundButton");
     Class cFocusBtn = objc_getClass("C18FocusButton");
-    Class cFocusTile = objc_getClass("C18FocusTile");
-    Class cFocusView = objc_getClass("C18FocusView");
-    Class cBtnMod = objc_getClass("C18ButtonModuleView");
     Class cEditBorder = objc_getClass("C18EditBorderView");
     Class cResize = objc_getClass("C18ResizeHandle");
-    Class cEmptyCell = objc_getClass("C18EmptyCellView");
-    Class cGallery = objc_getClass("C18ControlsGalleryViewController");
     Class cGalleryTile = objc_getClass("C18GalleryTileView");
-    Class cAVHeader = objc_getClass("C18AVHeaderView");
     Class cMediaRoute = objc_getClass("C18MediaRouteButton");
-    Class cNowPlaying = objc_getClass("C18NowPlayingView");
-    Class cBright = objc_getClass("C18BrightnessView");
-    Class cVol = objc_getClass("C18VolumeView");
     Class cSlider = objc_getClass("CCUIContinuousSliderView") ?: objc_getClass("CCUIBaseSliderView");
 
     CC27_HOOK(gH_ShellPresent, cShell, sel_registerName("overlayDidPresent"), "v", @[], H_ShellPresent, oShellPresent27);
     CC27_HOOK(gH_ShellDismiss, cShell, sel_registerName("overlayDidDismiss"), "v", @[], H_ShellDismiss, oShellDismiss27);
     CC27_HOOK(gH_ShellLayout, cShell, @selector(layout), "v", @[], H_ShellLayout, oShellLayout27);
+    CC27_HOOK(gH_ShellSetEdit, cShell, sel_registerName("setEditing:"), "v", @[@"B"], H_ShellSetEdit, oShellSetEdit27);
     CC27_HOOK(gH_ScrollDidScroll, cShell, @selector(scrollViewDidScroll:), "v", @[@"@"], H_ScrollDidScroll, oScrollDidScroll27);
-    CC27_HOOK(gH_ScrollWillEnd, cShell, @selector(scrollViewWillEndDragging:withVelocity:targetContentOffset:), "v", (@[@"@", @"{CGPoint=dd}", @"^{CGPoint=dd}"]), H_ScrollWillEnd, oScrollWillEnd27);
     CC27_HOOK(gH_ScrollEndDecel, cShell, @selector(scrollViewDidEndDecelerating:), "v", @[@"@"], H_ScrollEndDecel, oScrollEndDecel27);
     CC27_HOOK(gH_ScrollEndDrag, cShell, @selector(scrollViewDidEndDragging:willDecelerate:), "v", (@[@"@", @"B"]), H_ScrollEndDrag, oScrollEndDrag27);
+    CC27_HOOK(gH_PageCtrlDidChange, cShell, sel_registerName("_pageControlDidChange:"), "v", @[@"@"], H_PageCtrlDidChange, oPageCtrlDidChange27);
 
     CC27_HOOK(gH_PageCtrlLayout, cPageCtrl, @selector(layoutSubviews), "v", @[], H_PageCtrlLayout, oPageCtrlLayout27);
     CC27_HOOK(gH_PageCtrlSetCur, cPageCtrl, sel_registerName("setCurrentPage:"), "v", @[@"q"], H_PageCtrlSetCur, oPageCtrlSetCur27);
@@ -1148,29 +942,18 @@ static void C18ExpInstallAllHooks(void) {
     CC27_HOOK(gH_PageIndVibrant, cPageInd, sel_registerName("_updateVibrantColorMatrix"), "v", @[], H_PageIndVibrant, oPageIndVibrant27);
     CC27_HOOK(gH_PageIndLayout, cPageInd, @selector(layoutSubviews), "v", @[], H_PageIndLayout, oPageIndLayout27);
 
-    CC27_HOOK(gH_AccLayout, cAcc, @selector(layoutSubviews), "v", @[], H_AccLayout, oAccLayout27);
-    CC27_HOOK(gH_AccHighlight, cAcc, @selector(setHighlighted:), "v", @[@"B"], H_AccHighlight, oAccHighlight27);
+    CC27_HOOK(gH_ModTouchesBegan, cModView, @selector(touchesBegan:withEvent:), "v", (@[@"@", @"@"]), H_ModTouchesBegan, oModTouchesBegan27);
+    CC27_HOOK(gH_ModTouchesEnded, cModView, @selector(touchesEnded:withEvent:), "v", (@[@"@", @"@"]), H_ModTouchesEnded, oModTouchesEnded27);
+    CC27_HOOK(gH_ModTouchesCancelled, cModView, @selector(touchesCancelled:withEvent:), "v", (@[@"@", @"@"]), H_ModTouchesCancelled, oModTouchesCancelled27);
 
-    CC27_HOOK(gH_PromLayout, cProm, @selector(layoutSubviews), "v", @[], H_PromLayout, oPromLayout27);
-    CC27_HOOK(gH_PromUpdateStyle, cProm, sel_registerName("_updateStyle"), "v", @[], H_PromUpdateStyle, oPromUpdateStyle27);
-    CC27_HOOK(gH_PromSetSel, cProm, @selector(setSelected:), "v", @[@"B"], H_PromSetSel, oPromSetSel27);
-
+    CC27_HOOK(gH_CCUIButtonHighlight, cCCUIButton, @selector(setHighlighted:), "v", @[@"B"], H_CCUIButtonHighlight, oCCUIButtonHighlight27);
     CC27_HOOK(gH_TileHighlight, cTile, @selector(setHighlighted:), "v", @[@"B"], H_TileHighlight, oTileHighlight27);
-    CC27_HOOK(gH_TileLayout, cTile, @selector(layoutSubviews), "v", @[], H_TileLayout, oTileLayout27);
-
     CC27_HOOK(gH_RoundHighlight, cRound, @selector(setHighlighted:), "v", @[@"B"], H_RoundHighlight, oRoundHighlight27);
-    CC27_HOOK(gH_RoundState, cRound, sel_registerName("updateForStateChangeAnimated:"), "v", @[@"B"], H_RoundState, oRoundState27);
-    CC27_HOOK(gH_RoundLayout, cRound, @selector(layoutSubviews), "v", @[], H_RoundLayout, oRoundLayout27);
-
     CC27_HOOK(gH_FocusBtnHighlight, cFocusBtn, @selector(setHighlighted:), "v", @[@"B"], H_FocusBtnHighlight, oFocusBtnHighlight27);
-    CC27_HOOK(gH_FocusBtnOn, cFocusBtn, sel_registerName("setOn:animated:"), "v", (@[@"B", @"B"]), H_FocusBtnOn, oFocusBtnOn27);
-    CC27_HOOK(gH_FocusBtnLayout, cFocusBtn, @selector(layoutSubviews), "v", @[], H_FocusBtnLayout, oFocusBtnLayout27);
-
-    CC27_HOOK(gH_FocusTileLayout, cFocusTile, @selector(layoutSubviews), "v", @[], H_FocusTileLayout, oFocusTileLayout27);
-    CC27_HOOK(gH_FocusViewLayout, cFocusView, @selector(layoutSubviews), "v", @[], H_FocusViewLayout, oFocusViewLayout27);
-
-    CC27_HOOK(gH_BtnModUpdateApp, cBtnMod, sel_registerName("_updateAppearance"), "v", @[], H_BtnModUpdateApp, oBtnModUpdateApp27);
-    CC27_HOOK(gH_BtnModLayout, cBtnMod, @selector(layoutSubviews), "v", @[], H_BtnModLayout, oBtnModLayout27);
+    CC27_HOOK(gH_AccHighlight, cAcc, @selector(setHighlighted:), "v", @[@"B"], H_AccHighlight, oAccHighlight27);
+    CC27_HOOK(gH_PromSetSel, cProm, @selector(setSelected:), "v", @[@"B"], H_PromSetSel, oPromSetSel27);
+    CC27_HOOK(gH_GalleryTileHighlight, cGalleryTile, sel_registerName("_setHighlighted:"), "v", @[@"B"], H_GalleryTileHighlight, oGalleryTileHighlight27);
+    CC27_HOOK(gH_MediaRouteHighlight, cMediaRoute, @selector(setHighlighted:), "v", @[@"B"], H_MediaRouteHighlight, oMediaRouteHighlight27);
 
     CC27_HOOK(gH_EditBorderPulse, cEditBorder, sel_registerName("_addPulse"), "v", @[], H_EditBorderPulse, oEditBorderPulse27);
     CC27_HOOK(gH_EditBorderUpdate, cEditBorder, sel_registerName("updateModuleBounds:cornerRadius:"), "v", (@[@"{CGRect={CGPoint=dd}{CGSize=dd}}", @"d"]), H_EditBorderUpdate, oEditBorderUpdate27);
@@ -1179,27 +962,12 @@ static void C18ExpInstallAllHooks(void) {
     CC27_HOOK(gH_ResizeRadius, cResize, sel_registerName("setIconCornerRadius:"), "v", @[@"d"], H_ResizeRadius, oResizeRadius27);
     CC27_HOOK(gH_ResizeHighlight, cResize, @selector(setHighlighted:), "v", @[@"B"], H_ResizeHighlight, oResizeHighlight27);
 
-    CC27_HOOK(gH_EmptyCellInit, cEmptyCell, @selector(initWithFrame:), "@", @[@"{CGRect={CGPoint=dd}{CGSize=dd}}"], H_EmptyCellInit, oEmptyCellInit27);
-    CC27_HOOK(gH_EmptyCellLayout, cEmptyCell, @selector(layoutSubviews), "v", @[], H_EmptyCellLayout, oEmptyCellLayout27);
-
-    CC27_HOOK(gH_GalleryLayout, cGallery, @selector(viewDidLayoutSubviews), "v", @[], H_GalleryLayout, oGalleryLayout27);
-    CC27_HOOK(gH_GalleryTileLayout, cGalleryTile, @selector(layoutSubviews), "v", @[], H_GalleryTileLayout, oGalleryTileLayout27);
-    CC27_HOOK(gH_GalleryTileHighlight, cGalleryTile, sel_registerName("_setHighlighted:"), "v", @[@"B"], H_GalleryTileHighlight, oGalleryTileHighlight27);
-
-    CC27_HOOK(gH_AVHeaderLayout, cAVHeader, @selector(layoutSubviews), "v", @[], H_AVHeaderLayout, oAVHeaderLayout27);
-
-    CC27_HOOK(gH_MediaRouteLayout, cMediaRoute, @selector(layoutSubviews), "v", @[], H_MediaRouteLayout, oMediaRouteLayout27);
-    CC27_HOOK(gH_MediaRouteHighlight, cMediaRoute, @selector(setHighlighted:), "v", @[@"B"], H_MediaRouteHighlight, oMediaRouteHighlight27);
-
-    CC27_HOOK(gH_NowPlayingLayout, cNowPlaying, @selector(layoutSubviews), "v", @[], H_NowPlayingLayout, oNowPlayingLayout27);
-
+    CC27_HOOK(gH_SliderContinue, cSlider, @selector(continueTrackingWithTouch:withEvent:), "B", (@[@"@", @"@"]), H_SliderContinue, oSliderContinue27);
+    CC27_HOOK(gH_SliderEnd, cSlider, @selector(endTrackingWithTouch:withEvent:), "v", (@[@"@", @"@"]), H_SliderEnd, oSliderEnd27);
+    CC27_HOOK(gH_SliderCancel, cSlider, @selector(cancelTrackingWithEvent:), "v", @[@"@"], H_SliderCancel, oSliderCancel27);
     CC27_HOOK(gH_SliderSetVal, cSlider, sel_registerName("setValue:"), "v", @[@"f"], H_SliderSetVal, oSliderSetVal27);
-    CC27_HOOK(gH_SliderLayout, cSlider, @selector(layoutSubviews), "v", @[], H_SliderLayout, oSliderLayout27);
 
-    CC27_HOOK(gH_BrightLayout, cBright, @selector(layoutSubviews), "v", @[], H_BrightLayout, oBrightLayout27);
-    CC27_HOOK(gH_VolLayout, cVol, @selector(layoutSubviews), "v", @[], H_VolLayout, oVolLayout27);
-
-    if (cShell && cPageCtrl && cTile && cSlider) {
+    if (cShell && cPageCtrl && cModView && cCCUIButton && cSlider) {
         gExpHooksFullyInstalled = YES;
         return;
     }

@@ -95,29 +95,40 @@ def check_runtime_hooks():
     assert "static _Thread_local BOOL gInSymbols27 = NO;" in src
     assert "UIImageRenderingModeAlwaysOriginal" in src
     assert "imageByApplyingSymbolConfiguration:" in src
+    assert "imageWithRenderingMode:" in src
     assert "setPreferredSymbolConfiguration:" in src
+    assert "setConfiguration:" in src
+    assert "isSymbolImage" in src
+    assert "C18Symbols27AddrInCC18" in src
     assert "HearingAidsModule18.bundle" in src
     assert "C18Symbols27Install();" in tweak
     assert "C18IOS27ExperienceInstall();" in tweak
+    for forbidden in (
+        "C18ExpStyleSelectedBackground",
+        "C18ExpStyleGalleryCard",
+        "C18ExpEnsureGlassBacking",
+    ):
+        assert forbidden not in exp, f"Regressive white-border/opaque-pill helper must stay removed: {forbidden}"
     for token in (
-        "kCC27ScrollDamping = 0.70",
-        "kCC27ScrollResponse = 0.40",
-        "kCC27StretchDamping = 0.75",
-        "kCC27MaxModuleStretchScale = 0.05",
-        "kCC27MaxModuleSpreadDistance = 5.0",
+        "kCC27ScrollDamping = 0.52",
+        "kCC27ScrollResponse = 0.52",
+        "kCC27StretchDamping = 0.56",
+        "kCC27MaxModuleStretchScale = 0.11",
+        "kCC27MaxModuleSpreadDistance = 14.0",
         "kCC27EditPulseWidth = 3.0",
         "C18PageControl",
         "C18PageIndicatorView",
+        "C18ModuleView",
+        "CCUIButtonModuleView",
         "C18AccessoryButton",
         "C18ProminentButton",
         "C18EditBorderView",
         "C18ResizeHandle",
-        "C18EmptyCellView",
         "C18GalleryTileView",
-        "C18AVHeaderView",
         "C18MediaRouteButton",
-        "C18ExpApplySliderElastic",
-        "C18ExpApplyContentShadow",
+        "C18ExpTriggerPresentBounce",
+        "C18ExpApplySliderOverdrag",
+        "C18ExpStyleResizeHandle",
     ):
         assert token in exp, f"Missing 27.3 experience feature token: {token}"
     # Check C99 forward declarations in C18Symbols27.m, C18IOS27Experience.m, and render_27_glyphs.m

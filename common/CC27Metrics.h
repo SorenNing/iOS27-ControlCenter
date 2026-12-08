@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <math.h>
 
-#define CC27_VERSION_STRING        "1.0.0"
+#define CC27_VERSION_STRING        "1.0.1"
 #define CC27_PREFS_DOMAIN          "com.ning.ios27controlcenter"
 #define CC27_NOTIFY_PREFS_CHANGED  "com.ning.ios27controlcenter.prefsChanged"
 #define CC27_NOTIFY_RESET_LAYOUT   "com.ning.ios27controlcenter.resetLayout"

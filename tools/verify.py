@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent verifier for iOS27-ControlCenter 1.0.0 .deb packages (Zero-Glass, SpringBoard-only)."""
+"""Independent verifier for iOS27-ControlCenter 1.0.1 .deb packages (Zero-Glass, SpringBoard-only)."""
 from pathlib import Path
 import gzip
 import io

@@ -1,4 +1,4 @@
-# iOS27控制中心 (`com.ning.ios27controlcenter` v1.0.0)
+# iOS27控制中心 (`com.ning.ios27controlcenter` v1.0.1)
 
 基于 iOS 27.3 (`24C5058a`) 固件反汇编参数与官方图标/动画资源，在 iOS 17 上完整重建整套控制中心体验（**纯原生 `MTMaterialView` 磨砂质感，零自定义玻璃着色器，零 `backboardd` 注入**）。
 

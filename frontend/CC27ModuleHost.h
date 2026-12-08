@@ -26,6 +26,13 @@ NS_ASSUME_NONNULL_BEGIN
 // Releases an adopted module view when its tile is deleted or torn down
 - (void)releaseModuleViewForModuleId:(NSString *)moduleId ownerTag:(NSString *)tileUid;
 
+// Cleanly returns all adopted CCUIContentModuleContainerViewControllers back to CCUIModuleCollectionViewController
+// (called before native _populateModuleViewControllers or when disabling tweak to prevent UIKit hierarchy mismatch)
+- (void)returnAllAdoptedModulesToCollection;
+
+// Keeps adopted module views pinned to their host tile bounds after native layout/dismissal passes
+- (void)syncAllAdoptedModuleFrames;
+
 // Ensures a module from CCSModuleRepository is enabled & instantiated by iOS's CCUIModuleInstanceManager
 - (void)ensureSystemModuleLoaded:(NSString *)moduleId;
 

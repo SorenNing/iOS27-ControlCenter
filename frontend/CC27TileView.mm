@@ -61,6 +61,26 @@ static void CC27StopJiggleAnimations(CALayer *layer) {
     [layer removeAnimationForKey:@"cc27.jiggle.y"];
 }
 
+// Dedicated host container for adopted native modules: keeps subview pinned to tile bounds
+// even if hidden CCUIModuleCollectionViewController runs a background layout pass.
+@interface CC27NativeModuleHostView : UIView
+@end
+
+@implementation CC27NativeModuleHostView
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGRect b = self.bounds;
+    if (CGRectIsEmpty(b)) return;
+    for (UIView *sub in self.subviews) {
+        if (!CGRectEqualToRect(sub.frame, b)) {
+            sub.frame = b;
+        }
+    }
+}
+
+@end
+
 @interface CC27TileView () <UIGestureRecognizerDelegate>
 @property (nonatomic, copy) NSString *tileUid;
 @property (nonatomic, copy) NSString *moduleId;
@@ -121,7 +141,7 @@ static void CC27StopJiggleAnimations(CALayer *layer) {
             _nativePlatterView = CC27CreateNativePlatterView();
             [_contentClipView addSubview:_nativePlatterView];
 
-            _nativeHostContainer = [[UIView alloc] initWithFrame:CGRectZero];
+            _nativeHostContainer = [[CC27NativeModuleHostView alloc] initWithFrame:CGRectZero];
             _nativeHostContainer.backgroundColor = UIColor.clearColor;
             _nativeHostContainer.clipsToBounds = YES;
             _nativeHostContainer.layer.cornerCurve = kCACornerCurveContinuous;

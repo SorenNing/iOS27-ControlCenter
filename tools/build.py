@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native macOS Xcode dual-arch build, Apple strict signing, and USTAR .deb packaging (Zero-Glass 1.0.0)."""
+"""Native macOS Xcode dual-arch build, Apple strict signing, and USTAR .deb packaging (Zero-Glass 1.0.1)."""
 from pathlib import Path
 import argparse
 import gzip

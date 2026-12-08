@@ -22,15 +22,15 @@ def check_no_glass_or_backboard():
 
 def check_metadata_and_plists():
     ctl = (P / "control").read_text()
-    assert "Version: 1.0.0" in ctl
+    assert "Version: 1.0.1" in ctl
     assert "Author: Ning" in ctl and "Maintainer: Ning" in ctl
-    assert "CC27_VERSION_STRING        \"1.0.0\"" in (P / "common/CC27Metrics.h").read_text()
+    assert "CC27_VERSION_STRING        \"1.0.1\"" in (P / "common/CC27Metrics.h").read_text()
 
     info = plistlib.loads((P / "prefs/Info.plist").read_bytes())
-    assert info["CFBundleShortVersionString"] == "1.0.0" and info["CFBundleVersion"] == "1.0.0"
+    assert info["CFBundleShortVersionString"] == "1.0.1" and info["CFBundleVersion"] == "1.0.1"
 
     root = plistlib.loads((P / "prefs/Root.plist").read_bytes())
-    assert any("1.0.0" in str(it.get("footerText", "")) for it in root["items"])
+    assert any("1.0.1" in str(it.get("footerText", "")) for it in root["items"])
 
     for pl in sorted(P.glob("packaging/*.plist")) + [P / "prefs/Info.plist", P / "prefs/Root.plist"]:
         plistlib.loads(pl.read_bytes())
@@ -42,7 +42,31 @@ def check_metadata_and_plists():
     prefs_src = (P / "prefs/CC27PrefsController.mm").read_text()
     assert not re.search(r"NSArray\s*\*?\s*_specifiers\s*;", prefs_src), "Do not shadow PSListController._specifiers"
     assert "specifierForID:" not in prefs_src, "Avoid specifierForID: inside specifiers"
-    print("OK metadata, version consistency (1.0.0), plists, and prefs safety gates")
+
+    # Guard against UIViewControllerHierarchyInconsistency Safe Mode crash during native module adoption
+    host_src = (P / "frontend/CC27ModuleHost.mm").read_text()
+    for token in (
+        "CC27CollectRootViewControllersInSubtree",
+        "CC27TransferVCsAndAttachView",
+        "willMoveToParentViewController:nil",
+        "removeFromParentViewController",
+        "addChildViewController:",
+        "didMoveToParentViewController:",
+        "originalSuperviewByModuleId",
+        "returnAllAdoptedModulesToCollection",
+        "syncAllAdoptedModuleFrames",
+    ):
+        assert token in host_src, f"Missing UIKit containment guard {token} in CC27ModuleHost.mm"
+
+    hook_src = (P / "frontend/CC27HookEntry.mm").read_text()
+    assert "returnAllAdoptedModulesToCollection" in hook_src
+    assert "CC27HookCollectionViewDidLayout" in hook_src
+    assert "CC27HookEntryNearestVC" in hook_src
+
+    shell_src = (P / "frontend/CC27ShellViewController.mm").read_text()
+    assert "shouldAutomaticallyForwardAppearanceMethods" in shell_src
+
+    print("OK metadata, version consistency (1.0.1), plists, prefs & UIKit containment safety gates")
 
 
 def check_static_forward_declarations():

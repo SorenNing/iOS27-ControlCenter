@@ -15,6 +15,7 @@ static void (*gOrigOverlayViewDidLayout)(id, SEL) = nullptr;
 static void (*gOrigOverlayViewWillDisappear)(id, SEL, BOOL) = nullptr;
 
 static void (*gOrigCollectionPopulate)(id, SEL) = nullptr;
+static void (*gOrigCollectionViewDidLayout)(id, SEL) = nullptr;
 static CGRect (*gOrigCollectionCompactFrame)(id, SEL, id) = nullptr;
 static CGRect (*gOrigCollectionCompactBgFrame)(id, SEL, id) = nullptr;
 static void (*gOrigCollectionWillOpenExpanded)(id, SEL, id, id) = nullptr;
@@ -22,6 +23,7 @@ static void (*gOrigCollectionDidCloseExpanded)(id, SEL, id, id) = nullptr;
 
 // Forward declarations (every static function declared before first use)
 static BOOL CC27HookInstanceMethod(Class cls, SEL sel, IMP replacement, IMP *outOrig);
+static UIViewController * _Nullable CC27HookEntryNearestVC(UIView *view);
 static UIView * _Nullable CC27FindOverlayContainerView(UIViewController *overlayVC);
 static UIView * _Nullable CC27FindNativeCollectionScrollView(UIViewController *overlayVC);
 static CGFloat CC27MeasureHeaderBottomY(UIViewController *overlayVC);
@@ -31,11 +33,23 @@ static void CC27HookOverlayViewWillAppear(id self, SEL _cmd, BOOL animated);
 static void CC27HookOverlayViewDidLayout(id self, SEL _cmd);
 static void CC27HookOverlayViewWillDisappear(id self, SEL _cmd, BOOL animated);
 static void CC27HookCollectionPopulate(id self, SEL _cmd);
+static void CC27HookCollectionViewDidLayout(id self, SEL _cmd);
 static CGRect CC27HookCollectionCompactFrame(id self, SEL _cmd, id containerVC);
 static CGRect CC27HookCollectionCompactBgFrame(id self, SEL _cmd, id containerVC);
 static void CC27HookCollectionWillOpenExpanded(id self, SEL _cmd, id containerVC, id module);
 static void CC27HookCollectionDidCloseExpanded(id self, SEL _cmd, id containerVC, id module);
 static void CC27InstallHooksOnce(void);
+
+static UIViewController *CC27HookEntryNearestVC(UIView *view) {
+    UIResponder *r = view;
+    while (r) {
+        if ([r isKindOfClass:UIViewController.class]) {
+            return (UIViewController *)r;
+        }
+        r = r.nextResponder;
+    }
+    return nil;
+}
 
 static BOOL CC27HookInstanceMethod(Class cls, SEL sel, IMP replacement, IMP *outOrig) {
     if (!cls || !sel || !replacement || !outOrig) return NO;
@@ -54,7 +68,13 @@ static UIView *CC27FindOverlayContainerView(UIViewController *overlayVC) {
     if (!overlayVC || !overlayVC.isViewLoaded) return nil;
     @try {
         id v = [overlayVC valueForKey:@"_containerView"];
-        if ([v isKindOfClass:UIView.class]) return (UIView *)v;
+        if ([v isKindOfClass:UIView.class]) {
+            UIView *cand = (UIView *)v;
+            UIViewController *owner = CC27HookEntryNearestVC(cand);
+            if (!owner || owner == overlayVC) {
+                return cand;
+            }
+        }
     } @catch (__unused NSException *ex) {}
     return overlayVC.view;
 }
@@ -105,6 +125,7 @@ static void CC27MountOrSyncShellOnOverlay(UIViewController *overlayVC) {
 
     if (!cfg.enabled) {
         if (shell) {
+            [CC27ModuleHost.sharedHost returnAllAdoptedModulesToCollection];
             [shell willMoveToParentViewController:nil];
             [shell.view removeFromSuperview];
             [shell removeFromParentViewController];
@@ -136,6 +157,7 @@ static void CC27MountOrSyncShellOnOverlay(UIViewController *overlayVC) {
         [container addSubview:shell.view];
         [shell didMoveToParentViewController:overlayVC];
         objc_setAssociatedObject(overlayVC, kCC27ShellControllerKey, shell, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [shell refreshAllPagesAndModules];
     }
 
     shell.headerSafeTopY = CC27MeasureHeaderBottomY(overlayVC);
@@ -183,12 +205,22 @@ static void CC27HookOverlayViewWillDisappear(id self, SEL _cmd, BOOL animated) {
 }
 
 static void CC27HookCollectionPopulate(id self, SEL _cmd) {
+    // Return adopted VCs to CCUIModuleCollectionViewController before native repopulation
+    // so Apple's internal addChildViewController:/addSubview: never hits UIViewControllerHierarchyInconsistency.
+    [CC27ModuleHost.sharedHost returnAllAdoptedModulesToCollection];
     if (gOrigCollectionPopulate) gOrigCollectionPopulate(self, _cmd);
     dispatch_async(dispatch_get_main_queue(), ^{
         if (CC27ModuleHost.sharedHost.onSystemModulesReloaded) {
             CC27ModuleHost.sharedHost.onSystemModulesReloaded();
         }
     });
+}
+
+static void CC27HookCollectionViewDidLayout(id self, SEL _cmd) {
+    if (gOrigCollectionViewDidLayout) gOrigCollectionViewDidLayout(self, _cmd);
+    if ([CC27Preferences.sharedPreferences currentConfig].enabled) {
+        [CC27ModuleHost.sharedHost syncAllAdoptedModuleFrames];
+    }
 }
 
 static CGRect CC27HookCollectionCompactFrame(id self, SEL _cmd, id containerVC) {
@@ -231,6 +263,9 @@ static void CC27HookCollectionDidCloseExpanded(id self, SEL _cmd, id containerVC
     if (CC27ModuleHost.sharedHost.onModuleExpandedStateChanged) {
         CC27ModuleHost.sharedHost.onModuleExpandedStateChanged(NO);
     }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [CC27ModuleHost.sharedHost syncAllAdoptedModuleFrames];
+    });
 }
 
 static void CC27InstallHooksOnce(void) {
@@ -249,6 +284,7 @@ static void CC27InstallHooksOnce(void) {
     if (colCls && !gDoneCollection) {
         gDoneCollection = YES;
         CC27HookInstanceMethod(colCls, NSSelectorFromString(@"_populateModuleViewControllers"), (IMP)CC27HookCollectionPopulate, (IMP *)&gOrigCollectionPopulate);
+        CC27HookInstanceMethod(colCls, @selector(viewDidLayoutSubviews), (IMP)CC27HookCollectionViewDidLayout, (IMP *)&gOrigCollectionViewDidLayout);
         CC27HookInstanceMethod(colCls, NSSelectorFromString(@"compactModeFrameForContentModuleContainerViewController:"), (IMP)CC27HookCollectionCompactFrame, (IMP *)&gOrigCollectionCompactFrame);
         CC27HookInstanceMethod(colCls, NSSelectorFromString(@"compactBackgroundFrameForContentModuleContainerViewController:"), (IMP)CC27HookCollectionCompactBgFrame, (IMP *)&gOrigCollectionCompactBgFrame);
         CC27HookInstanceMethod(colCls, NSSelectorFromString(@"contentModuleContainerViewController:willOpenExpandedModule:"), (IMP)CC27HookCollectionWillOpenExpanded, (IMP *)&gOrigCollectionWillOpenExpanded);

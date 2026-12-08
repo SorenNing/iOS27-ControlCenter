@@ -185,6 +185,12 @@ static void CC27ResetLayoutDarwinNotify(CFNotificationCenterRef center,
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
+// Native CCUIModuleCollectionViewController still drives appearance/active transitions for adopted
+// CCUIContentModuleContainerViewControllers; disable automatic forwarding to prevent double callbacks.
+- (BOOL)shouldAutomaticallyForwardAppearanceMethods {
+    return NO;
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
@@ -406,7 +412,10 @@ static void CC27ResetLayoutDarwinNotify(CFNotificationCenterRef center,
     [self.pageRailView configureWithSymbolNames:railSymbols activeIndex:self.currentPageIndex];
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
-    [self refreshAllPagesAndModules];
+    // Defer native module VC adoption until shell.view is mounted inside overlayVC
+    if (self.view.superview) {
+        [self refreshAllPagesAndModules];
+    }
 }
 
 - (void)refreshAllPagesAndModules {

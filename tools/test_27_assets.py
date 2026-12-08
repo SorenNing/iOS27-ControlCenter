@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Verify iOS 27.3 (24C5058a) assets, BVG+CSI glyph pack, and C18Symbols27 runtime guards."""
+"""Verify iOS 27.3 (24C5058a) assets, decoded XML SVG glyph pack, and C18Symbols27 runtime guards."""
 import hashlib
 import json
 import plistlib
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +49,7 @@ def check_materials27():
 def check_glyphs27():
     manifest = json.loads((GLY27 / "symbols_manifest.json").read_text(encoding="utf-8"))
     assert manifest["source_firmware"] == "iPhone16,2_27.3_24C5058a"
+    assert manifest.get("format") == "xml-svg-v1"
     assert manifest["missing"] == [], f"Unexpected missing symbols: {manifest['missing']}"
     assert manifest["total_symbols"] >= 145
     pack_path = GLY27 / manifest["pack_file"]
@@ -57,19 +59,28 @@ def check_glyphs27():
 
     symbols = manifest["symbols"]
     assert len(symbols) == manifest["total_symbols"]
+    svg_count = 0
     for sym, entry in symbols.items():
         assert "regular" in entry, f"{sym} missing regular weight"
         for wt_name, wt_meta in entry.items():
-            bo, bl = wt_meta["bvg_off"], wt_meta["bvg_len"]
-            co, cl = wt_meta["csi_off"], wt_meta["csi_len"]
-            assert bo + bl <= len(pack) and co + cl <= len(pack), (sym, wt_name)
-            assert pack[bo:bo + 4] == b"BVG ", (sym, wt_name)
-            assert pack[co:co + 4] == b"ISTC", (sym, wt_name)
+            assert "all" in wt_meta, (sym, wt_name)
+            for layer_name, rec in wt_meta.items():
+                off, length = rec["off"], rec["len"]
+                assert length > 0 and off + length <= len(pack), (sym, wt_name, layer_name)
+                xml_bytes = pack[off:off + length]
+                assert xml_bytes.startswith(b"<?xml") and b"<svg " in xml_bytes, (sym, wt_name, layer_name)
+                ET.fromstring(xml_bytes)
+                svg_count += 1
+    assert svg_count == manifest["total_svg_docs"]
 
     specs = json.loads((GLY27 / "baseline_symbols_spec.json").read_text(encoding="utf-8"))
     assert len(specs) == 65, f"Expected 65 baseline symbol specs, got {len(specs)}"
     for item in specs:
-        assert item["symbol"] in symbols, f"Spec symbol missing from pack: {item['symbol']}"
+        sym = item["symbol"]
+        assert sym in symbols, f"Spec symbol missing from pack: {sym}"
+        wt_key = "black" if item["weight"] >= 6 and "black" in symbols[sym] else "regular"
+        layer_key = {0: "all", 1: "primary", 2: "secondary"}[item["layer_mode"]]
+        assert layer_key in symbols[sym][wt_key], f"Missing {layer_key} SVG for {item['rel_path']}"
     for alias, target in manifest["aliases"].items():
         assert target in symbols, f"Alias {alias} -> {target} missing from pack"
     return len(symbols), len(specs)

@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Extract iOS 27.3 (24C5058a) Control Center SF Symbols 8 CSI + raw BVG vector payloads
-from CoreGlyphs.bundle & CoreGlyphsPrivate.bundle into a compact verified binary pack."""
+"""Extract iOS 27.3 (24C5058a) Control Center SF Symbols 8 from CoreGlyphs.bundle
+& CoreGlyphsPrivate.bundle, decode Apple BVG v1 payloads into verified standard
+XML SVG documents (regular + black, plus hierarchical primary/secondary layers),
+and pack them into Resources/Glyphs27/glyphs_svg.bin + symbols_manifest.json."""
 import hashlib
 import json
 import struct
+import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from bvg_to_svg import bvg_to_svg
 
 ROOT = Path(__file__).resolve().parents[1]
 SF_ROOT = Path("/var/minis/shared/ios27-controlcenter-extracted/rootfs-files/24C5058a__iPhone16,2/System/Library/PrivateFrameworks/SFSymbols.framework")
@@ -287,31 +292,31 @@ def extract_from_car(car_path: Path, wanted: set):
         _, _, _, _, _, pf = struct.unpack_from("<IIIIII", v, 4)
         if struct.pack("<I", pf)[::-1] != b"SVG ":
             continue
-        # Prefer LTR (dir=0 or dir=5) & default locale (loc=0); skip RTL (dir=4)
         if dir_pos >= 0 and vals[dir_pos] not in (0, 5):
             continue
         if loc_pos >= 0 and vals[loc_pos] != 0:
             continue
         wt = vals[wt_pos]
         sz = vals[sz_pos]
-        if wt not in (1, 4, 9):
+        if wt not in (4, 9):
             continue
         name = id_to_name[rid]
         bvg = extract_bvg_from_csi(v)
         slot = found.setdefault(name, {})
-        # Prefer size=1 (canonical master template) if multiple sizes exist
         if wt not in slot or sz == 1:
-            slot[wt] = (bvg, v)
+            slot[wt] = bvg
     return found
 
 
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    # Clean legacy .car slices if present
-    for old_car in ("iOS27GlyphsPublic.car", "iOS27GlyphsPrivate.car"):
-        p = OUT_DIR / old_car
+    for old_f in ("iOS27GlyphsPublic.car", "iOS27GlyphsPrivate.car", "glyphs_bvg.bin"):
+        p = OUT_DIR / old_f
         if p.exists():
             p.unlink()
+
+    spec = json.loads((OUT_DIR / "baseline_symbols_spec.json").read_text(encoding="utf-8"))
+    hier_syms = {item["symbol"] for item in spec if item["layer_mode"] in (1, 2)}
 
     pub = extract_from_car(SF_ROOT / "CoreGlyphs.bundle/Assets.car", set(TARGET_SYMBOLS))
     rem = set(TARGET_SYMBOLS) - set(pub.keys())
@@ -325,45 +330,69 @@ def main():
 
     pack = bytearray()
     symbols_meta = {}
+    total_svgs = 0
+
+    def append_svg(svg_str: str) -> dict:
+        nonlocal total_svgs
+        ET.fromstring(svg_str)  # Strict XML verification
+        raw = svg_str.encode("utf-8")
+        off = len(pack)
+        pack.extend(raw)
+        total_svgs += 1
+        return {"off": off, "len": len(raw)}
+
     for sym in sorted(merged.keys()):
         weights = merged[sym]
         assert 4 in weights, f"{sym} missing Regular(4) master"
         entry = {}
-        for wt_key, wt_num in (("ultralight", 1), ("regular", 4), ("black", 9)):
+        for wt_key, wt_num in (("regular", 4), ("black", 9)):
             if wt_num not in weights:
                 continue
-            bvg, csi = weights[wt_num]
-            bvg_off = len(pack)
-            pack.extend(bvg)
-            csi_off = len(pack)
-            pack.extend(csi)
-            entry[wt_key] = {
-                "bvg_off": bvg_off,
-                "bvg_len": len(bvg),
-                "csi_off": csi_off,
-                "csi_len": len(csi),
-            }
+            bvg = weights[wt_num]
+            wt_meta = {}
+            svg_all, n_all = bvg_to_svg(bvg, "all")
+            assert n_all > 0, f"{sym} {wt_key} 'all' has 0 shapes"
+            wt_meta["all"] = append_svg(svg_all)
+
+            if sym in hier_syms:
+                svg_pri, n_pri = bvg_to_svg(bvg, "primary")
+                if n_pri > 0:
+                    wt_meta["primary"] = append_svg(svg_pri)
+                svg_sec, n_sec = bvg_to_svg(bvg, "secondary")
+                if n_sec > 0:
+                    wt_meta["secondary"] = append_svg(svg_sec)
+            entry[wt_key] = wt_meta
         symbols_meta[sym] = entry
 
+    # Verify every baseline spec primary/secondary request is backed by real XML SVG
+    for item in spec:
+        sym = item["symbol"]
+        lm = item["layer_mode"]
+        wt_key = "black" if item["weight"] >= 6 and "black" in symbols_meta[sym] else "regular"
+        layer_key = {0: "all", 1: "primary", 2: "secondary"}[lm]
+        assert layer_key in symbols_meta[sym][wt_key], f"Missing layer {layer_key} for {item['rel_path']} ({sym})"
+
     pack_bytes = bytes(pack)
-    pack_path = OUT_DIR / "glyphs_bvg.bin"
+    pack_path = OUT_DIR / "glyphs_svg.bin"
     pack_path.write_bytes(pack_bytes)
 
     manifest = {
         "source_firmware": "iPhone16,2_27.3_24C5058a",
         "sfsymbols_release": "2026.3 (iOS 27.3)",
+        "format": "xml-svg-v1",
         "pack_file": pack_path.name,
         "pack_size": len(pack_bytes),
         "pack_sha256": hashlib.sha256(pack_bytes).hexdigest(),
         "public_count": len(pub),
         "private_count": len(priv),
         "total_symbols": len(symbols_meta),
+        "total_svg_docs": total_svgs,
         "missing": missing,
         "aliases": ALIASES,
         "symbols": symbols_meta,
     }
     (OUT_DIR / "symbols_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"PACKED_27_BVG total={len(symbols_meta)} (pub={len(pub)}, priv={len(priv)}) pack_size={len(pack_bytes)}B missing={missing}")
+    print(f"PACKED_27_SVG total={len(symbols_meta)} (pub={len(pub)}, priv={len(priv)}) svgs={total_svgs} pack_size={len(pack_bytes)}B missing={missing}")
 
 
 if __name__ == "__main__":

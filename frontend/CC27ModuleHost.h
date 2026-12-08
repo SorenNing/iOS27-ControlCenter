@@ -12,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)sharedHost;
 
 - (void)attachOverlayController:(UIViewController *)overlayVC;
+- (void)attachCollectionController:(UIViewController *)collectionVC;
 - (nullable UIViewController *)overlayController;
 - (nullable UIViewController *)collectionController;
 

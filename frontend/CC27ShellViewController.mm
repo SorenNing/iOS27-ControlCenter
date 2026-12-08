@@ -658,6 +658,16 @@ static void CC27ResetLayoutDarwinNotify(CFNotificationCenterRef center,
     SEL dismissSel = NSSelectorFromString(@"dismissAnimated:withCompletionHandler:");
     if (ovc && [ovc respondsToSelector:dismissSel]) {
         ((void (*)(id, SEL, BOOL, id))objc_msgSend)(ovc, dismissSel, YES, nil);
+        return;
+    }
+    Class sbCCCls = NSClassFromString(@"SBControlCenterController");
+    SEL sharedSel = NSSelectorFromString(@"sharedInstanceIfExists");
+    if (sbCCCls && [sbCCCls respondsToSelector:sharedSel]) {
+        id ctrl = ((id (*)(id, SEL))objc_msgSend)(sbCCCls, sharedSel);
+        SEL sbDismiss = NSSelectorFromString(@"dismissAnimated:");
+        if (ctrl && [ctrl respondsToSelector:sbDismiss]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(ctrl, sbDismiss, YES);
+        }
     }
 }
 

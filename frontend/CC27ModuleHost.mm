@@ -204,8 +204,17 @@ static void CC27ApplyCornerRadiusToContainerVC(UIViewController *vc, CGFloat rad
 
 - (void)attachOverlayController:(UIViewController *)overlayVC {
     self.overlayVC = overlayVC;
-    self.collectionVC = CC27FindCollectionVCInOverlay(overlayVC);
+    UIViewController *found = CC27FindCollectionVCInOverlay(overlayVC);
+    if (found) {
+        self.collectionVC = found;
+    }
     [CC27ModuleCatalog.sharedCatalog refreshFromSystemRepository];
+}
+
+- (void)attachCollectionController:(UIViewController *)collectionVC {
+    if (collectionVC) {
+        self.collectionVC = collectionVC;
+    }
 }
 
 - (UIViewController *)overlayController {

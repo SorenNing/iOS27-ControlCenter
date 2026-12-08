@@ -22,15 +22,15 @@ def check_no_glass_or_backboard():
 
 def check_metadata_and_plists():
     ctl = (P / "control").read_text()
-    assert "Version: 1.0.1" in ctl
+    assert "Version: 1.0.2" in ctl
     assert "Author: Ning" in ctl and "Maintainer: Ning" in ctl
-    assert "CC27_VERSION_STRING        \"1.0.1\"" in (P / "common/CC27Metrics.h").read_text()
+    assert "CC27_VERSION_STRING        \"1.0.2\"" in (P / "common/CC27Metrics.h").read_text()
 
     info = plistlib.loads((P / "prefs/Info.plist").read_bytes())
-    assert info["CFBundleShortVersionString"] == "1.0.1" and info["CFBundleVersion"] == "1.0.1"
+    assert info["CFBundleShortVersionString"] == "1.0.2" and info["CFBundleVersion"] == "1.0.2"
 
     root = plistlib.loads((P / "prefs/Root.plist").read_bytes())
-    assert any("1.0.1" in str(it.get("footerText", "")) for it in root["items"])
+    assert any("1.0.2" in str(it.get("footerText", "")) for it in root["items"])
 
     for pl in sorted(P.glob("packaging/*.plist")) + [P / "prefs/Info.plist", P / "prefs/Root.plist"]:
         plistlib.loads(pl.read_bytes())
@@ -55,18 +55,22 @@ def check_metadata_and_plists():
         "originalSuperviewByModuleId",
         "returnAllAdoptedModulesToCollection",
         "syncAllAdoptedModuleFrames",
+        "attachCollectionController:",
     ):
         assert token in host_src, f"Missing UIKit containment guard {token} in CC27ModuleHost.mm"
 
     hook_src = (P / "frontend/CC27HookEntry.mm").read_text()
     assert "returnAllAdoptedModulesToCollection" in hook_src
     assert "CC27HookCollectionViewDidLayout" in hook_src
-    assert "CC27HookEntryNearestVC" in hook_src
+    assert "CC27HookOverlayBeginPresentation" in hook_src
+    assert "![shell.view isDescendantOfView:nativeScroll]" in hook_src
+    assert "UIView *hostRoot = overlayVC.view;" in hook_src
+    assert 'valueForKey:@"_containerView"' not in hook_src, "Never mount shell inside _containerView (child of hidden _scrollView)"
 
     shell_src = (P / "frontend/CC27ShellViewController.mm").read_text()
     assert "shouldAutomaticallyForwardAppearanceMethods" in shell_src
 
-    print("OK metadata, version consistency (1.0.1), plists, prefs & UIKit containment safety gates")
+    print("OK metadata, version consistency (1.0.2), plists, prefs, UIKit containment & overlay-mount gates")
 
 
 def check_static_forward_declarations():

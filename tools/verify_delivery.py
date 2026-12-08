@@ -51,7 +51,7 @@ def verify():
             sym27_idx_key=app_sup+'Symbols27/index.json'
             assert sym27_idx_key in data
             sym27_idx=json.loads(data[sym27_idx_key][1].decode('utf-8'))
-            assert sym27_idx['count']>=145
+            assert sym27_idx['count']>=360
             for sym,meta in sym27_idx['symbols'].items():
                 assert (app_sup+'Symbols27/'+meta['file']) in data, sym
                 assert (app_sup+'Symbols27/'+meta['boldFile']) in data, sym
@@ -90,7 +90,7 @@ def verify():
                     assert struct.unpack_from('<3I',content,offset)==(0xfeedfacf,cpu,sub)
                     if name==folder+"C18ConnectivityFive.dylib":
                         part=content[offset:offset+size]
-                        for token in (b"C18GlassView", b"C18GlassRefreshModules", b"ControlCenterModuleBackground", b"C18SliderColorLease", b"_finishSourceMenu", b"previewForHighlightingMenuWithConfiguration:", b"previewForDismissingMenuWithConfiguration:", b"followTransitionBounds:radius:", b"C18Symbols27Install", b"Symbols27"):
+                        for token in (b"C18GlassView", b"C18GlassRefreshModules", b"ControlCenterModuleBackground", b"C18SliderColorLease", b"_finishSourceMenu", b"previewForHighlightingMenuWithConfiguration:", b"previewForDismissingMenuWithConfiguration:", b"followTransitionBounds:radius:", b"C18Symbols27Install", b"Symbols27", b"imageByApplyingSymbolConfiguration:", b"C18IOS27ExperienceInstall", b"C18PageControl"):
                             assert token in part, (name, sub, token)
                     subtypes.append(sub)
                 assert set(subtypes)=={0,0x80000002}, name

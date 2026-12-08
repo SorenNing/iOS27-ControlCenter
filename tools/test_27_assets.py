@@ -51,7 +51,7 @@ def check_glyphs27():
     assert manifest["source_firmware"] == "iPhone16,2_27.3_24C5058a"
     assert manifest.get("format") == "xml-svg-v1"
     assert manifest["missing"] == [], f"Unexpected missing symbols: {manifest['missing']}"
-    assert manifest["total_symbols"] >= 145
+    assert manifest["total_symbols"] >= 360
     pack_path = GLY27 / manifest["pack_file"]
     pack = pack_path.read_bytes()
     assert len(pack) == manifest["pack_size"]
@@ -88,23 +88,55 @@ def check_glyphs27():
 
 def check_runtime_hooks():
     src = (ROOT / "C18Symbols27.m").read_text(encoding="utf-8")
+    exp = (ROOT / "C18IOS27Experience.m").read_text(encoding="utf-8")
     tweak = (ROOT / "Tweak.m").read_text(encoding="utf-8")
     assert "static BOOL gSymbols27Installed = NO;" in src
     assert "if (gSymbols27Installed) return;" in src
     assert "static _Thread_local BOOL gInSymbols27 = NO;" in src
     assert "UIImageRenderingModeAlwaysOriginal" in src
+    assert "imageByApplyingSymbolConfiguration:" in src
+    assert "setPreferredSymbolConfiguration:" in src
+    assert "HearingAidsModule18.bundle" in src
     assert "C18Symbols27Install();" in tweak
+    assert "C18IOS27ExperienceInstall();" in tweak
+    for token in (
+        "kCC27ScrollDamping = 0.70",
+        "kCC27ScrollResponse = 0.40",
+        "kCC27StretchDamping = 0.75",
+        "kCC27MaxModuleStretchScale = 0.05",
+        "kCC27MaxModuleSpreadDistance = 5.0",
+        "kCC27EditPulseWidth = 3.0",
+        "C18PageControl",
+        "C18PageIndicatorView",
+        "C18AccessoryButton",
+        "C18ProminentButton",
+        "C18EditBorderView",
+        "C18ResizeHandle",
+        "C18EmptyCellView",
+        "C18GalleryTileView",
+        "C18AVHeaderView",
+        "C18MediaRouteButton",
+        "C18ExpApplySliderElastic",
+        "C18ExpApplyContentShadow",
+    ):
+        assert token in exp, f"Missing 27.3 experience feature token: {token}"
+    # Check C99 forward declarations in C18Symbols27.m, C18IOS27Experience.m, and render_27_glyphs.m
     decls = set(re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*;", src, re.M))
     defs = re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", src, re.M)
     missing_fwd = [fn for fn in defs if fn not in decls]
     assert not missing_fwd, f"Missing C99 forward declarations in C18Symbols27.m: {missing_fwd}"
-    # Also check C99 forward declarations in render_27_glyphs.m
+
+    edecls = set(re.findall(r"^static\s+[^=;{}\n]*?\b((?:C18|H_)[A-Za-z0-9_]+)\s*\([^)]*\)\s*;", exp, re.M))
+    edefs = re.findall(r"^static\s+[^=;{}\n]*?\b((?:C18|H_)[A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", exp, re.M)
+    emissing = [fn for fn in edefs if fn not in edecls]
+    assert not emissing, f"Missing C99 forward declarations in C18IOS27Experience.m: {emissing}"
+
     rsrc = (ROOT / "tools/render_27_glyphs.m").read_text(encoding="utf-8")
     rdecls = set(re.findall(r"^static\s+[^=;{}\n]*?\b([A-Z][A-Za-z0-9_]+)\s*\([^)]*\)\s*;", rsrc, re.M))
     rdefs = re.findall(r"^static\s+[^=;{}\n]*?\b([A-Z][A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", rsrc, re.M)
     rmissing = [fn for fn in rdefs if fn not in rdecls]
     assert not rmissing, f"Missing C99 forward declarations in render_27_glyphs.m: {rmissing}"
-    return len(defs)
+    return len(defs) + len(edefs)
 
 
 def main():

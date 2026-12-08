@@ -1,4 +1,4 @@
-name: Build iOS27-ControlCenter 2.0.0
+name: Build iOS27-ControlCenter 2.0.1
 on:
   workflow_dispatch:
 permissions:
@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           mkdir -p build dist
-          SRC=(Tweak.m C18Symbols27.m C18GlassHost.m C18GlassView.m C18FiveConfig.m C18FiveModules.m C18FiveEditor.m C18CarrierNames.m C18DataSwitch.m C18NativeLayoutRestore.m C18PowerMenu.m C18GlyphSources.m C18CellularRate.m C18PressDriver.m C18Localization.m C18UptimeFix.m)
+          SRC=(Tweak.m C18Symbols27.m C18IOS27Experience.m C18GlassHost.m C18GlassView.m C18FiveConfig.m C18FiveModules.m C18FiveEditor.m C18CarrierNames.m C18DataSwitch.m C18NativeLayoutRestore.m C18PowerMenu.m C18GlyphSources.m C18CellularRate.m C18PressDriver.m C18Localization.m C18UptimeFix.m)
           for ARCH in arm64 arm64e; do
             xcrun --sdk iphoneos clang -fobjc-arc -fblocks -O2 \
               -Werror=implicit-function-declaration -Werror=objc-method-access \
@@ -108,10 +108,10 @@ jobs:
         run: python3 tools/verify_delivery.py
       - uses: actions/upload-artifact@v4
         with:
-          name: iOS27-ControlCenter-2.0.0-dual
+          name: iOS27-ControlCenter-2.0.1-dual
           path: |
-            dist/com.ning.ios27controlcenter_2.0.0_iphoneos-arm64.deb
-            dist/com.ning.ios27controlcenter_2.0.0_iphoneos-arm64e.deb
+            dist/com.ning.ios27controlcenter_2.0.1_iphoneos-arm64.deb
+            dist/com.ning.ios27controlcenter_2.0.1_iphoneos-arm64e.deb
             build/package-validation.json
             build/retained-seven-validation.json
             build/Glyphs27Out/glyphs27-report.json

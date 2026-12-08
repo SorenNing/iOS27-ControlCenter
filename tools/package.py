@@ -12,14 +12,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
-    "完整 iOS 27.3 液态玻璃控制中心：基于稳定原生多页内核，集成 27.3 固件全套 SF Symbols 8 图标、"
-    "15 套 27.3 更新版 .ca 动态动画（新版录屏/低电量/静音/方向锁定/深色外观/睡眠专注）、"
-    "27.3 CoreMaterial 视觉样式集、零 backboardd 液态玻璃材质、5 键连接卡片与中文原生设置集成。"
+    "完整 iOS 27.3 液态玻璃控制中心：基于稳定原生多页内核，集成 27.3 固件全量 368 个 SF Symbols 8 图标"
+    "（含开关双态与动态字号缩放）、27.3 弹性物理（翻页回弹/速度拉伸/滑杆过拉/按压回弹）、"
+    "27.3 侧边玻璃分页胶囊、顶栏玻璃按钮底托、主内容柔影、15 套 27.3 .ca 动态动画与中文原生设置集成。"
 )
 LEGACY_PACKAGE_ID = "com.evgeniy558.controlcenter18"
 CONFLICT_PACKAGE_IDS = ("com.dao.ccless", "com.evgeniy558.controlcenter18", "com.ning.controlcenter18")

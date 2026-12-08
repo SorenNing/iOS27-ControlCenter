@@ -5,6 +5,7 @@
 #import "C18HookRuntime.h"
 #import "C18GlassHost.h"
 #import "C18Symbols27.h"
+#import "C18IOS27Experience.h"
 #import <QuartzCore/QuartzCore.h>
 #import <mach-o/dyld.h>
 #import <string.h>
@@ -481,6 +482,7 @@ static void C18ShellDismissHook(id self, SEL cmd) {
 }
 static void C18InstallViewHooks(void) {
     C18GlassInstall();
+    C18IOS27ExperienceInstall();
     C18NativeLayoutRestoreInstall();
     C18InstallButtonMirrors();
     C18PowerMenuInstall();

@@ -3,12 +3,12 @@
   "sfsymbols_release": "2026.3 (iOS 27.3)",
   "format": "xml-svg-v1",
   "pack_file": "glyphs_svg.bin",
-  "pack_size": 316659,
-  "pack_sha256": "a061c733462d09fb562ce7f10c5ea02f4bd73e76c89fa71cff9f76ad768aba98",
-  "public_count": 141,
-  "private_count": 9,
-  "total_symbols": 150,
-  "total_svg_docs": 332,
+  "pack_size": 752607,
+  "pack_sha256": "48c17976cbe96e36bf421db63e64136e75ad579e6c71f395f33da6c5fc501fb5",
+  "public_count": 343,
+  "private_count": 25,
+  "total_symbols": 368,
+  "total_svg_docs": 768,
   "missing": [],
   "aliases": {
     "airplayaudio": "airplay.audio",
@@ -16,15 +16,26 @@
     "airpodsmax": "airpods.max",
     "airpodspro": "airpods.pro",
     "beats.powerbeatspro": "beats.powerbeats.pro",
+    "doc.text.viewfinder": "viewfinder",
     "ear.and.waveform": "ear.badge.waveform",
+    "fanblades": "fan",
     "fanblades.fill": "fan.fill",
+    "fanblades.slash": "fan.slash",
+    "fanblades.slash.fill": "fan.slash.fill",
     "homekit": "apple.homekit",
+    "homepodmini": "homepod",
+    "homepodmini.fill": "homepod.fill",
+    "homepodmini.2": "homepod.2",
+    "homepodmini.2.fill": "homepod.2.fill",
     "mic": "microphone",
     "mic.fill": "microphone.fill",
+    "mic.slash": "microphone.slash.fill",
     "mic.slash.fill": "microphone.slash.fill",
     "note.text": "text.pad.header",
     "square.3.stack.3d.top.fill": "square.3.layers.3d.top.filled",
-    "waveform.and.mic": "waveform.badge.microphone"
+    "waveform.and.magnifyingglass": "waveform.badge.magnifyingglass",
+    "waveform.and.mic": "waveform.badge.microphone",
+    "waveform.badge.mic": "waveform.badge.microphone"
   },
   "symbols": {
     "accessibility": {
@@ -139,16 +150,30 @@
         }
       }
     },
-    "airpods.max": {
+    "airpods.gen4": {
       "regular": {
         "all": {
           "off": 17907,
+          "len": 1063
+        }
+      },
+      "black": {
+        "all": {
+          "off": 18970,
+          "len": 1062
+        }
+      }
+    },
+    "airpods.max": {
+      "regular": {
+        "all": {
+          "off": 20032,
           "len": 1110
         }
       },
       "black": {
         "all": {
-          "off": 19017,
+          "off": 21142,
           "len": 1139
         }
       }
@@ -156,35 +181,49 @@
     "airpods.pro": {
       "regular": {
         "all": {
-          "off": 20156,
+          "off": 22281,
           "len": 1682
         }
       },
       "black": {
         "all": {
-          "off": 21838,
+          "off": 23963,
           "len": 1690
+        }
+      }
+    },
+    "alarm": {
+      "regular": {
+        "all": {
+          "off": 25653,
+          "len": 1069
+        }
+      },
+      "black": {
+        "all": {
+          "off": 26722,
+          "len": 1064
         }
       }
     },
     "alarm.fill": {
       "regular": {
         "all": {
-          "off": 23528,
+          "off": 27786,
           "len": 937
         },
         "primary": {
-          "off": 24465,
+          "off": 28723,
           "len": 937
         }
       },
       "black": {
         "all": {
-          "off": 25402,
+          "off": 29660,
           "len": 946
         },
         "primary": {
-          "off": 26348,
+          "off": 30606,
           "len": 946
         }
       }
@@ -192,13 +231,13 @@
     "antenna.radiowaves.left.and.right": {
       "regular": {
         "all": {
-          "off": 27294,
+          "off": 31552,
           "len": 1573
         }
       },
       "black": {
         "all": {
-          "off": 28867,
+          "off": 33125,
           "len": 1563
         }
       }
@@ -206,163 +245,429 @@
     "antenna.radiowaves.left.and.right.slash": {
       "regular": {
         "all": {
-          "off": 30430,
+          "off": 34688,
           "len": 1519
         }
       },
       "black": {
         "all": {
-          "off": 31949,
+          "off": 36207,
           "len": 1518
+        }
+      }
+    },
+    "app.connected.to.app.below.fill": {
+      "regular": {
+        "all": {
+          "off": 37725,
+          "len": 1111
+        }
+      },
+      "black": {
+        "all": {
+          "off": 38836,
+          "len": 1135
+        }
+      }
+    },
+    "apple.haptics.and.exclamationmark.triangle": {
+      "regular": {
+        "all": {
+          "off": 39971,
+          "len": 1484
+        }
+      },
+      "black": {
+        "all": {
+          "off": 41455,
+          "len": 1482
+        }
+      }
+    },
+    "apple.haptics.and.music.note": {
+      "regular": {
+        "all": {
+          "off": 42937,
+          "len": 1354
+        }
+      },
+      "black": {
+        "all": {
+          "off": 44291,
+          "len": 1355
+        }
+      }
+    },
+    "apple.haptics.and.music.note.slash": {
+      "regular": {
+        "all": {
+          "off": 45646,
+          "len": 1754
+        }
+      },
+      "black": {
+        "all": {
+          "off": 47400,
+          "len": 1760
         }
       }
     },
     "apple.homekit": {
       "regular": {
         "all": {
-          "off": 33467,
+          "off": 49160,
           "len": 1115
         }
       },
       "black": {
         "all": {
-          "off": 34582,
+          "off": 50275,
           "len": 1130
+        }
+      }
+    },
+    "apple.mindfulness": {
+      "regular": {
+        "all": {
+          "off": 51405,
+          "len": 2033
+        }
+      },
+      "black": {
+        "all": {
+          "off": 53438,
+          "len": 2023
+        }
+      }
+    },
+    "appletv": {
+      "regular": {
+        "all": {
+          "off": 55461,
+          "len": 1190
+        }
+      },
+      "black": {
+        "all": {
+          "off": 56651,
+          "len": 1213
         }
       }
     },
     "appletv.fill": {
       "regular": {
         "all": {
-          "off": 35712,
+          "off": 57864,
           "len": 1023
         }
       },
       "black": {
         "all": {
-          "off": 36735,
+          "off": 58887,
           "len": 1018
+        }
+      }
+    },
+    "appletvremote.gen4": {
+      "regular": {
+        "all": {
+          "off": 59905,
+          "len": 974
+        }
+      },
+      "black": {
+        "all": {
+          "off": 60879,
+          "len": 956
         }
       }
     },
     "appletvremote.gen4.fill": {
       "regular": {
         "all": {
-          "off": 37753,
+          "off": 61835,
           "len": 899
         },
         "primary": {
-          "off": 38652,
+          "off": 62734,
           "len": 899
         }
       },
       "black": {
         "all": {
-          "off": 39551,
+          "off": 63633,
           "len": 918
         },
         "primary": {
-          "off": 40469,
+          "off": 64551,
           "len": 918
+        }
+      }
+    },
+    "applewatch": {
+      "regular": {
+        "all": {
+          "off": 65469,
+          "len": 819
+        }
+      },
+      "black": {
+        "all": {
+          "off": 66288,
+          "len": 835
         }
       }
     },
     "applewatch.radiowaves.left.and.right": {
       "regular": {
         "all": {
-          "off": 41387,
+          "off": 67123,
           "len": 1946
         },
         "primary": {
-          "off": 43333,
+          "off": 69069,
           "len": 672
         },
         "secondary": {
-          "off": 44005,
+          "off": 69741,
           "len": 1506
         }
       },
       "black": {
         "all": {
-          "off": 45511,
+          "off": 71247,
           "len": 1985
         },
         "primary": {
-          "off": 47496,
+          "off": 73232,
           "len": 689
         },
         "secondary": {
-          "off": 48185,
+          "off": 73921,
           "len": 1530
+        }
+      }
+    },
+    "applewatch.slash": {
+      "regular": {
+        "all": {
+          "off": 75451,
+          "len": 1167
+        }
+      },
+      "black": {
+        "all": {
+          "off": 76618,
+          "len": 1185
+        }
+      }
+    },
+    "arrow.clockwise": {
+      "regular": {
+        "all": {
+          "off": 77803,
+          "len": 955
+        }
+      },
+      "black": {
+        "all": {
+          "off": 78758,
+          "len": 976
+        }
+      }
+    },
+    "arrow.counterclockwise": {
+      "regular": {
+        "all": {
+          "off": 79734,
+          "len": 964
+        }
+      },
+      "black": {
+        "all": {
+          "off": 80698,
+          "len": 985
+        }
+      }
+    },
+    "backward": {
+      "regular": {
+        "all": {
+          "off": 81683,
+          "len": 810
+        }
+      },
+      "black": {
+        "all": {
+          "off": 82493,
+          "len": 850
         }
       }
     },
     "backward.fill": {
       "regular": {
         "all": {
-          "off": 49715,
+          "off": 83343,
           "len": 564
         }
       },
       "black": {
         "all": {
-          "off": 50279,
+          "off": 83907,
           "len": 582
+        }
+      }
+    },
+    "barcode.viewfinder": {
+      "regular": {
+        "all": {
+          "off": 84489,
+          "len": 999
+        }
+      },
+      "black": {
+        "all": {
+          "off": 85488,
+          "len": 1002
+        }
+      }
+    },
+    "battery.0percent": {
+      "regular": {
+        "all": {
+          "off": 86490,
+          "len": 706
+        }
+      },
+      "black": {
+        "all": {
+          "off": 87196,
+          "len": 724
         }
       }
     },
     "battery.100percent": {
       "regular": {
         "all": {
-          "off": 50861,
+          "off": 87920,
           "len": 957
         }
       },
       "black": {
         "all": {
-          "off": 51818,
+          "off": 88877,
           "len": 961
+        }
+      }
+    },
+    "battery.100percent.bolt": {
+      "regular": {
+        "all": {
+          "off": 89838,
+          "len": 1381
+        }
+      },
+      "black": {
+        "all": {
+          "off": 91219,
+          "len": 1391
         }
       }
     },
     "battery.25percent": {
       "regular": {
         "all": {
-          "off": 52779,
+          "off": 92610,
           "len": 854
         }
       },
       "black": {
         "all": {
-          "off": 53633,
+          "off": 93464,
           "len": 864
+        }
+      }
+    },
+    "battery.50percent": {
+      "regular": {
+        "all": {
+          "off": 94328,
+          "len": 854
+        }
+      },
+      "black": {
+        "all": {
+          "off": 95182,
+          "len": 864
+        }
+      }
+    },
+    "battery.5percent": {
+      "regular": {
+        "all": {
+          "off": 96046,
+          "len": 841
+        }
+      },
+      "black": {
+        "all": {
+          "off": 96887,
+          "len": 859
+        }
+      }
+    },
+    "battery.75percent": {
+      "regular": {
+        "all": {
+          "off": 97746,
+          "len": 856
+        }
+      },
+      "black": {
+        "all": {
+          "off": 98602,
+          "len": 866
         }
       }
     },
     "beats.earphones": {
       "regular": {
         "all": {
-          "off": 54497,
+          "off": 99468,
           "len": 1273
         }
       },
       "black": {
         "all": {
-          "off": 55770,
+          "off": 100741,
           "len": 1325
+        }
+      }
+    },
+    "beats.fitpro": {
+      "regular": {
+        "all": {
+          "off": 102066,
+          "len": 1589
+        }
+      },
+      "black": {
+        "all": {
+          "off": 103655,
+          "len": 1622
         }
       }
     },
     "beats.headphones": {
       "regular": {
         "all": {
-          "off": 57095,
+          "off": 105277,
           "len": 852
         }
       },
       "black": {
         "all": {
-          "off": 57947,
+          "off": 106129,
           "len": 858
         }
       }
@@ -370,13 +675,13 @@
     "beats.pill.fill": {
       "regular": {
         "all": {
-          "off": 58805,
+          "off": 106987,
           "len": 558
         }
       },
       "black": {
         "all": {
-          "off": 59363,
+          "off": 107545,
           "len": 564
         }
       }
@@ -384,13 +689,13 @@
     "beats.powerbeats.pro": {
       "regular": {
         "all": {
-          "off": 59927,
+          "off": 108109,
           "len": 1262
         }
       },
       "black": {
         "all": {
-          "off": 61189,
+          "off": 109371,
           "len": 1275
         }
       }
@@ -398,13 +703,13 @@
     "beats.powerbeats3": {
       "regular": {
         "all": {
-          "off": 62464,
+          "off": 110646,
           "len": 1454
         }
       },
       "black": {
         "all": {
-          "off": 63918,
+          "off": 112100,
           "len": 1474
         }
       }
@@ -412,13 +717,13 @@
     "beats.solobuds": {
       "regular": {
         "all": {
-          "off": 65392,
+          "off": 113574,
           "len": 1509
         }
       },
       "black": {
         "all": {
-          "off": 66901,
+          "off": 115083,
           "len": 1543
         }
       }
@@ -426,55 +731,97 @@
     "beats.studiobuds": {
       "regular": {
         "all": {
-          "off": 68444,
+          "off": 116626,
           "len": 1579
         }
       },
       "black": {
         "all": {
-          "off": 70023,
+          "off": 118205,
           "len": 1555
+        }
+      }
+    },
+    "bed.double": {
+      "regular": {
+        "all": {
+          "off": 119760,
+          "len": 758
+        }
+      },
+      "black": {
+        "all": {
+          "off": 120518,
+          "len": 753
         }
       }
     },
     "bed.double.fill": {
       "regular": {
         "all": {
-          "off": 71578,
+          "off": 121271,
           "len": 693
         }
       },
       "black": {
         "all": {
-          "off": 72271,
+          "off": 121964,
           "len": 686
+        }
+      }
+    },
+    "bell": {
+      "regular": {
+        "all": {
+          "off": 122650,
+          "len": 841
+        }
+      },
+      "black": {
+        "all": {
+          "off": 123491,
+          "len": 842
         }
       }
     },
     "bell.fill": {
       "regular": {
         "all": {
-          "off": 72957,
+          "off": 124333,
           "len": 575
         }
       },
       "black": {
         "all": {
-          "off": 73532,
+          "off": 124908,
           "len": 584
+        }
+      }
+    },
+    "bell.slash": {
+      "regular": {
+        "all": {
+          "off": 125492,
+          "len": 1264
+        }
+      },
+      "black": {
+        "all": {
+          "off": 126756,
+          "len": 1267
         }
       }
     },
     "bell.slash.fill": {
       "regular": {
         "all": {
-          "off": 74116,
+          "off": 128023,
           "len": 995
         }
       },
       "black": {
         "all": {
-          "off": 75111,
+          "off": 129018,
           "len": 1013
         }
       }
@@ -482,55 +829,181 @@
     "bluetooth": {
       "regular": {
         "all": {
-          "off": 76124,
+          "off": 130031,
           "len": 629
         }
       },
       "black": {
         "all": {
-          "off": 76753,
+          "off": 130660,
           "len": 637
+        }
+      }
+    },
+    "bluetooth.slash": {
+      "regular": {
+        "all": {
+          "off": 131297,
+          "len": 1033
+        }
+      },
+      "black": {
+        "all": {
+          "off": 132330,
+          "len": 1043
+        }
+      }
+    },
+    "bolt": {
+      "regular": {
+        "all": {
+          "off": 133373,
+          "len": 502
+        }
+      },
+      "black": {
+        "all": {
+          "off": 133875,
+          "len": 508
+        }
+      }
+    },
+    "bolt.badge.clock": {
+      "regular": {
+        "all": {
+          "off": 134383,
+          "len": 909
+        }
+      },
+      "black": {
+        "all": {
+          "off": 135292,
+          "len": 875
         }
       }
     },
     "bolt.fill": {
       "regular": {
         "all": {
-          "off": 77390,
+          "off": 136167,
           "len": 441
         }
       },
       "black": {
         "all": {
-          "off": 77831,
+          "off": 136608,
           "len": 445
+        }
+      }
+    },
+    "bolt.slash": {
+      "regular": {
+        "all": {
+          "off": 137053,
+          "len": 907
+        }
+      },
+      "black": {
+        "all": {
+          "off": 137960,
+          "len": 917
+        }
+      }
+    },
+    "bolt.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 138877,
+          "len": 846
+        }
+      },
+      "black": {
+        "all": {
+          "off": 139723,
+          "len": 854
+        }
+      }
+    },
+    "book": {
+      "regular": {
+        "all": {
+          "off": 140577,
+          "len": 850
+        }
+      },
+      "black": {
+        "all": {
+          "off": 141427,
+          "len": 846
+        }
+      }
+    },
+    "book.closed": {
+      "regular": {
+        "all": {
+          "off": 142273,
+          "len": 683
+        }
+      },
+      "black": {
+        "all": {
+          "off": 142956,
+          "len": 665
+        }
+      }
+    },
+    "book.closed.fill": {
+      "regular": {
+        "all": {
+          "off": 143621,
+          "len": 638
+        }
+      },
+      "black": {
+        "all": {
+          "off": 144259,
+          "len": 632
         }
       }
     },
     "book.fill": {
       "regular": {
         "all": {
-          "off": 78276,
+          "off": 144891,
           "len": 719
         }
       },
       "black": {
         "all": {
-          "off": 78995,
+          "off": 145610,
           "len": 732
+        }
+      }
+    },
+    "briefcase": {
+      "regular": {
+        "all": {
+          "off": 146342,
+          "len": 851
+        }
+      },
+      "black": {
+        "all": {
+          "off": 147193,
+          "len": 859
         }
       }
     },
     "briefcase.fill": {
       "regular": {
         "all": {
-          "off": 79727,
+          "off": 148052,
           "len": 738
         }
       },
       "black": {
         "all": {
-          "off": 80465,
+          "off": 148790,
           "len": 760
         }
       }
@@ -538,13 +1011,13 @@
     "calculator": {
       "regular": {
         "all": {
-          "off": 81225,
+          "off": 149550,
           "len": 1337
         }
       },
       "black": {
         "all": {
-          "off": 82562,
+          "off": 150887,
           "len": 1214
         }
       }
@@ -552,49 +1025,119 @@
     "calculator.fill": {
       "regular": {
         "all": {
-          "off": 83776,
+          "off": 152101,
           "len": 1233
         }
       },
       "black": {
         "all": {
-          "off": 85009,
+          "off": 153334,
           "len": 1232
+        }
+      }
+    },
+    "camera": {
+      "regular": {
+        "all": {
+          "off": 154566,
+          "len": 995
+        }
+      },
+      "black": {
+        "all": {
+          "off": 155561,
+          "len": 967
         }
       }
     },
     "camera.fill": {
       "regular": {
         "all": {
-          "off": 86241,
+          "off": 156528,
           "len": 775
         },
         "primary": {
-          "off": 87016,
+          "off": 157303,
           "len": 775
         }
       },
       "black": {
         "all": {
-          "off": 87791,
+          "off": 158078,
           "len": 798
         },
         "primary": {
-          "off": 88589,
+          "off": 158876,
           "len": 798
+        }
+      }
+    },
+    "camera.macro": {
+      "regular": {
+        "all": {
+          "off": 159674,
+          "len": 694
+        }
+      },
+      "black": {
+        "all": {
+          "off": 160368,
+          "len": 705
+        }
+      }
+    },
+    "captions.bubble": {
+      "regular": {
+        "all": {
+          "off": 161073,
+          "len": 1116
+        }
+      },
+      "black": {
+        "all": {
+          "off": 162189,
+          "len": 1112
+        }
+      }
+    },
+    "captions.bubble.fill": {
+      "regular": {
+        "all": {
+          "off": 163301,
+          "len": 917
+        }
+      },
+      "black": {
+        "all": {
+          "off": 164218,
+          "len": 911
+        }
+      }
+    },
+    "car": {
+      "regular": {
+        "all": {
+          "off": 165129,
+          "len": 1488
+        }
+      },
+      "black": {
+        "all": {
+          "off": 166617,
+          "len": 1483
         }
       }
     },
     "car.fill": {
       "regular": {
         "all": {
-          "off": 89387,
+          "off": 168100,
           "len": 1176
         }
       },
       "black": {
         "all": {
-          "off": 90563,
+          "off": 169276,
           "len": 1198
         }
       }
@@ -602,153 +1145,489 @@
     "cellularbars": {
       "regular": {
         "all": {
-          "off": 91761,
+          "off": 170474,
           "len": 1113
         }
       },
       "black": {
         "all": {
-          "off": 92874,
+          "off": 171587,
           "len": 1103
+        }
+      }
+    },
+    "character.bubble": {
+      "regular": {
+        "all": {
+          "off": 172690,
+          "len": 1152
+        }
+      },
+      "black": {
+        "all": {
+          "off": 173842,
+          "len": 1177
+        }
+      }
+    },
+    "character.bubble.fill": {
+      "regular": {
+        "all": {
+          "off": 175019,
+          "len": 974
+        }
+      },
+      "black": {
+        "all": {
+          "off": 175993,
+          "len": 983
         }
       }
     },
     "checkmark": {
       "regular": {
         "all": {
-          "off": 93977,
+          "off": 176976,
           "len": 620
         }
       },
       "black": {
         "all": {
-          "off": 94597,
+          "off": 177596,
           "len": 631
+        }
+      }
+    },
+    "checkmark.circle": {
+      "regular": {
+        "all": {
+          "off": 178227,
+          "len": 1003
+        }
+      },
+      "black": {
+        "all": {
+          "off": 179230,
+          "len": 1004
+        }
+      }
+    },
+    "checkmark.circle.fill": {
+      "regular": {
+        "all": {
+          "off": 180234,
+          "len": 737
+        }
+      },
+      "black": {
+        "all": {
+          "off": 180971,
+          "len": 742
+        }
+      }
+    },
+    "chevron.down": {
+      "regular": {
+        "all": {
+          "off": 181713,
+          "len": 467
+        }
+      },
+      "black": {
+        "all": {
+          "off": 182180,
+          "len": 484
         }
       }
     },
     "chevron.down.circle.fill": {
       "regular": {
         "all": {
-          "off": 95228,
+          "off": 182664,
           "len": 521
         }
       },
       "black": {
         "all": {
-          "off": 95749,
+          "off": 183185,
           "len": 525
+        }
+      }
+    },
+    "chevron.forward": {
+      "regular": {
+        "all": {
+          "off": 183710,
+          "len": 465
+        }
+      },
+      "black": {
+        "all": {
+          "off": 184175,
+          "len": 482
+        }
+      }
+    },
+    "chevron.right": {
+      "regular": {
+        "all": {
+          "off": 184657,
+          "len": 465
+        }
+      },
+      "black": {
+        "all": {
+          "off": 185122,
+          "len": 482
         }
       }
     },
     "chevron.up.chevron.down": {
       "regular": {
         "all": {
-          "off": 96274,
+          "off": 185604,
           "len": 666
         }
       },
       "black": {
         "all": {
-          "off": 96940,
+          "off": 186270,
           "len": 703
+        }
+      }
+    },
+    "circle": {
+      "regular": {
+        "all": {
+          "off": 186973,
+          "len": 624
+        }
+      },
+      "black": {
+        "all": {
+          "off": 187597,
+          "len": 614
+        }
+      }
+    },
+    "circle.fill": {
+      "regular": {
+        "all": {
+          "off": 188211,
+          "len": 354
+        }
+      },
+      "black": {
+        "all": {
+          "off": 188565,
+          "len": 349
+        }
+      }
+    },
+    "circle.grid.2x2": {
+      "regular": {
+        "all": {
+          "off": 188914,
+          "len": 1024
+        }
+      },
+      "black": {
+        "all": {
+          "off": 189938,
+          "len": 1020
         }
       }
     },
     "circle.grid.2x2.fill": {
       "regular": {
         "all": {
-          "off": 97643,
+          "off": 190958,
           "len": 692
         }
       },
       "black": {
         "all": {
-          "off": 98335,
+          "off": 191650,
           "len": 692
+        }
+      }
+    },
+    "circle.grid.cross.fill": {
+      "regular": {
+        "all": {
+          "off": 192342,
+          "len": 750
+        }
+      },
+      "black": {
+        "all": {
+          "off": 193092,
+          "len": 776
         }
       }
     },
     "circle.lefthalf.filled": {
       "regular": {
         "all": {
-          "off": 99027,
+          "off": 193868,
           "len": 492
         }
       },
       "black": {
         "all": {
-          "off": 99519,
+          "off": 194360,
           "len": 486
+        }
+      }
+    },
+    "circle.lefthalf.striped.horizontal.inverse": {
+      "regular": {
+        "all": {
+          "off": 194846,
+          "len": 771
+        }
+      },
+      "black": {
+        "all": {
+          "off": 195617,
+          "len": 750
         }
       }
     },
     "circle.righthalf.filled": {
       "regular": {
         "all": {
-          "off": 100005,
+          "off": 196367,
           "len": 495
         }
       },
       "black": {
         "all": {
-          "off": 100500,
+          "off": 196862,
           "len": 489
+        }
+      }
+    },
+    "circle.righthalf.filled.inverse": {
+      "regular": {
+        "all": {
+          "off": 197351,
+          "len": 492
+        }
+      },
+      "black": {
+        "all": {
+          "off": 197843,
+          "len": 486
+        }
+      }
+    },
+    "circlebadge": {
+      "regular": {
+        "all": {
+          "off": 198329,
+          "len": 432
+        }
+      },
+      "black": {
+        "all": {
+          "off": 198761,
+          "len": 432
+        }
+      }
+    },
+    "circlebadge.fill": {
+      "regular": {
+        "all": {
+          "off": 199193,
+          "len": 345
+        }
+      },
+      "black": {
+        "all": {
+          "off": 199538,
+          "len": 345
+        }
+      }
+    },
+    "clock": {
+      "regular": {
+        "all": {
+          "off": 199883,
+          "len": 594
+        }
+      },
+      "black": {
+        "all": {
+          "off": 200477,
+          "len": 593
+        }
+      }
+    },
+    "clock.fill": {
+      "regular": {
+        "all": {
+          "off": 201070,
+          "len": 476
+        }
+      },
+      "black": {
+        "all": {
+          "off": 201546,
+          "len": 473
         }
       }
     },
     "command": {
       "regular": {
         "all": {
-          "off": 100989,
+          "off": 202019,
           "len": 1472
         }
       },
       "black": {
         "all": {
-          "off": 102461,
+          "off": 203491,
           "len": 1516
+        }
+      }
+    },
+    "creditcard": {
+      "regular": {
+        "all": {
+          "off": 205007,
+          "len": 629
+        }
+      },
+      "black": {
+        "all": {
+          "off": 205636,
+          "len": 619
         }
       }
     },
     "creditcard.fill": {
       "regular": {
         "all": {
-          "off": 103977,
+          "off": 206255,
           "len": 510
         }
       },
       "black": {
         "all": {
-          "off": 104487,
+          "off": 206765,
           "len": 511
+        }
+      }
+    },
+    "cube.fill": {
+      "regular": {
+        "all": {
+          "off": 207276,
+          "len": 527
+        }
+      },
+      "black": {
+        "all": {
+          "off": 207803,
+          "len": 547
+        }
+      }
+    },
+    "display": {
+      "regular": {
+        "all": {
+          "off": 208350,
+          "len": 644
+        }
+      },
+      "black": {
+        "all": {
+          "off": 208994,
+          "len": 660
+        }
+      }
+    },
+    "display.2": {
+      "regular": {
+        "all": {
+          "off": 209654,
+          "len": 1063
+        }
+      },
+      "black": {
+        "all": {
+          "off": 210717,
+          "len": 1089
         }
       }
     },
     "dot.radiowaves.left.and.right": {
       "regular": {
         "all": {
-          "off": 104998,
+          "off": 211806,
           "len": 2078
         }
       },
       "black": {
         "all": {
-          "off": 107076,
+          "off": 213884,
           "len": 2105
+        }
+      }
+    },
+    "dot.scope": {
+      "regular": {
+        "all": {
+          "off": 215989,
+          "len": 1196
+        }
+      },
+      "black": {
+        "all": {
+          "off": 217185,
+          "len": 1152
+        }
+      }
+    },
+    "drop": {
+      "regular": {
+        "all": {
+          "off": 218337,
+          "len": 632
+        }
+      },
+      "black": {
+        "all": {
+          "off": 218969,
+          "len": 639
+        }
+      }
+    },
+    "drop.fill": {
+      "regular": {
+        "all": {
+          "off": 219608,
+          "len": 458
+        }
+      },
+      "black": {
+        "all": {
+          "off": 220066,
+          "len": 469
         }
       }
     },
     "ear": {
       "regular": {
         "all": {
-          "off": 109181,
+          "off": 220535,
           "len": 912
         }
       },
       "black": {
         "all": {
-          "off": 110093,
+          "off": 221447,
           "len": 908
         }
       }
@@ -756,13 +1635,13 @@
     "ear.badge.checkmark.dots": {
       "regular": {
         "all": {
-          "off": 111001,
+          "off": 222355,
           "len": 1873
         }
       },
       "black": {
         "all": {
-          "off": 112874,
+          "off": 224228,
           "len": 1831
         }
       }
@@ -770,13 +1649,13 @@
     "ear.badge.waveform": {
       "regular": {
         "all": {
-          "off": 114705,
+          "off": 226059,
           "len": 2530
         }
       },
       "black": {
         "all": {
-          "off": 117235,
+          "off": 228589,
           "len": 2492
         }
       }
@@ -784,13 +1663,13 @@
     "ear.fill": {
       "regular": {
         "all": {
-          "off": 119727,
+          "off": 231081,
           "len": 805
         }
       },
       "black": {
         "all": {
-          "off": 120532,
+          "off": 231886,
           "len": 797
         }
       }
@@ -798,13 +1677,13 @@
     "ear.trianglebadge.exclamationmark.dots": {
       "regular": {
         "all": {
-          "off": 121329,
+          "off": 232683,
           "len": 1959
         }
       },
       "black": {
         "all": {
-          "off": 123288,
+          "off": 234642,
           "len": 1929
         }
       }
@@ -812,69 +1691,223 @@
     "ellipsis": {
       "regular": {
         "all": {
-          "off": 125217,
+          "off": 236571,
           "len": 569
         }
       },
       "black": {
         "all": {
-          "off": 125786,
+          "off": 237140,
           "len": 566
+        }
+      }
+    },
+    "ellipsis.circle": {
+      "regular": {
+        "all": {
+          "off": 237706,
+          "len": 973
+        }
+      },
+      "black": {
+        "all": {
+          "off": 238679,
+          "len": 946
+        }
+      }
+    },
+    "ellipsis.circle.fill": {
+      "regular": {
+        "all": {
+          "off": 239625,
+          "len": 693
+        }
+      },
+      "black": {
+        "all": {
+          "off": 240318,
+          "len": 684
+        }
+      }
+    },
+    "exclamationmark.circle": {
+      "regular": {
+        "all": {
+          "off": 241002,
+          "len": 833
+        }
+      },
+      "black": {
+        "all": {
+          "off": 241835,
+          "len": 837
+        }
+      }
+    },
+    "exclamationmark.circle.fill": {
+      "regular": {
+        "all": {
+          "off": 242672,
+          "len": 557
+        }
+      },
+      "black": {
+        "all": {
+          "off": 243229,
+          "len": 583
         }
       }
     },
     "exclamationmark.triangle.fill": {
       "regular": {
         "all": {
-          "off": 126352,
+          "off": 243812,
           "len": 640
         }
       },
       "black": {
         "all": {
-          "off": 126992,
+          "off": 244452,
           "len": 663
+        }
+      }
+    },
+    "eye": {
+      "regular": {
+        "all": {
+          "off": 245115,
+          "len": 652
+        }
+      },
+      "black": {
+        "all": {
+          "off": 245767,
+          "len": 654
         }
       }
     },
     "eye.fill": {
       "regular": {
         "all": {
-          "off": 127655,
+          "off": 246421,
           "len": 541
         }
       },
       "black": {
         "all": {
-          "off": 128196,
+          "off": 246962,
           "len": 543
+        }
+      }
+    },
+    "eye.slash": {
+      "regular": {
+        "all": {
+          "off": 247505,
+          "len": 1059
+        }
+      },
+      "black": {
+        "all": {
+          "off": 248564,
+          "len": 1059
+        }
+      }
+    },
+    "eye.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 249623,
+          "len": 1068
+        }
+      },
+      "black": {
+        "all": {
+          "off": 250691,
+          "len": 1065
+        }
+      }
+    },
+    "fan": {
+      "regular": {
+        "all": {
+          "off": 251756,
+          "len": 1250
+        }
+      },
+      "black": {
+        "all": {
+          "off": 253006,
+          "len": 1249
         }
       }
     },
     "fan.fill": {
       "regular": {
         "all": {
-          "off": 128739,
+          "off": 254255,
           "len": 1029
         }
       },
       "black": {
         "all": {
-          "off": 129768,
+          "off": 255284,
           "len": 1005
+        }
+      }
+    },
+    "fan.slash": {
+      "regular": {
+        "all": {
+          "off": 256289,
+          "len": 1326
+        }
+      },
+      "black": {
+        "all": {
+          "off": 257615,
+          "len": 1345
+        }
+      }
+    },
+    "fan.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 258960,
+          "len": 978
+        }
+      },
+      "black": {
+        "all": {
+          "off": 259938,
+          "len": 1003
+        }
+      }
+    },
+    "figure.mind.and.body": {
+      "regular": {
+        "all": {
+          "off": 260941,
+          "len": 812
+        }
+      },
+      "black": {
+        "all": {
+          "off": 261753,
+          "len": 798
         }
       }
     },
     "figure.run": {
       "regular": {
         "all": {
-          "off": 130773,
+          "off": 262551,
           "len": 907
         }
       },
       "black": {
         "all": {
-          "off": 131680,
+          "off": 263458,
           "len": 897
         }
       }
@@ -882,111 +1915,279 @@
     "figure.walk.motion": {
       "regular": {
         "all": {
-          "off": 132577,
+          "off": 264355,
           "len": 1280
         }
       },
       "black": {
         "all": {
-          "off": 133857,
+          "off": 265635,
           "len": 1248
+        }
+      }
+    },
+    "flashlight.off.circle": {
+      "regular": {
+        "all": {
+          "off": 266883,
+          "len": 1027
+        }
+      },
+      "black": {
+        "all": {
+          "off": 267910,
+          "len": 1030
         }
       }
     },
     "flashlight.off.fill": {
       "regular": {
         "all": {
-          "off": 135105,
+          "off": 268940,
           "len": 698
         }
       },
       "black": {
         "all": {
-          "off": 135803,
+          "off": 269638,
           "len": 691
+        }
+      }
+    },
+    "flashlight.on.circle": {
+      "regular": {
+        "all": {
+          "off": 270329,
+          "len": 1034
+        }
+      },
+      "black": {
+        "all": {
+          "off": 271363,
+          "len": 1036
         }
       }
     },
     "flashlight.on.fill": {
       "regular": {
         "all": {
-          "off": 136494,
+          "off": 272399,
           "len": 704
         }
       },
       "black": {
         "all": {
-          "off": 137198,
+          "off": 273103,
           "len": 697
+        }
+      }
+    },
+    "flashlight.slash": {
+      "regular": {
+        "all": {
+          "off": 273800,
+          "len": 1040
+        }
+      },
+      "black": {
+        "all": {
+          "off": 274840,
+          "len": 1025
+        }
+      }
+    },
+    "folder": {
+      "regular": {
+        "all": {
+          "off": 275865,
+          "len": 667
+        }
+      },
+      "black": {
+        "all": {
+          "off": 276532,
+          "len": 660
+        }
+      }
+    },
+    "folder.fill": {
+      "regular": {
+        "all": {
+          "off": 277192,
+          "len": 503
+        }
+      },
+      "black": {
+        "all": {
+          "off": 277695,
+          "len": 511
+        }
+      }
+    },
+    "forward": {
+      "regular": {
+        "all": {
+          "off": 278206,
+          "len": 805
+        }
+      },
+      "black": {
+        "all": {
+          "off": 279011,
+          "len": 843
         }
       }
     },
     "forward.fill": {
       "regular": {
         "all": {
-          "off": 137895,
+          "off": 279854,
           "len": 565
         }
       },
       "black": {
         "all": {
-          "off": 138460,
+          "off": 280419,
           "len": 581
+        }
+      }
+    },
+    "gamecontroller": {
+      "regular": {
+        "all": {
+          "off": 281000,
+          "len": 1385
+        }
+      },
+      "black": {
+        "all": {
+          "off": 282385,
+          "len": 1372
         }
       }
     },
     "gamecontroller.fill": {
       "regular": {
         "all": {
-          "off": 139041,
+          "off": 283757,
           "len": 1020
         }
       },
       "black": {
         "all": {
-          "off": 140061,
+          "off": 284777,
           "len": 1011
+        }
+      }
+    },
+    "gear": {
+      "regular": {
+        "all": {
+          "off": 285788,
+          "len": 2993
+        }
+      },
+      "black": {
+        "all": {
+          "off": 288781,
+          "len": 2990
+        }
+      }
+    },
+    "gearshape": {
+      "regular": {
+        "all": {
+          "off": 291771,
+          "len": 1676
+        }
+      },
+      "black": {
+        "all": {
+          "off": 293447,
+          "len": 1644
+        }
+      }
+    },
+    "gearshape.fill": {
+      "regular": {
+        "all": {
+          "off": 295091,
+          "len": 1032
+        }
+      },
+      "black": {
+        "all": {
+          "off": 296123,
+          "len": 1041
         }
       }
     },
     "globe": {
       "regular": {
         "all": {
-          "off": 141072,
+          "off": 297164,
           "len": 1919
         }
       },
       "black": {
         "all": {
-          "off": 142991,
+          "off": 299083,
           "len": 1905
+        }
+      }
+    },
+    "hand.point.up.left": {
+      "regular": {
+        "all": {
+          "off": 300988,
+          "len": 1119
+        }
+      },
+      "black": {
+        "all": {
+          "off": 302107,
+          "len": 1099
         }
       }
     },
     "hand.point.up.left.fill": {
       "regular": {
         "all": {
-          "off": 144896,
+          "off": 303206,
           "len": 803
         }
       },
       "black": {
         "all": {
-          "off": 145699,
+          "off": 304009,
           "len": 807
+        }
+      }
+    },
+    "hand.raised": {
+      "regular": {
+        "all": {
+          "off": 304816,
+          "len": 1071
+        }
+      },
+      "black": {
+        "all": {
+          "off": 305887,
+          "len": 1039
         }
       }
     },
     "hand.raised.fill": {
       "regular": {
         "all": {
-          "off": 146506,
+          "off": 306926,
           "len": 721
         }
       },
       "black": {
         "all": {
-          "off": 147227,
+          "off": 307647,
           "len": 736
         }
       }
@@ -994,83 +2195,405 @@
     "headphones": {
       "regular": {
         "all": {
-          "off": 147963,
+          "off": 308383,
           "len": 759
         }
       },
       "black": {
         "all": {
-          "off": 148722,
+          "off": 309142,
           "len": 789
+        }
+      }
+    },
+    "headphones.dots": {
+      "regular": {
+        "all": {
+          "off": 309931,
+          "len": 1206
+        }
+      },
+      "black": {
+        "all": {
+          "off": 311137,
+          "len": 1203
+        }
+      }
+    },
+    "hearingdevice.and.signal.meter": {
+      "regular": {
+        "all": {
+          "off": 312340,
+          "len": 1244
+        }
+      },
+      "black": {
+        "all": {
+          "off": 313584,
+          "len": 1242
+        }
+      }
+    },
+    "hearingdevice.ear": {
+      "regular": {
+        "all": {
+          "off": 314826,
+          "len": 832
+        }
+      },
+      "black": {
+        "all": {
+          "off": 315658,
+          "len": 830
+        }
+      }
+    },
+    "heart": {
+      "regular": {
+        "all": {
+          "off": 316488,
+          "len": 1062
+        }
+      },
+      "black": {
+        "all": {
+          "off": 317550,
+          "len": 1044
         }
       }
     },
     "heart.fill": {
       "regular": {
         "all": {
-          "off": 149511,
+          "off": 318594,
           "len": 460
         }
       },
       "black": {
         "all": {
-          "off": 149971,
+          "off": 319054,
           "len": 465
+        }
+      }
+    },
+    "hifispeaker": {
+      "regular": {
+        "all": {
+          "off": 319519,
+          "len": 878
+        }
+      },
+      "black": {
+        "all": {
+          "off": 320397,
+          "len": 856
+        }
+      }
+    },
+    "hifispeaker.2": {
+      "regular": {
+        "all": {
+          "off": 321253,
+          "len": 1612
+        }
+      },
+      "black": {
+        "all": {
+          "off": 322865,
+          "len": 1557
+        }
+      }
+    },
+    "hifispeaker.2.fill": {
+      "regular": {
+        "all": {
+          "off": 324422,
+          "len": 689
+        }
+      },
+      "black": {
+        "all": {
+          "off": 325111,
+          "len": 691
+        }
+      }
+    },
+    "hifispeaker.fill": {
+      "regular": {
+        "all": {
+          "off": 325802,
+          "len": 384
+        }
+      },
+      "black": {
+        "all": {
+          "off": 326186,
+          "len": 390
+        }
+      }
+    },
+    "homepod": {
+      "regular": {
+        "all": {
+          "off": 326576,
+          "len": 748
+        }
+      },
+      "black": {
+        "all": {
+          "off": 327324,
+          "len": 729
+        }
+      }
+    },
+    "homepod.2": {
+      "regular": {
+        "all": {
+          "off": 328053,
+          "len": 1433
+        }
+      },
+      "black": {
+        "all": {
+          "off": 329486,
+          "len": 1398
+        }
+      }
+    },
+    "homepod.2.fill": {
+      "regular": {
+        "all": {
+          "off": 330884,
+          "len": 1127
+        }
+      },
+      "black": {
+        "all": {
+          "off": 332011,
+          "len": 1134
+        }
+      }
+    },
+    "homepod.fill": {
+      "regular": {
+        "all": {
+          "off": 333145,
+          "len": 594
+        }
+      },
+      "black": {
+        "all": {
+          "off": 333739,
+          "len": 596
+        }
+      }
+    },
+    "house": {
+      "regular": {
+        "all": {
+          "off": 334335,
+          "len": 770
+        }
+      },
+      "black": {
+        "all": {
+          "off": 335105,
+          "len": 788
         }
       }
     },
     "house.fill": {
       "regular": {
         "all": {
-          "off": 150436,
+          "off": 335893,
           "len": 727
         }
       },
       "black": {
         "all": {
-          "off": 151163,
+          "off": 336620,
           "len": 744
+        }
+      }
+    },
+    "ipad": {
+      "regular": {
+        "all": {
+          "off": 337364,
+          "len": 596
+        }
+      },
+      "black": {
+        "all": {
+          "off": 337960,
+          "len": 601
         }
       }
     },
     "iphone": {
       "regular": {
         "all": {
-          "off": 151907,
+          "off": 338561,
           "len": 719
         }
       },
       "black": {
         "all": {
-          "off": 152626,
+          "off": 339280,
           "len": 716
+        }
+      }
+    },
+    "iphone.radiowaves.left.and.right": {
+      "regular": {
+        "all": {
+          "off": 339996,
+          "len": 1849
+        }
+      },
+      "black": {
+        "all": {
+          "off": 341845,
+          "len": 1866
+        }
+      }
+    },
+    "key": {
+      "regular": {
+        "all": {
+          "off": 343711,
+          "len": 731
+        }
+      },
+      "black": {
+        "all": {
+          "off": 344442,
+          "len": 731
         }
       }
     },
     "key.fill": {
       "regular": {
         "all": {
-          "off": 153342,
+          "off": 345173,
           "len": 591
         }
       },
       "black": {
         "all": {
-          "off": 153933,
+          "off": 345764,
           "len": 589
+        }
+      }
+    },
+    "keyboard": {
+      "regular": {
+        "all": {
+          "off": 346353,
+          "len": 1993
+        }
+      },
+      "black": {
+        "all": {
+          "off": 348346,
+          "len": 1986
+        }
+      }
+    },
+    "keyboard.fill": {
+      "regular": {
+        "all": {
+          "off": 350332,
+          "len": 1821
+        }
+      },
+      "black": {
+        "all": {
+          "off": 352153,
+          "len": 1824
+        }
+      }
+    },
+    "leaf": {
+      "regular": {
+        "all": {
+          "off": 353977,
+          "len": 850
+        }
+      },
+      "black": {
+        "all": {
+          "off": 354827,
+          "len": 851
+        }
+      }
+    },
+    "leaf.fill": {
+      "regular": {
+        "all": {
+          "off": 355678,
+          "len": 651
+        }
+      },
+      "black": {
+        "all": {
+          "off": 356329,
+          "len": 656
+        }
+      }
+    },
+    "level": {
+      "regular": {
+        "all": {
+          "off": 356985,
+          "len": 728
+        }
+      },
+      "black": {
+        "all": {
+          "off": 357713,
+          "len": 735
+        }
+      }
+    },
+    "light.max": {
+      "regular": {
+        "all": {
+          "off": 358448,
+          "len": 1253
+        }
+      },
+      "black": {
+        "all": {
+          "off": 359701,
+          "len": 1298
+        }
+      }
+    },
+    "light.min": {
+      "regular": {
+        "all": {
+          "off": 360999,
+          "len": 933
+        }
+      },
+      "black": {
+        "all": {
+          "off": 361932,
+          "len": 897
         }
       }
     },
     "lightbulb": {
       "regular": {
         "all": {
-          "off": 154522,
+          "off": 362829,
           "len": 662
         }
       },
       "black": {
         "all": {
-          "off": 155184,
+          "off": 363491,
           "len": 676
         }
       }
@@ -1078,57 +2601,239 @@
     "lightbulb.fill": {
       "regular": {
         "all": {
-          "off": 155860,
+          "off": 364167,
           "len": 582
         }
       },
       "black": {
         "all": {
-          "off": 156442,
+          "off": 364749,
           "len": 590
+        }
+      }
+    },
+    "lightbulb.slash": {
+      "regular": {
+        "all": {
+          "off": 365339,
+          "len": 1065
+        }
+      },
+      "black": {
+        "all": {
+          "off": 366404,
+          "len": 1068
+        }
+      }
+    },
+    "lightbulb.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 367472,
+          "len": 985
+        }
+      },
+      "black": {
+        "all": {
+          "off": 368457,
+          "len": 982
         }
       }
     },
     "lightswitch.off": {
       "regular": {
         "all": {
-          "off": 157032,
+          "off": 369439,
           "len": 622
         }
       },
       "black": {
         "all": {
-          "off": 157654,
+          "off": 370061,
           "len": 612
+        }
+      }
+    },
+    "lightswitch.on": {
+      "regular": {
+        "all": {
+          "off": 370673,
+          "len": 626
+        }
+      },
+      "black": {
+        "all": {
+          "off": 371299,
+          "len": 616
+        }
+      }
+    },
+    "line.3.horizontal.decrease": {
+      "regular": {
+        "all": {
+          "off": 371915,
+          "len": 920
+        }
+      },
+      "black": {
+        "all": {
+          "off": 372835,
+          "len": 968
+        }
+      }
+    },
+    "link": {
+      "regular": {
+        "all": {
+          "off": 373803,
+          "len": 809
+        }
+      },
+      "black": {
+        "all": {
+          "off": 374612,
+          "len": 802
+        }
+      }
+    },
+    "list.bullet": {
+      "regular": {
+        "all": {
+          "off": 375414,
+          "len": 1173
+        }
+      },
+      "black": {
+        "all": {
+          "off": 376587,
+          "len": 1225
+        }
+      }
+    },
+    "livephoto": {
+      "regular": {
+        "all": {
+          "off": 377812,
+          "len": 3592
+        }
+      },
+      "black": {
+        "all": {
+          "off": 381404,
+          "len": 3251
+        }
+      }
+    },
+    "livephoto.slash": {
+      "regular": {
+        "all": {
+          "off": 384655,
+          "len": 3990
+        }
+      },
+      "black": {
+        "all": {
+          "off": 388645,
+          "len": 3659
+        }
+      }
+    },
+    "location": {
+      "regular": {
+        "all": {
+          "off": 392304,
+          "len": 483
+        }
+      },
+      "black": {
+        "all": {
+          "off": 392787,
+          "len": 483
+        }
+      }
+    },
+    "location.fill": {
+      "regular": {
+        "all": {
+          "off": 393270,
+          "len": 390
+        }
+      },
+      "black": {
+        "all": {
+          "off": 393660,
+          "len": 385
+        }
+      }
+    },
+    "location.slash": {
+      "regular": {
+        "all": {
+          "off": 394045,
+          "len": 893
+        }
+      },
+      "black": {
+        "all": {
+          "off": 394938,
+          "len": 891
+        }
+      }
+    },
+    "location.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 395829,
+          "len": 804
+        }
+      },
+      "black": {
+        "all": {
+          "off": 396633,
+          "len": 793
+        }
+      }
+    },
+    "lock": {
+      "regular": {
+        "all": {
+          "off": 397426,
+          "len": 608
+        }
+      },
+      "black": {
+        "all": {
+          "off": 398034,
+          "len": 605
         }
       }
     },
     "lock.circle.dotted": {
       "regular": {
         "all": {
-          "off": 158266,
+          "off": 398639,
           "len": 1911
         },
         "primary": {
-          "off": 160177,
+          "off": 400550,
           "len": 470
         },
         "secondary": {
-          "off": 160647,
+          "off": 401020,
           "len": 1675
         }
       },
       "black": {
         "all": {
-          "off": 162322,
+          "off": 402695,
           "len": 2145
         },
         "primary": {
-          "off": 164467,
+          "off": 404840,
           "len": 463
         },
         "secondary": {
-          "off": 164930,
+          "off": 405303,
           "len": 1916
         }
       }
@@ -1136,27 +2841,55 @@
     "lock.fill": {
       "regular": {
         "all": {
-          "off": 166846,
+          "off": 407219,
           "len": 509
         }
       },
       "black": {
         "all": {
-          "off": 167355,
+          "off": 407728,
           "len": 503
+        }
+      }
+    },
+    "lock.open": {
+      "regular": {
+        "all": {
+          "off": 408231,
+          "len": 638
+        }
+      },
+      "black": {
+        "all": {
+          "off": 408869,
+          "len": 642
+        }
+      }
+    },
+    "lock.open.fill": {
+      "regular": {
+        "all": {
+          "off": 409511,
+          "len": 539
+        }
+      },
+      "black": {
+        "all": {
+          "off": 410050,
+          "len": 541
         }
       }
     },
     "lock.open.rotation": {
       "regular": {
         "all": {
-          "off": 167858,
+          "off": 410591,
           "len": 966
         }
       },
       "black": {
         "all": {
-          "off": 168824,
+          "off": 411557,
           "len": 958
         }
       }
@@ -1164,41 +2897,83 @@
     "lock.rotation": {
       "regular": {
         "all": {
-          "off": 169782,
+          "off": 412515,
           "len": 928
         }
       },
       "black": {
         "all": {
-          "off": 170710,
+          "off": 413443,
           "len": 923
+        }
+      }
+    },
+    "lock.shield": {
+      "regular": {
+        "all": {
+          "off": 414366,
+          "len": 963
+        }
+      },
+      "black": {
+        "all": {
+          "off": 415329,
+          "len": 963
         }
       }
     },
     "lock.shield.fill": {
       "regular": {
         "all": {
-          "off": 171633,
+          "off": 416292,
           "len": 753
         }
       },
       "black": {
         "all": {
-          "off": 172386,
+          "off": 417045,
           "len": 758
+        }
+      }
+    },
+    "lock.slash": {
+      "regular": {
+        "all": {
+          "off": 417803,
+          "len": 1010
+        }
+      },
+      "black": {
+        "all": {
+          "off": 418813,
+          "len": 1011
+        }
+      }
+    },
+    "lock.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 419824,
+          "len": 910
+        }
+      },
+      "black": {
+        "all": {
+          "off": 420734,
+          "len": 909
         }
       }
     },
     "macbook": {
       "regular": {
         "all": {
-          "off": 173144,
+          "off": 421643,
           "len": 625
         }
       },
       "black": {
         "all": {
-          "off": 173769,
+          "off": 422268,
           "len": 636
         }
       }
@@ -1206,27 +2981,83 @@
     "magnifyingglass": {
       "regular": {
         "all": {
-          "off": 174405,
+          "off": 422904,
           "len": 568
         }
       },
       "black": {
         "all": {
-          "off": 174973,
+          "off": 423472,
           "len": 568
+        }
+      }
+    },
+    "map": {
+      "regular": {
+        "all": {
+          "off": 424040,
+          "len": 808
+        }
+      },
+      "black": {
+        "all": {
+          "off": 424848,
+          "len": 839
+        }
+      }
+    },
+    "map.fill": {
+      "regular": {
+        "all": {
+          "off": 425687,
+          "len": 558
+        }
+      },
+      "black": {
+        "all": {
+          "off": 426245,
+          "len": 583
+        }
+      }
+    },
+    "message": {
+      "regular": {
+        "all": {
+          "off": 426828,
+          "len": 676
+        }
+      },
+      "black": {
+        "all": {
+          "off": 427504,
+          "len": 677
+        }
+      }
+    },
+    "message.fill": {
+      "regular": {
+        "all": {
+          "off": 428181,
+          "len": 453
+        }
+      },
+      "black": {
+        "all": {
+          "off": 428634,
+          "len": 451
         }
       }
     },
     "microphone": {
       "regular": {
         "all": {
-          "off": 175541,
+          "off": 429085,
           "len": 882
         }
       },
       "black": {
         "all": {
-          "off": 176423,
+          "off": 429967,
           "len": 864
         }
       }
@@ -1234,13 +3065,13 @@
     "microphone.fill": {
       "regular": {
         "all": {
-          "off": 177287,
+          "off": 430831,
           "len": 774
         }
       },
       "black": {
         "all": {
-          "off": 178061,
+          "off": 431605,
           "len": 788
         }
       }
@@ -1248,13 +3079,13 @@
     "microphone.slash.fill": {
       "regular": {
         "all": {
-          "off": 178849,
+          "off": 432393,
           "len": 1180
         }
       },
       "black": {
         "all": {
-          "off": 180029,
+          "off": 433573,
           "len": 1196
         }
       }
@@ -1262,69 +3093,167 @@
     "minus": {
       "regular": {
         "all": {
-          "off": 181225,
+          "off": 434769,
           "len": 458
         }
       },
       "black": {
         "all": {
-          "off": 181683,
+          "off": 435227,
           "len": 466
+        }
+      }
+    },
+    "moon": {
+      "regular": {
+        "all": {
+          "off": 435693,
+          "len": 607
+        }
+      },
+      "black": {
+        "all": {
+          "off": 436300,
+          "len": 600
         }
       }
     },
     "moon.fill": {
       "regular": {
         "all": {
-          "off": 182149,
+          "off": 436900,
           "len": 462
         }
       },
       "black": {
         "all": {
-          "off": 182611,
+          "off": 437362,
           "len": 467
+        }
+      }
+    },
+    "moon.stars": {
+      "regular": {
+        "all": {
+          "off": 437829,
+          "len": 1204
+        }
+      },
+      "black": {
+        "all": {
+          "off": 439033,
+          "len": 1197
         }
       }
     },
     "moon.stars.fill": {
       "regular": {
         "all": {
-          "off": 183078,
+          "off": 440230,
           "len": 1060
         }
       },
       "black": {
         "all": {
-          "off": 184138,
+          "off": 441290,
           "len": 1065
+        }
+      }
+    },
+    "motion.cues": {
+      "regular": {
+        "all": {
+          "off": 442355,
+          "len": 1326
+        }
+      },
+      "black": {
+        "all": {
+          "off": 443681,
+          "len": 1398
+        }
+      }
+    },
+    "motion.cues.and.car": {
+      "regular": {
+        "all": {
+          "off": 445079,
+          "len": 2545
+        }
+      },
+      "black": {
+        "all": {
+          "off": 447624,
+          "len": 2668
+        }
+      }
+    },
+    "motion.cues.slash": {
+      "regular": {
+        "all": {
+          "off": 450292,
+          "len": 1725
+        }
+      },
+      "black": {
+        "all": {
+          "off": 452017,
+          "len": 1804
+        }
+      }
+    },
+    "music": {
+      "regular": {
+        "all": {
+          "off": 453821,
+          "len": 567
+        }
+      },
+      "black": {
+        "all": {
+          "off": 454388,
+          "len": 569
         }
       }
     },
     "music.note": {
       "regular": {
         "all": {
-          "off": 185203,
+          "off": 454957,
           "len": 471
         }
       },
       "black": {
         "all": {
-          "off": 185674,
+          "off": 455428,
           "len": 479
+        }
+      }
+    },
+    "music.note.house.fill": {
+      "regular": {
+        "all": {
+          "off": 455907,
+          "len": 909
+        }
+      },
+      "black": {
+        "all": {
+          "off": 456816,
+          "len": 924
         }
       }
     },
     "music.quarternote.3": {
       "regular": {
         "all": {
-          "off": 186153,
+          "off": 457740,
           "len": 766
         }
       },
       "black": {
         "all": {
-          "off": 186919,
+          "off": 458506,
           "len": 783
         }
       }
@@ -1332,13 +3261,13 @@
     "music.square.stack.fill": {
       "regular": {
         "all": {
-          "off": 187702,
+          "off": 459289,
           "len": 1305
         }
       },
       "black": {
         "all": {
-          "off": 189007,
+          "off": 460594,
           "len": 1310
         }
       }
@@ -1346,13 +3275,13 @@
     "network": {
       "regular": {
         "all": {
-          "off": 190317,
+          "off": 461904,
           "len": 1310
         }
       },
       "black": {
         "all": {
-          "off": 191627,
+          "off": 463214,
           "len": 1291
         }
       }
@@ -1360,41 +3289,139 @@
     "network.connected.to.line.below.fill": {
       "regular": {
         "all": {
-          "off": 192918,
+          "off": 464505,
           "len": 2154
         }
       },
       "black": {
         "all": {
-          "off": 195072,
+          "off": 466659,
           "len": 2117
+        }
+      }
+    },
+    "network.slash": {
+      "regular": {
+        "all": {
+          "off": 468776,
+          "len": 1405
+        }
+      },
+      "black": {
+        "all": {
+          "off": 470181,
+          "len": 1410
+        }
+      }
+    },
+    "pause": {
+      "regular": {
+        "all": {
+          "off": 471591,
+          "len": 447
+        }
+      },
+      "black": {
+        "all": {
+          "off": 472038,
+          "len": 465
         }
       }
     },
     "pause.fill": {
       "regular": {
         "all": {
-          "off": 197189,
+          "off": 472503,
           "len": 495
         }
       },
       "black": {
         "all": {
-          "off": 197684,
+          "off": 472998,
           "len": 501
+        }
+      }
+    },
+    "person": {
+      "regular": {
+        "all": {
+          "off": 473499,
+          "len": 643
+        }
+      },
+      "black": {
+        "all": {
+          "off": 474142,
+          "len": 649
+        }
+      }
+    },
+    "person.2": {
+      "regular": {
+        "all": {
+          "off": 474791,
+          "len": 1245
+        }
+      },
+      "black": {
+        "all": {
+          "off": 476036,
+          "len": 1237
+        }
+      }
+    },
+    "person.2.fill": {
+      "regular": {
+        "all": {
+          "off": 477273,
+          "len": 846
+        }
+      },
+      "black": {
+        "all": {
+          "off": 478119,
+          "len": 825
+        }
+      }
+    },
+    "person.circle": {
+      "regular": {
+        "all": {
+          "off": 478944,
+          "len": 856
+        }
+      },
+      "black": {
+        "all": {
+          "off": 479800,
+          "len": 832
+        }
+      }
+    },
+    "person.circle.fill": {
+      "regular": {
+        "all": {
+          "off": 480632,
+          "len": 584
+        }
+      },
+      "black": {
+        "all": {
+          "off": 481216,
+          "len": 565
         }
       }
     },
     "person.fill": {
       "regular": {
         "all": {
-          "off": 198185,
+          "off": 481781,
           "len": 473
         }
       },
       "black": {
         "all": {
-          "off": 198658,
+          "off": 482254,
           "len": 460
         }
       }
@@ -1402,27 +3429,41 @@
     "person.fill.viewfinder": {
       "regular": {
         "all": {
-          "off": 199118,
+          "off": 482714,
           "len": 1078
         }
       },
       "black": {
         "all": {
-          "off": 200196,
+          "off": 483792,
           "len": 1086
+        }
+      }
+    },
+    "person.lanyardcard.fill": {
+      "regular": {
+        "all": {
+          "off": 484878,
+          "len": 693
+        }
+      },
+      "black": {
+        "all": {
+          "off": 485571,
+          "len": 684
         }
       }
     },
     "person.wave.2.fill": {
       "regular": {
         "all": {
-          "off": 201282,
+          "off": 486255,
           "len": 1124
         }
       },
       "black": {
         "all": {
-          "off": 202406,
+          "off": 487379,
           "len": 1094
         }
       }
@@ -1430,41 +3471,181 @@
     "personalhotspot": {
       "regular": {
         "all": {
-          "off": 203500,
+          "off": 488473,
           "len": 792
         }
       },
       "black": {
         "all": {
-          "off": 204292,
+          "off": 489265,
           "len": 776
+        }
+      }
+    },
+    "personalhotspot.circle": {
+      "regular": {
+        "all": {
+          "off": 490041,
+          "len": 1134
+        }
+      },
+      "black": {
+        "all": {
+          "off": 491175,
+          "len": 1134
+        }
+      }
+    },
+    "personalhotspot.circle.fill": {
+      "regular": {
+        "all": {
+          "off": 492309,
+          "len": 883
+        }
+      },
+      "black": {
+        "all": {
+          "off": 493192,
+          "len": 845
         }
       }
     },
     "personalhotspot.slash": {
       "regular": {
         "all": {
-          "off": 205068,
+          "off": 494037,
           "len": 1188
         }
       },
       "black": {
         "all": {
-          "off": 206256,
+          "off": 495225,
           "len": 1171
+        }
+      }
+    },
+    "phone": {
+      "regular": {
+        "all": {
+          "off": 496396,
+          "len": 1033
+        }
+      },
+      "black": {
+        "all": {
+          "off": 497429,
+          "len": 1039
+        }
+      }
+    },
+    "phone.down.fill": {
+      "regular": {
+        "all": {
+          "off": 498468,
+          "len": 602
+        }
+      },
+      "black": {
+        "all": {
+          "off": 499070,
+          "len": 600
+        }
+      }
+    },
+    "phone.fill": {
+      "regular": {
+        "all": {
+          "off": 499670,
+          "len": 716
+        }
+      },
+      "black": {
+        "all": {
+          "off": 500386,
+          "len": 718
+        }
+      }
+    },
+    "photo.on.rectangle.angled": {
+      "regular": {
+        "all": {
+          "off": 501104,
+          "len": 1144
+        }
+      },
+      "black": {
+        "all": {
+          "off": 502248,
+          "len": 1126
+        }
+      }
+    },
+    "pin": {
+      "regular": {
+        "all": {
+          "off": 503374,
+          "len": 840
+        }
+      },
+      "black": {
+        "all": {
+          "off": 504214,
+          "len": 827
+        }
+      }
+    },
+    "pin.fill": {
+      "regular": {
+        "all": {
+          "off": 505041,
+          "len": 574
+        }
+      },
+      "black": {
+        "all": {
+          "off": 505615,
+          "len": 576
+        }
+      }
+    },
+    "pin.slash": {
+      "regular": {
+        "all": {
+          "off": 506191,
+          "len": 1264
+        }
+      },
+      "black": {
+        "all": {
+          "off": 507455,
+          "len": 1244
+        }
+      }
+    },
+    "pin.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 508699,
+          "len": 998
+        }
+      },
+      "black": {
+        "all": {
+          "off": 509697,
+          "len": 994
         }
       }
     },
     "play": {
       "regular": {
         "all": {
-          "off": 207427,
+          "off": 510691,
           "len": 508
         }
       },
       "black": {
         "all": {
-          "off": 207935,
+          "off": 511199,
           "len": 525
         }
       }
@@ -1472,13 +3653,13 @@
     "play.fill": {
       "regular": {
         "all": {
-          "off": 208460,
+          "off": 511724,
           "len": 412
         }
       },
       "black": {
         "all": {
-          "off": 208872,
+          "off": 512136,
           "len": 422
         }
       }
@@ -1486,27 +3667,55 @@
     "plus": {
       "regular": {
         "all": {
-          "off": 209294,
+          "off": 512558,
           "len": 616
         }
       },
       "black": {
         "all": {
-          "off": 209910,
+          "off": 513174,
           "len": 641
+        }
+      }
+    },
+    "plus.bubble.tapback": {
+      "regular": {
+        "all": {
+          "off": 513815,
+          "len": 1191
+        }
+      },
+      "black": {
+        "all": {
+          "off": 515006,
+          "len": 1167
+        }
+      }
+    },
+    "plus.bubble.tapback.fill": {
+      "regular": {
+        "all": {
+          "off": 516173,
+          "len": 950
+        }
+      },
+      "black": {
+        "all": {
+          "off": 517123,
+          "len": 978
         }
       }
     },
     "plus.circle.fill": {
       "regular": {
         "all": {
-          "off": 210551,
+          "off": 518101,
           "len": 755
         }
       },
       "black": {
         "all": {
-          "off": 211306,
+          "off": 518856,
           "len": 752
         }
       }
@@ -1514,29 +3723,29 @@
     "plus.magnifyingglass": {
       "regular": {
         "all": {
-          "off": 212058,
+          "off": 519608,
           "len": 788
         },
         "primary": {
-          "off": 212846,
+          "off": 520396,
           "len": 450
         },
         "secondary": {
-          "off": 213296,
+          "off": 520846,
           "len": 568
         }
       },
       "black": {
         "all": {
-          "off": 213864,
+          "off": 521414,
           "len": 771
         },
         "primary": {
-          "off": 214635,
+          "off": 522185,
           "len": 437
         },
         "secondary": {
-          "off": 215072,
+          "off": 522622,
           "len": 568
         }
       }
@@ -1544,27 +3753,41 @@
     "power": {
       "regular": {
         "all": {
-          "off": 215640,
+          "off": 523190,
           "len": 825
         }
       },
       "black": {
         "all": {
-          "off": 216465,
+          "off": 524015,
           "len": 838
+        }
+      }
+    },
+    "poweroutlet.type.b.fill": {
+      "regular": {
+        "all": {
+          "off": 524853,
+          "len": 691
+        }
+      },
+      "black": {
+        "all": {
+          "off": 525544,
+          "len": 728
         }
       }
     },
     "poweroutlet.type.c.fill": {
       "regular": {
         "all": {
-          "off": 217303,
+          "off": 526272,
           "len": 551
         }
       },
       "black": {
         "all": {
-          "off": 217854,
+          "off": 526823,
           "len": 541
         }
       }
@@ -1572,113 +3795,407 @@
     "poweroutlet.type.f.fill": {
       "regular": {
         "all": {
-          "off": 218395,
+          "off": 527364,
           "len": 676
         }
       },
       "black": {
         "all": {
-          "off": 219071,
+          "off": 528040,
           "len": 681
+        }
+      }
+    },
+    "poweroutlet.type.g.fill": {
+      "regular": {
+        "all": {
+          "off": 528721,
+          "len": 702
+        }
+      },
+      "black": {
+        "all": {
+          "off": 529423,
+          "len": 705
+        }
+      }
+    },
+    "powerplug": {
+      "regular": {
+        "all": {
+          "off": 530128,
+          "len": 808
+        }
+      },
+      "black": {
+        "all": {
+          "off": 530936,
+          "len": 810
         }
       }
     },
     "powerplug.fill": {
       "regular": {
         "all": {
-          "off": 219752,
+          "off": 531746,
           "len": 603
         }
       },
       "black": {
         "all": {
-          "off": 220355,
+          "off": 532349,
           "len": 602
+        }
+      }
+    },
+    "printer.fill": {
+      "regular": {
+        "all": {
+          "off": 532951,
+          "len": 1196
+        }
+      },
+      "black": {
+        "all": {
+          "off": 534147,
+          "len": 1192
+        }
+      }
+    },
+    "puzzlepiece.extension": {
+      "regular": {
+        "all": {
+          "off": 535339,
+          "len": 1109
+        }
+      },
+      "black": {
+        "all": {
+          "off": 536448,
+          "len": 1091
         }
       }
     },
     "puzzlepiece.extension.fill": {
       "regular": {
         "all": {
-          "off": 220957,
+          "off": 537539,
           "len": 674
         }
       },
       "black": {
         "all": {
-          "off": 221631,
+          "off": 538213,
           "len": 691
+        }
+      }
+    },
+    "qrcode": {
+      "regular": {
+        "all": {
+          "off": 538904,
+          "len": 1734
+        }
+      },
+      "black": {
+        "all": {
+          "off": 540638,
+          "len": 1734
         }
       }
     },
     "qrcode.viewfinder": {
       "regular": {
         "all": {
-          "off": 222322,
+          "off": 542372,
           "len": 1416
         },
         "primary": {
-          "off": 223738,
+          "off": 543788,
           "len": 799
         },
         "secondary": {
-          "off": 224537,
+          "off": 544587,
           "len": 851
         }
       },
       "black": {
         "all": {
-          "off": 225388,
+          "off": 545438,
           "len": 1419
         },
         "primary": {
-          "off": 226807,
+          "off": 546857,
           "len": 799
         },
         "secondary": {
-          "off": 227606,
+          "off": 547656,
           "len": 854
+        }
+      }
+    },
+    "questionmark.square.dashed": {
+      "regular": {
+        "all": {
+          "off": 548510,
+          "len": 1101
+        }
+      },
+      "black": {
+        "all": {
+          "off": 549611,
+          "len": 1082
+        }
+      }
+    },
+    "radio": {
+      "regular": {
+        "all": {
+          "off": 550693,
+          "len": 2295
+        }
+      },
+      "black": {
+        "all": {
+          "off": 552988,
+          "len": 2240
         }
       }
     },
     "record.circle": {
       "regular": {
         "all": {
-          "off": 228460,
+          "off": 555228,
           "len": 746
         }
       },
       "black": {
         "all": {
-          "off": 229206,
+          "off": 555974,
           "len": 730
+        }
+      }
+    },
+    "record.circle.fill": {
+      "regular": {
+        "all": {
+          "off": 556704,
+          "len": 476
+        }
+      },
+      "black": {
+        "all": {
+          "off": 557180,
+          "len": 466
+        }
+      }
+    },
+    "rectangle.3.group": {
+      "regular": {
+        "all": {
+          "off": 557646,
+          "len": 979
+        }
+      },
+      "black": {
+        "all": {
+          "off": 558625,
+          "len": 976
         }
       }
     },
     "rectangle.on.rectangle": {
       "regular": {
         "all": {
-          "off": 229936,
+          "off": 559601,
           "len": 786
         }
       },
       "black": {
         "all": {
-          "off": 230722,
+          "off": 560387,
           "len": 771
+        }
+      }
+    },
+    "rectangle.on.rectangle.slash": {
+      "regular": {
+        "all": {
+          "off": 561158,
+          "len": 1189
+        }
+      },
+      "black": {
+        "all": {
+          "off": 562347,
+          "len": 1176
+        }
+      }
+    },
+    "rocket.fill": {
+      "regular": {
+        "all": {
+          "off": 563523,
+          "len": 1022
+        }
+      },
+      "black": {
+        "all": {
+          "off": 564545,
+          "len": 1023
+        }
+      }
+    },
+    "safari": {
+      "regular": {
+        "all": {
+          "off": 565568,
+          "len": 672
+        }
+      },
+      "black": {
+        "all": {
+          "off": 566240,
+          "len": 690
+        }
+      }
+    },
+    "safari.fill": {
+      "regular": {
+        "all": {
+          "off": 566930,
+          "len": 584
+        }
+      },
+      "black": {
+        "all": {
+          "off": 567514,
+          "len": 597
+        }
+      }
+    },
+    "satellite.fill": {
+      "regular": {
+        "all": {
+          "off": 568111,
+          "len": 1042
+        }
+      },
+      "black": {
+        "all": {
+          "off": 569153,
+          "len": 1050
+        }
+      }
+    },
+    "satellite.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 570203,
+          "len": 1446
+        }
+      },
+      "black": {
+        "all": {
+          "off": 571649,
+          "len": 1458
+        }
+      }
+    },
+    "satellite.wave.2": {
+      "regular": {
+        "all": {
+          "off": 573107,
+          "len": 1829
+        }
+      },
+      "black": {
+        "all": {
+          "off": 574936,
+          "len": 1874
+        }
+      }
+    },
+    "satellite.wave.2.fill": {
+      "regular": {
+        "all": {
+          "off": 576810,
+          "len": 1683
+        }
+      },
+      "black": {
+        "all": {
+          "off": 578493,
+          "len": 1708
+        }
+      }
+    },
+    "scope": {
+      "regular": {
+        "all": {
+          "off": 580201,
+          "len": 1079
+        }
+      },
+      "black": {
+        "all": {
+          "off": 581280,
+          "len": 1041
+        }
+      }
+    },
+    "shareplay": {
+      "regular": {
+        "all": {
+          "off": 582321,
+          "len": 1230
+        }
+      },
+      "black": {
+        "all": {
+          "off": 583551,
+          "len": 1250
+        }
+      }
+    },
+    "shareplay.slash": {
+      "regular": {
+        "all": {
+          "off": 584801,
+          "len": 1420
+        }
+      },
+      "black": {
+        "all": {
+          "off": 586221,
+          "len": 1447
+        }
+      }
+    },
+    "shazam.logo": {
+      "regular": {
+        "all": {
+          "off": 587668,
+          "len": 1143
+        }
+      },
+      "black": {
+        "all": {
+          "off": 588811,
+          "len": 1138
         }
       }
     },
     "shazam.logo.fill": {
       "regular": {
         "all": {
-          "off": 231493,
+          "off": 589949,
           "len": 1052
         }
       },
       "black": {
         "all": {
-          "off": 232545,
+          "off": 591001,
           "len": 1052
         }
       }
@@ -1686,13 +4203,13 @@
     "simcard": {
       "regular": {
         "all": {
-          "off": 233597,
+          "off": 592053,
           "len": 781
         }
       },
       "black": {
         "all": {
-          "off": 234378,
+          "off": 592834,
           "len": 781
         }
       }
@@ -1700,13 +4217,13 @@
     "simcard.2": {
       "regular": {
         "all": {
-          "off": 235159,
+          "off": 593615,
           "len": 1252
         }
       },
       "black": {
         "all": {
-          "off": 236411,
+          "off": 594867,
           "len": 1279
         }
       }
@@ -1714,13 +4231,13 @@
     "simcard.2.fill": {
       "regular": {
         "all": {
-          "off": 237690,
+          "off": 596146,
           "len": 1158
         }
       },
       "black": {
         "all": {
-          "off": 238848,
+          "off": 597304,
           "len": 1207
         }
       }
@@ -1728,97 +4245,223 @@
     "simcard.fill": {
       "regular": {
         "all": {
-          "off": 240055,
+          "off": 598511,
           "len": 647
         }
       },
       "black": {
         "all": {
-          "off": 240702,
+          "off": 599158,
           "len": 655
+        }
+      }
+    },
+    "slider.horizontal.3": {
+      "regular": {
+        "all": {
+          "off": 599813,
+          "len": 1312
+        }
+      },
+      "black": {
+        "all": {
+          "off": 601125,
+          "len": 1369
+        }
+      }
+    },
+    "slider.horizontal.below.waveform": {
+      "regular": {
+        "all": {
+          "off": 602494,
+          "len": 1344
+        }
+      },
+      "black": {
+        "all": {
+          "off": 603838,
+          "len": 1416
         }
       }
     },
     "sparkles": {
       "regular": {
         "all": {
-          "off": 241357,
+          "off": 605254,
           "len": 1097
         }
       },
       "black": {
         "all": {
-          "off": 242454,
+          "off": 606351,
           "len": 1095
+        }
+      }
+    },
+    "speaker": {
+      "regular": {
+        "all": {
+          "off": 607446,
+          "len": 649
+        }
+      },
+      "black": {
+        "all": {
+          "off": 608095,
+          "len": 656
         }
       }
     },
     "speaker.fill": {
       "regular": {
         "all": {
-          "off": 243549,
+          "off": 608751,
           "len": 464
         }
       },
       "black": {
         "all": {
-          "off": 244013,
+          "off": 609215,
           "len": 466
+        }
+      }
+    },
+    "speaker.minus.fill": {
+      "regular": {
+        "all": {
+          "off": 609681,
+          "len": 688
+        }
+      },
+      "black": {
+        "all": {
+          "off": 610369,
+          "len": 692
+        }
+      }
+    },
+    "speaker.plus.fill": {
+      "regular": {
+        "all": {
+          "off": 611061,
+          "len": 850
+        }
+      },
+      "black": {
+        "all": {
+          "off": 611911,
+          "len": 864
+        }
+      }
+    },
+    "speaker.slash": {
+      "regular": {
+        "all": {
+          "off": 612775,
+          "len": 1051
+        }
+      },
+      "black": {
+        "all": {
+          "off": 613826,
+          "len": 1058
         }
       }
     },
     "speaker.slash.fill": {
       "regular": {
         "all": {
-          "off": 244479,
+          "off": 614884,
           "len": 866
         }
       },
       "black": {
         "all": {
-          "off": 245345,
+          "off": 615750,
           "len": 868
+        }
+      }
+    },
+    "speaker.wave.1": {
+      "regular": {
+        "all": {
+          "off": 616618,
+          "len": 958
+        }
+      },
+      "black": {
+        "all": {
+          "off": 617576,
+          "len": 976
         }
       }
     },
     "speaker.wave.1.fill": {
       "regular": {
         "all": {
-          "off": 246213,
+          "off": 618552,
           "len": 772
         }
       },
       "black": {
         "all": {
-          "off": 246985,
+          "off": 619324,
           "len": 787
+        }
+      }
+    },
+    "speaker.wave.2": {
+      "regular": {
+        "all": {
+          "off": 620111,
+          "len": 1271
+        }
+      },
+      "black": {
+        "all": {
+          "off": 621382,
+          "len": 1294
         }
       }
     },
     "speaker.wave.2.fill": {
       "regular": {
         "all": {
-          "off": 247772,
+          "off": 622676,
           "len": 1087
         }
       },
       "black": {
         "all": {
-          "off": 248859,
+          "off": 623763,
           "len": 1107
+        }
+      }
+    },
+    "speaker.wave.3": {
+      "regular": {
+        "all": {
+          "off": 624870,
+          "len": 1594
+        }
+      },
+      "black": {
+        "all": {
+          "off": 626464,
+          "len": 1619
         }
       }
     },
     "speaker.wave.3.fill": {
       "regular": {
         "all": {
-          "off": 249966,
+          "off": 628083,
           "len": 1408
         }
       },
       "black": {
         "all": {
-          "off": 251374,
+          "off": 629491,
           "len": 1431
         }
       }
@@ -1826,13 +4469,13 @@
     "square.2.layers.3d": {
       "regular": {
         "all": {
-          "off": 252805,
+          "off": 630922,
           "len": 1078
         }
       },
       "black": {
         "all": {
-          "off": 253883,
+          "off": 632000,
           "len": 1051
         }
       }
@@ -1840,27 +4483,41 @@
     "square.3.layers.3d.top.filled": {
       "regular": {
         "all": {
-          "off": 254934,
+          "off": 633051,
           "len": 1305
         }
       },
       "black": {
         "all": {
-          "off": 256239,
+          "off": 634356,
           "len": 1288
+        }
+      }
+    },
+    "square.and.arrow.down.badge.clock": {
+      "regular": {
+        "all": {
+          "off": 635644,
+          "len": 1396
+        }
+      },
+      "black": {
+        "all": {
+          "off": 637040,
+          "len": 1356
         }
       }
     },
     "square.and.pencil": {
       "regular": {
         "all": {
-          "off": 257527,
+          "off": 638396,
           "len": 998
         }
       },
       "black": {
         "all": {
-          "off": 258525,
+          "off": 639394,
           "len": 976
         }
       }
@@ -1868,13 +4525,13 @@
     "square.dashed": {
       "regular": {
         "all": {
-          "off": 259501,
+          "off": 640370,
           "len": 671
         }
       },
       "black": {
         "all": {
-          "off": 260172,
+          "off": 641041,
           "len": 656
         }
       }
@@ -1882,71 +4539,169 @@
     "square.grid.2x2": {
       "regular": {
         "all": {
-          "off": 260828,
+          "off": 641697,
           "len": 1222
         }
       },
       "black": {
         "all": {
-          "off": 262050,
+          "off": 642919,
           "len": 1228
+        }
+      }
+    },
+    "square.grid.2x2.fill": {
+      "regular": {
+        "all": {
+          "off": 644147,
+          "len": 826
+        }
+      },
+      "black": {
+        "all": {
+          "off": 644973,
+          "len": 828
         }
       }
     },
     "square.on.square": {
       "regular": {
         "all": {
-          "off": 263278,
+          "off": 645801,
           "len": 781
         }
       },
       "black": {
         "all": {
-          "off": 264059,
+          "off": 646582,
           "len": 764
+        }
+      }
+    },
+    "square.stack.3d.up": {
+      "regular": {
+        "all": {
+          "off": 647346,
+          "len": 1581
+        }
+      },
+      "black": {
+        "all": {
+          "off": 648927,
+          "len": 1524
+        }
+      }
+    },
+    "square.stack.3d.up.fill": {
+      "regular": {
+        "all": {
+          "off": 650451,
+          "len": 1446
+        }
+      },
+      "black": {
+        "all": {
+          "off": 651897,
+          "len": 1397
+        }
+      }
+    },
+    "squares.leading.rectangle": {
+      "regular": {
+        "all": {
+          "off": 653294,
+          "len": 834
+        }
+      },
+      "black": {
+        "all": {
+          "off": 654128,
+          "len": 863
+        }
+      }
+    },
+    "star": {
+      "regular": {
+        "all": {
+          "off": 654991,
+          "len": 910
+        }
+      },
+      "black": {
+        "all": {
+          "off": 655901,
+          "len": 907
+        }
+      }
+    },
+    "star.fill": {
+      "regular": {
+        "all": {
+          "off": 656808,
+          "len": 565
+        }
+      },
+      "black": {
+        "all": {
+          "off": 657373,
+          "len": 568
         }
       }
     },
     "stop": {
       "regular": {
         "all": {
-          "off": 264823,
+          "off": 657941,
           "len": 484
         }
       },
       "black": {
         "all": {
-          "off": 265307,
+          "off": 658425,
           "len": 485
+        }
+      }
+    },
+    "stop.fill": {
+      "regular": {
+        "all": {
+          "off": 658910,
+          "len": 379
+        }
+      },
+      "black": {
+        "all": {
+          "off": 659289,
+          "len": 379
         }
       }
     },
     "stopwatch": {
       "regular": {
         "all": {
-          "off": 265792,
+          "off": 659668,
           "len": 829
         },
         "primary": {
-          "off": 266621,
+          "off": 660497,
           "len": 468
         },
         "secondary": {
-          "off": 267089,
+          "off": 660965,
           "len": 595
         }
       },
       "black": {
         "all": {
-          "off": 267684,
+          "off": 661560,
           "len": 830
         },
         "primary": {
-          "off": 268514,
+          "off": 662390,
           "len": 469
         },
         "secondary": {
-          "off": 268983,
+          "off": 662859,
           "len": 595
         }
       }
@@ -1954,41 +4709,83 @@
     "stopwatch.fill": {
       "regular": {
         "all": {
-          "off": 269578,
+          "off": 663454,
           "len": 729
         }
       },
       "black": {
         "all": {
-          "off": 270307,
+          "off": 664183,
           "len": 740
+        }
+      }
+    },
+    "sun.horizon.fill": {
+      "regular": {
+        "all": {
+          "off": 664923,
+          "len": 929
+        }
+      },
+      "black": {
+        "all": {
+          "off": 665852,
+          "len": 965
+        }
+      }
+    },
+    "sun.max": {
+      "regular": {
+        "all": {
+          "off": 666817,
+          "len": 1705
+        }
+      },
+      "black": {
+        "all": {
+          "off": 668522,
+          "len": 1733
         }
       }
     },
     "sun.max.fill": {
       "regular": {
         "all": {
-          "off": 271047,
+          "off": 670255,
           "len": 1611
         }
       },
       "black": {
         "all": {
-          "off": 272658,
+          "off": 671866,
           "len": 1648
+        }
+      }
+    },
+    "sun.min": {
+      "regular": {
+        "all": {
+          "off": 673514,
+          "len": 1046
+        }
+      },
+      "black": {
+        "all": {
+          "off": 674560,
+          "len": 1123
         }
       }
     },
     "sun.min.fill": {
       "regular": {
         "all": {
-          "off": 274306,
+          "off": 675683,
           "len": 953
         }
       },
       "black": {
         "all": {
-          "off": 275259,
+          "off": 676636,
           "len": 1040
         }
       }
@@ -1996,27 +4793,83 @@
     "switch.2": {
       "regular": {
         "all": {
-          "off": 276299,
+          "off": 677676,
           "len": 837
         }
       },
       "black": {
         "all": {
-          "off": 277136,
+          "off": 678513,
           "len": 807
+        }
+      }
+    },
+    "tag": {
+      "regular": {
+        "all": {
+          "off": 679320,
+          "len": 722
+        }
+      },
+      "black": {
+        "all": {
+          "off": 680042,
+          "len": 707
+        }
+      }
+    },
+    "tag.fill": {
+      "regular": {
+        "all": {
+          "off": 680749,
+          "len": 556
+        }
+      },
+      "black": {
+        "all": {
+          "off": 681305,
+          "len": 548
+        }
+      }
+    },
+    "text.bubble": {
+      "regular": {
+        "all": {
+          "off": 681853,
+          "len": 1028
+        }
+      },
+      "black": {
+        "all": {
+          "off": 682881,
+          "len": 1022
+        }
+      }
+    },
+    "text.bubble.fill": {
+      "regular": {
+        "all": {
+          "off": 683903,
+          "len": 839
+        }
+      },
+      "black": {
+        "all": {
+          "off": 684742,
+          "len": 838
         }
       }
     },
     "text.pad.header": {
       "regular": {
         "all": {
-          "off": 277943,
+          "off": 685580,
           "len": 897
         }
       },
       "black": {
         "all": {
-          "off": 278840,
+          "off": 686477,
           "len": 892
         }
       }
@@ -2024,13 +4877,13 @@
     "textformat.size": {
       "regular": {
         "all": {
-          "off": 279732,
+          "off": 687369,
           "len": 1030
         }
       },
       "black": {
         "all": {
-          "off": 280762,
+          "off": 688399,
           "len": 1074
         }
       }
@@ -2038,13 +4891,13 @@
     "thermometer.medium": {
       "regular": {
         "all": {
-          "off": 281836,
+          "off": 689473,
           "len": 1369
         }
       },
       "black": {
         "all": {
-          "off": 283205,
+          "off": 690842,
           "len": 1322
         }
       }
@@ -2052,13 +4905,13 @@
     "timer": {
       "regular": {
         "all": {
-          "off": 284527,
+          "off": 692164,
           "len": 699
         }
       },
       "black": {
         "all": {
-          "off": 285226,
+          "off": 692863,
           "len": 708
         }
       }
@@ -2066,41 +4919,83 @@
     "translate": {
       "regular": {
         "all": {
-          "off": 285934,
+          "off": 693571,
           "len": 1540
         }
       },
       "black": {
         "all": {
-          "off": 287474,
+          "off": 695111,
           "len": 1556
+        }
+      }
+    },
+    "tv": {
+      "regular": {
+        "all": {
+          "off": 696667,
+          "len": 625
+        }
+      },
+      "black": {
+        "all": {
+          "off": 697292,
+          "len": 642
+        }
+      }
+    },
+    "tv.and.hifispeaker.fill": {
+      "regular": {
+        "all": {
+          "off": 697934,
+          "len": 871
+        }
+      },
+      "black": {
+        "all": {
+          "off": 698805,
+          "len": 889
         }
       }
     },
     "tv.and.mediabox": {
       "regular": {
         "all": {
-          "off": 289030,
+          "off": 699694,
           "len": 959
         }
       },
       "black": {
         "all": {
-          "off": 289989,
+          "off": 700653,
           "len": 989
+        }
+      }
+    },
+    "tv.fill": {
+      "regular": {
+        "all": {
+          "off": 701642,
+          "len": 470
+        }
+      },
+      "black": {
+        "all": {
+          "off": 702112,
+          "len": 486
         }
       }
     },
     "video": {
       "regular": {
         "all": {
-          "off": 290978,
+          "off": 702598,
           "len": 707
         }
       },
       "black": {
         "all": {
-          "off": 291685,
+          "off": 703305,
           "len": 708
         }
       }
@@ -2108,121 +5003,289 @@
     "video.fill": {
       "regular": {
         "all": {
-          "off": 292393,
+          "off": 704013,
           "len": 494
         }
       },
       "black": {
         "all": {
-          "off": 292887,
+          "off": 704507,
           "len": 508
+        }
+      }
+    },
+    "video.slash": {
+      "regular": {
+        "all": {
+          "off": 705015,
+          "len": 1103
+        }
+      },
+      "black": {
+        "all": {
+          "off": 706118,
+          "len": 1110
+        }
+      }
+    },
+    "video.slash.fill": {
+      "regular": {
+        "all": {
+          "off": 707228,
+          "len": 903
+        }
+      },
+      "black": {
+        "all": {
+          "off": 708131,
+          "len": 910
+        }
+      }
+    },
+    "viewfinder": {
+      "regular": {
+        "all": {
+          "off": 709041,
+          "len": 851
+        }
+      },
+      "black": {
+        "all": {
+          "off": 709892,
+          "len": 854
+        }
+      }
+    },
+    "vision.pro": {
+      "regular": {
+        "all": {
+          "off": 710746,
+          "len": 409
+        }
+      },
+      "black": {
+        "all": {
+          "off": 711155,
+          "len": 409
         }
       }
     },
     "vision.pro.fill": {
       "regular": {
         "all": {
-          "off": 293395,
+          "off": 711564,
           "len": 409
         }
       },
       "black": {
         "all": {
-          "off": 293804,
+          "off": 711973,
           "len": 409
+        }
+      }
+    },
+    "wallet.bifold.fill": {
+      "regular": {
+        "all": {
+          "off": 712382,
+          "len": 690
+        }
+      },
+      "black": {
+        "all": {
+          "off": 713072,
+          "len": 712
         }
       }
     },
     "wallet.fill": {
       "regular": {
         "all": {
-          "off": 294213,
+          "off": 713784,
           "len": 748
         },
         "primary": {
-          "off": 294961,
+          "off": 714532,
           "len": 600
         },
         "secondary": {
-          "off": 295561,
+          "off": 715132,
           "len": 382
         }
       },
       "black": {
         "all": {
-          "off": 295943,
+          "off": 715514,
           "len": 747
         },
         "primary": {
-          "off": 296690,
+          "off": 716261,
           "len": 594
         },
         "secondary": {
-          "off": 297284,
+          "off": 716855,
           "len": 387
+        }
+      }
+    },
+    "wallet.pass.fill": {
+      "regular": {
+        "all": {
+          "off": 717242,
+          "len": 898
+        }
+      },
+      "black": {
+        "all": {
+          "off": 718140,
+          "len": 887
+        }
+      }
+    },
+    "wave.3.right": {
+      "regular": {
+        "all": {
+          "off": 719027,
+          "len": 1085
+        }
+      },
+      "black": {
+        "all": {
+          "off": 720112,
+          "len": 1101
         }
       }
     },
     "waveform": {
       "regular": {
         "all": {
-          "off": 297671,
+          "off": 721213,
           "len": 1595
         },
         "primary": {
-          "off": 299266,
+          "off": 722808,
           "len": 1595
         }
       },
       "black": {
         "all": {
-          "off": 300861,
+          "off": 724403,
           "len": 1677
         },
         "primary": {
-          "off": 302538,
+          "off": 726080,
           "len": 1677
+        }
+      }
+    },
+    "waveform.badge.magnifyingglass": {
+      "regular": {
+        "all": {
+          "off": 727757,
+          "len": 1518
+        }
+      },
+      "black": {
+        "all": {
+          "off": 729275,
+          "len": 1582
         }
       }
     },
     "waveform.badge.microphone": {
       "regular": {
         "all": {
-          "off": 304215,
+          "off": 730857,
           "len": 1734
         }
       },
       "black": {
         "all": {
-          "off": 305949,
+          "off": 732591,
           "len": 1796
+        }
+      }
+    },
+    "waveform.path.ecg": {
+      "regular": {
+        "all": {
+          "off": 734387,
+          "len": 1091
+        }
+      },
+      "black": {
+        "all": {
+          "off": 735478,
+          "len": 1113
         }
       }
     },
     "wifi": {
       "regular": {
         "all": {
-          "off": 307745,
+          "off": 736591,
           "len": 1111
         }
       },
       "black": {
         "all": {
-          "off": 308856,
+          "off": 737702,
           "len": 1083
+        }
+      }
+    },
+    "wifi.badge.lock": {
+      "regular": {
+        "all": {
+          "off": 738785,
+          "len": 1356
+        }
+      },
+      "black": {
+        "all": {
+          "off": 740141,
+          "len": 1326
+        }
+      }
+    },
+    "wifi.circle": {
+      "regular": {
+        "all": {
+          "off": 741467,
+          "len": 1258
+        }
+      },
+      "black": {
+        "all": {
+          "off": 742725,
+          "len": 1207
+        }
+      }
+    },
+    "wifi.circle.fill": {
+      "regular": {
+        "all": {
+          "off": 743932,
+          "len": 996
+        }
+      },
+      "black": {
+        "all": {
+          "off": 744928,
+          "len": 959
         }
       }
     },
     "wifi.exclamationmark": {
       "regular": {
         "all": {
-          "off": 309939,
+          "off": 745887,
           "len": 1413
         }
       },
       "black": {
         "all": {
-          "off": 311352,
+          "off": 747300,
           "len": 1420
         }
       }
@@ -2230,13 +5293,13 @@
     "wifi.slash": {
       "regular": {
         "all": {
-          "off": 312772,
+          "off": 748720,
           "len": 1300
         }
       },
       "black": {
         "all": {
-          "off": 314072,
+          "off": 750020,
           "len": 1271
         }
       }
@@ -2244,13 +5307,13 @@
     "xmark": {
       "regular": {
         "all": {
-          "off": 315343,
+          "off": 751291,
           "len": 662
         }
       },
       "black": {
         "all": {
-          "off": 316005,
+          "off": 751953,
           "len": 654
         }
       }

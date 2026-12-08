@@ -179,7 +179,8 @@ static CGImageRef FitWhiteTemplate(CGImageRef srcImg, CGRect cropRect, int targe
 
     int outW = targetW;
     int outH = targetH;
-    int pad = 0;
+    double padX = 0.0;
+    double padY = 0.0;
     if (outW <= 0 || outH <= 0) {
         double maxSide = (double)(ww > wh ? ww : wh);
         double sc = 84.0 / (maxSide > 1.0 ? maxSide : 1.0);
@@ -187,9 +188,13 @@ static CGImageRef FitWhiteTemplate(CGImageRef srcImg, CGRect cropRect, int targe
         outH = (int)llround((double)wh * sc) + 12;
         if (outW < 24) outW = 24;
         if (outH < 24) outH = 24;
-        pad = 6;
+        padX = 6.0;
+        padY = 6.0;
     } else {
-        pad = 1;
+        // Match native SF Symbol optical margins (~6.5% horizontal, ~10% vertical)
+        // so Symbols/Controls/ templates (e.g. personalhotspot.slash) match sibling icons.
+        padX = fmax(2.0, round((double)outW * 0.065));
+        padY = fmax(2.0, round((double)outH * 0.10));
     }
 
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
@@ -203,8 +208,8 @@ static CGImageRef FitWhiteTemplate(CGImageRef srcImg, CGRect cropRect, int targe
     CGContextClearRect(ctx, CGRectMake(0, 0, outW, outH));
     CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
 
-    double availW = (double)(outW - pad * 2);
-    double availH = (double)(outH - pad * 2);
+    double availW = (double)outW - padX * 2.0;
+    double availH = (double)outH - padY * 2.0;
     if (availW < 1.0) availW = (double)outW;
     if (availH < 1.0) availH = (double)outH;
     double sx = availW / (double)ww;

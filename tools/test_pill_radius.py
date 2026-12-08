@@ -139,13 +139,14 @@ assert 'c18LightBackdrop' in backdrop_inc and 'c18DarkBackdrop' in backdrop_inc
 assert 'UIUserInterfaceStyleDark' in backdrop_inc
 assert 'materialViewWithRecipeNamed:inBundle:options:initialWeighting:scaleAdjustment:' in backdrop_inc
 assert 'object_setIvarWithStrongDefault' in backdrop_inc
-for fname, expected_scale, expected_bias in (('c18LightBackdrop.materialrecipe', 0.38, 0.0), ('c18DarkBackdrop.materialrecipe', 0.22, 0.16)):
+for fname, expected_scale, expected_bias in (('c18LightBackdrop.materialrecipe', 0.44, 0.0), ('c18DarkBackdrop.materialrecipe', 0.26, 0.14)):
     recipe = plistlib.loads((ROOT / 'Resources' / fname).read_bytes())
     assert recipe['materialSettingsVersion'] == 2
     base = recipe['baseMaterial']
     assert 'tinting' not in base
     mf = base['materialFiltering']
-    assert abs(mf['blurRadius'] - 12.0) < 1e-9
+    assert abs(mf['blurRadius'] - 10.0) < 1e-9
+    assert abs(mf['zoom'] - 0.01) < 1e-9
     assert 'brightness' not in mf and 'luminanceValues' not in mf
     cm = mf['colorMatrix']
     for k in ('m11', 'm22', 'm33'):

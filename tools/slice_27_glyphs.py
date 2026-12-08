@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Slice Control Center SF Symbols 8 (iOS 27.3 / 24C5058a) from CoreGlyphs.bundle & CoreGlyphsPrivate.bundle
-into compact, 100% Apple BOMStore-compliant Assets.car catalogs (<500 KB total)."""
+"""Extract iOS 27.3 (24C5058a) Control Center SF Symbols 8 CSI + raw BVG vector payloads
+from CoreGlyphs.bundle & CoreGlyphsPrivate.bundle into a compact verified binary pack."""
 import hashlib
 import json
 import struct
@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SF_ROOT = Path("/var/minis/shared/ios27-controlcenter-extracted/rootfs-files/24C5058a__iPhone16,2/System/Library/PrivateFrameworks/SFSymbols.framework")
 OUT_DIR = ROOT / "Resources/Glyphs27"
 
-# Complete set of Control Center SF Symbols (CC18 Symbols/Controls + connectivity + modules + chrome + page rail)
 TARGET_SYMBOLS = sorted({
     # CC18 Symbols/Controls & root Symbols PNGs
     "alarm.fill",
@@ -168,6 +167,23 @@ TARGET_SYMBOLS = sorted({
     "thermometer.medium",
 })
 
+ALIASES = {
+    "airplayaudio": "airplay.audio",
+    "airplayvideo": "airplay.video",
+    "airpodsmax": "airpods.max",
+    "airpodspro": "airpods.pro",
+    "beats.powerbeatspro": "beats.powerbeats.pro",
+    "ear.and.waveform": "ear.badge.waveform",
+    "fanblades.fill": "fan.fill",
+    "homekit": "apple.homekit",
+    "mic": "microphone",
+    "mic.fill": "microphone.fill",
+    "mic.slash.fill": "microphone.slash.fill",
+    "note.text": "text.pad.header",
+    "square.3.stack.3d.top.fill": "square.3.layers.3d.top.filled",
+    "waveform.and.mic": "waveform.badge.microphone",
+}
+
 
 class BOMReader:
     def __init__(self, data: bytes):
@@ -225,143 +241,43 @@ class BOMReader:
         return {"tver": tver, "bsz": bsz, "unk": unk, "immediate_key": immediate_key, "items": items}
 
 
-class BOMWriter:
-    def __init__(self):
-        # Block 0 is reserved null entry
-        self.blocks = [None]
-        self.vars = []
-
-    def add_block(self, payload: bytes) -> int:
-        idx = len(self.blocks)
-        self.blocks.append(payload)
-        return idx
-
-    def add_var(self, name: str, blk_idx: int):
-        self.vars.append((name, blk_idx))
-
-    def add_tree(self, var_name: str, items, bsz: int, unk: int, immediate_key: bool):
-        """Build 1-level or 2-level Apple BOM B-tree preserving sorted item order."""
-        max_per_leaf = 256 if bsz >= 4096 else 100
-        # Allocate key/value blocks first
-        pairs = []
-        for k, v in items:
-            vi = self.add_block(v)
-            ki = k if immediate_key else self.add_block(k)
-            pairs.append((vi, ki))
-
-        if len(pairs) <= max_per_leaf:
-            leaf_buf = bytearray(max(bsz, 12 + len(pairs) * 8))
-            struct.pack_into(">HHII", leaf_buf, 0, 1, len(pairs), 0, 0)
-            for i, (vi, ki) in enumerate(pairs):
-                struct.pack_into(">II", leaf_buf, 12 + i * 8, vi, ki)
-            root_idx = self.add_block(bytes(leaf_buf))
-        else:
-            chunks = [pairs[i:i + max_per_leaf] for i in range(0, len(pairs), max_per_leaf)]
-            assert len(chunks) <= 450, f"Too many chunks ({len(chunks)}) for 2-level tree"
-            # Pre-reserve leaf block indices so fwd/bwd links are exact
-            leaf_indices = [self.add_block(b"") for _ in chunks]
-            sep_keys = []
-            for ci, chunk in enumerate(chunks):
-                fwd = leaf_indices[ci + 1] if ci + 1 < len(chunks) else 0
-                bwd = leaf_indices[ci - 1] if ci > 0 else 0
-                leaf_buf = bytearray(max(bsz, 12 + len(chunk) * 8))
-                struct.pack_into(">HHII", leaf_buf, 0, 1, len(chunk), fwd, bwd)
-                for i, (vi, ki) in enumerate(chunk):
-                    struct.pack_into(">II", leaf_buf, 12 + i * 8, vi, ki)
-                self.blocks[leaf_indices[ci]] = bytes(leaf_buf)
-                # Separator key is last key of chunk (matches Apple CoreGlyphs BOM convention)
-                sep_keys.append(chunk[-1][1])
-            # Internal root node: (len(chunks)-1) pairs of (child_i, sep_key_i) + trailing child_last
-            int_cnt = len(chunks) - 1
-            root_buf = bytearray(max(bsz, 12 + int_cnt * 8 + 8))
-            struct.pack_into(">HHII", root_buf, 0, 0, int_cnt, 0, 0)
-            for i in range(int_cnt):
-                struct.pack_into(">II", root_buf, 12 + i * 8, leaf_indices[i], sep_keys[i])
-            struct.pack_into(">I", root_buf, 12 + int_cnt * 8, leaf_indices[-1])
-            root_idx = self.add_block(bytes(root_buf))
-
-        tree_hdr = struct.pack(">4sIIIIIB", b"tree", 1, root_idx, bsz, len(pairs), unk, 0)
-        # Standard Apple tree block is 29 bytes: "tree"(4) + ver(4) + root(4) + bsz(4) + count(4) + unk(4) + pad(5)
-        tree_hdr = struct.pack(">4sIIIII", b"tree", 1, root_idx, bsz, len(pairs), unk) + b"\x00\x00\x00\x00\x00"
-        assert len(tree_hdr) == 29
-        tree_blk = self.add_block(tree_hdr)
-        self.add_var(var_name, tree_blk)
-
-    def serialize(self) -> bytes:
-        out = bytearray(512)
-        offsets = [(0, 0)]
-        for blk in self.blocks[1:]:
-            # 16-byte align each block
-            pad = (-len(out)) & 15
-            if pad:
-                out.extend(b"\x00" * pad)
-            off = len(out)
-            out.extend(blk)
-            offsets.append((off, len(blk)))
-
-        # Vars table
-        pad = (-len(out)) & 15
-        if pad:
-            out.extend(b"\x00" * pad)
-        vars_off = len(out)
-        vbuf = bytearray()
-        vbuf.extend(struct.pack(">I", len(self.vars)))
-        for name, bi in self.vars:
-            nb = name.encode("utf-8")
-            vbuf.extend(struct.pack(">IB", bi, len(nb)))
-            vbuf.extend(nb)
-        out.extend(vbuf)
-        vars_len = len(vbuf)
-
-        # Block index table + empty free list
-        pad = (-len(out)) & 15
-        if pad:
-            out.extend(b"\x00" * pad)
-        idx_off = len(out)
-        ibuf = bytearray()
-        ibuf.extend(struct.pack(">I", len(offsets)))
-        for bo, bl in offsets:
-            ibuf.extend(struct.pack(">II", bo, bl))
-        # free list: count=0 + 2 empty (0,0) slots (16 bytes), matching Apple CoreGlyphsPriority
-        ibuf.extend(struct.pack(">I", 0))
-        ibuf.extend(b"\x00" * 16)
-        out.extend(ibuf)
-        idx_len = len(ibuf)
-
-        num_used = len(offsets) - 1
-        struct.pack_into(">8sIIIIII", out, 0, b"BOMStore", 1, num_used, idx_off, idx_len, vars_off, vars_len)
-        return bytes(out)
+def extract_bvg_from_csi(csi: bytes) -> bytes:
+    assert len(csi) >= 184 and csi[:4] == b"ISTC"
+    info_len, _ = struct.unpack_from("<II", csi, 168)
+    po = 184 + info_len
+    if csi[po:po + 4] != b"DWAR":
+        po = csi.find(b"DWAR", max(168, po - 16))
+    assert po >= 168 and csi[po:po + 4] == b"DWAR", "Missing DWAR payload in vector glyph CSI"
+    _, dlen = struct.unpack_from("<II", csi, po + 4)
+    raw = csi[po + 12:po + 12 + dlen]
+    assert raw[:4] == b"BVG ", f"Expected BVG magic, got {raw[:8]!r}"
+    return raw
 
 
-def slice_catalog(src_car: Path, dst_car: Path, wanted: set):
-    reader = BOMReader(src_car.read_bytes())
-
-    # 1. Read KEYFORMAT to locate Identifier attribute (17)
+def extract_from_car(car_path: Path, wanted: set):
+    reader = BOMReader(car_path.read_bytes())
     kf = reader.read_block(reader.vars["KEYFORMAT"])
-    ktag, kver, kcnt = struct.unpack_from("<4sII", kf, 0)
+    ktag, _, kcnt = struct.unpack_from("<4sII", kf, 0)
     assert ktag == b"tmfk"
     kattrs = list(struct.unpack_from(f"<{kcnt}I", kf, 12))
     id_pos = kattrs.index(17)
+    wt_pos = kattrs.index(26)
+    sz_pos = kattrs.index(27)
+    dir_pos = kattrs.index(4) if 4 in kattrs else -1
+    loc_pos = kattrs.index(10) if 10 in kattrs else -1
 
-    # 2. Filter FACETKEYS preserving exact Apple sort order
-    fk_tree = reader.walk_tree("FACETKEYS")
-    matched_facets = []
     id_to_name = {}
-    for k, v in fk_tree["items"]:
+    for k, v in reader.walk_tree("FACETKEYS")["items"]:
         name = k.decode("utf-8", "replace").rstrip("\x00")
         if name in wanted:
             _, _, nattr = struct.unpack_from("<HHH", v, 0)
             attrs = dict(struct.unpack_from("<HH", v, 6 + 4 * i) for i in range(nattr))
             rid = attrs.get(17)
             if rid is not None:
-                matched_facets.append((k, v))
                 id_to_name[rid] = name
 
-    # 3. Filter RENDITIONS preserving exact Apple sort order (keep SVG/PDF vector glyphs, skip GA8 packed atlases)
-    rd_tree = reader.walk_tree("RENDITIONS")
-    matched_rends = []
-    per_symbol_counts = {}
-    for k, v in rd_tree["items"]:
+    found = {}
+    for k, v in reader.walk_tree("RENDITIONS")["items"]:
         vals = struct.unpack_from(f"<{kcnt}H", k, 0)
         rid = vals[id_pos]
         if rid not in id_to_name:
@@ -369,106 +285,85 @@ def slice_catalog(src_car: Path, dst_car: Path, wanted: set):
         if len(v) < 184 or v[:4] != b"ISTC":
             continue
         _, _, _, _, _, pf = struct.unpack_from("<IIIIII", v, 4)
-        pf_bytes = struct.pack("<I", pf)[::-1]
-        if pf_bytes not in (b"SVG ", b"PDF "):
+        if struct.pack("<I", pf)[::-1] != b"SVG ":
             continue
-        matched_rends.append((k, v))
-        nm = id_to_name[rid]
-        per_symbol_counts[nm] = per_symbol_counts.get(nm, 0) + 1
-
-    # 4. Filter BITMAPKEYS (if present)
-    bm_tree = reader.walk_tree("BITMAPKEYS") if "BITMAPKEYS" in reader.vars else None
-    matched_bm = []
-    if bm_tree:
-        for k, v in bm_tree["items"]:
-            if k in id_to_name:
-                matched_bm.append((k, v))
-
-    # 5. Update CARHEADER rendition count
-    hdr = bytearray(reader.read_block(reader.vars["CARHEADER"]))
-    assert hdr[:4] == b"RATC"
-    struct.pack_into("<I", hdr, 16, len(matched_rends))
-
-    # 6. Write compact BOMStore
-    w = BOMWriter()
-    w.add_var("CARHEADER", w.add_block(bytes(hdr)))
-    if "EXTENDED_METADATA" in reader.vars:
-        w.add_var("EXTENDED_METADATA", w.add_block(reader.read_block(reader.vars["EXTENDED_METADATA"])))
-    w.add_var("KEYFORMAT", w.add_block(kf))
-    if "APPEARANCEKEYS" in reader.vars:
-        ap = reader.walk_tree("APPEARANCEKEYS")
-        w.add_tree("APPEARANCEKEYS", ap["items"], ap["bsz"], ap["unk"], ap["immediate_key"])
-    w.add_tree("FACETKEYS", matched_facets, fk_tree["bsz"], fk_tree["unk"], fk_tree["immediate_key"])
-    w.add_tree("RENDITIONS", matched_rends, rd_tree["bsz"], rd_tree["unk"], rd_tree["immediate_key"])
-    if bm_tree and matched_bm:
-        w.add_tree("BITMAPKEYS", matched_bm, bm_tree["bsz"], bm_tree["unk"], bm_tree["immediate_key"])
-
-    blob = w.serialize()
-    dst_car.parent.mkdir(parents=True, exist_ok=True)
-    dst_car.write_bytes(blob)
-
-    # 7. Strict round-trip verification of written BOMStore
-    verify = BOMReader(blob)
-    v_fk = verify.walk_tree("FACETKEYS")["items"]
-    v_rd = verify.walk_tree("RENDITIONS")["items"]
-    assert len(v_fk) == len(matched_facets), "FACETKEYS round-trip mismatch"
-    assert len(v_rd) == len(matched_rends), "RENDITIONS round-trip mismatch"
-    for (k1, v1), (k2, v2) in zip(matched_facets, v_fk):
-        assert k1 == k2 and v1 == v2
-    for (k1, v1), (k2, v2) in zip(matched_rends, v_rd):
-        assert k1 == k2 and v1 == v2
-
-    return {
-        "file": dst_car.name,
-        "size": len(blob),
-        "sha256": hashlib.sha256(blob).hexdigest(),
-        "facets": len(matched_facets),
-        "renditions": len(matched_rends),
-        "symbols": per_symbol_counts,
-    }
+        # Prefer LTR (dir=0 or dir=5) & default locale (loc=0); skip RTL (dir=4)
+        if dir_pos >= 0 and vals[dir_pos] not in (0, 5):
+            continue
+        if loc_pos >= 0 and vals[loc_pos] != 0:
+            continue
+        wt = vals[wt_pos]
+        sz = vals[sz_pos]
+        if wt not in (1, 4, 9):
+            continue
+        name = id_to_name[rid]
+        bvg = extract_bvg_from_csi(v)
+        slot = found.setdefault(name, {})
+        # Prefer size=1 (canonical master template) if multiple sizes exist
+        if wt not in slot or sz == 1:
+            slot[wt] = (bvg, v)
+    return found
 
 
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    pub_info = slice_catalog(
-        SF_ROOT / "CoreGlyphs.bundle/Assets.car",
-        OUT_DIR / "iOS27GlyphsPublic.car",
-        set(TARGET_SYMBOLS),
-    )
-    remaining = set(TARGET_SYMBOLS) - set(pub_info["symbols"].keys())
-    priv_info = slice_catalog(
-        SF_ROOT / "CoreGlyphsPrivate.bundle/Assets.car",
-        OUT_DIR / "iOS27GlyphsPrivate.car",
-        remaining,
-    )
-    all_found = set(pub_info["symbols"].keys()) | set(priv_info["symbols"].keys())
-    missing = sorted(set(TARGET_SYMBOLS) - all_found)
+    # Clean legacy .car slices if present
+    for old_car in ("iOS27GlyphsPublic.car", "iOS27GlyphsPrivate.car"):
+        p = OUT_DIR / old_car
+        if p.exists():
+            p.unlink()
+
+    pub = extract_from_car(SF_ROOT / "CoreGlyphs.bundle/Assets.car", set(TARGET_SYMBOLS))
+    rem = set(TARGET_SYMBOLS) - set(pub.keys())
+    priv = extract_from_car(SF_ROOT / "CoreGlyphsPrivate.bundle/Assets.car", rem)
+
+    merged = {}
+    merged.update(pub)
+    merged.update(priv)
+    missing = sorted(set(TARGET_SYMBOLS) - set(merged.keys()))
+    assert not missing, f"Missing symbols: {missing}"
+
+    pack = bytearray()
+    symbols_meta = {}
+    for sym in sorted(merged.keys()):
+        weights = merged[sym]
+        assert 4 in weights, f"{sym} missing Regular(4) master"
+        entry = {}
+        for wt_key, wt_num in (("ultralight", 1), ("regular", 4), ("black", 9)):
+            if wt_num not in weights:
+                continue
+            bvg, csi = weights[wt_num]
+            bvg_off = len(pack)
+            pack.extend(bvg)
+            csi_off = len(pack)
+            pack.extend(csi)
+            entry[wt_key] = {
+                "bvg_off": bvg_off,
+                "bvg_len": len(bvg),
+                "csi_off": csi_off,
+                "csi_len": len(csi),
+            }
+        symbols_meta[sym] = entry
+
+    pack_bytes = bytes(pack)
+    pack_path = OUT_DIR / "glyphs_bvg.bin"
+    pack_path.write_bytes(pack_bytes)
+
     manifest = {
         "source_firmware": "iPhone16,2_27.3_24C5058a",
         "sfsymbols_release": "2026.3 (iOS 27.3)",
-        "public": pub_info,
-        "private": priv_info,
-        "total_symbols": len(all_found),
+        "pack_file": pack_path.name,
+        "pack_size": len(pack_bytes),
+        "pack_sha256": hashlib.sha256(pack_bytes).hexdigest(),
+        "public_count": len(pub),
+        "private_count": len(priv),
+        "total_symbols": len(symbols_meta),
         "missing": missing,
-        "aliases": {
-            "airplayaudio": "airplay.audio",
-            "airplayvideo": "airplay.video",
-            "airpodsmax": "airpods.max",
-            "airpodspro": "airpods.pro",
-            "beats.powerbeatspro": "beats.powerbeats.pro",
-            "ear.and.waveform": "ear.badge.waveform",
-            "fanblades.fill": "fan.fill",
-            "homekit": "apple.homekit",
-            "mic": "microphone",
-            "mic.fill": "microphone.fill",
-            "mic.slash.fill": "microphone.slash.fill",
-            "note.text": "text.pad.header",
-            "square.3.stack.3d.top.fill": "square.3.layers.3d.top.filled",
-            "waveform.and.mic": "waveform.badge.microphone",
-        },
+        "aliases": ALIASES,
+        "symbols": symbols_meta,
     }
-    (OUT_DIR / "symbols_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
-    print(f"SLICED_27_GLYPHS public={pub_info['facets']}({pub_info['size']}B) private={priv_info['facets']}({priv_info['size']}B) total={len(all_found)} missing={missing}")
+    (OUT_DIR / "symbols_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"PACKED_27_BVG total={len(symbols_meta)} (pub={len(pub)}, priv={len(priv)}) pack_size={len(pack_bytes)}B missing={missing}")
 
 
 if __name__ == "__main__":

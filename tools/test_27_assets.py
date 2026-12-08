@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Verify iOS 27.3 (24C5058a) assets, BOMStore glyph slices, and C18Symbols27 runtime guards."""
+"""Verify iOS 27.3 (24C5058a) assets, BVG+CSI glyph pack, and C18Symbols27 runtime guards."""
 import hashlib
 import json
 import plistlib
 import re
 from pathlib import Path
-from slice_27_glyphs import BOMReader
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG27 = ROOT / "Resources/Packages27"
@@ -51,23 +50,29 @@ def check_glyphs27():
     assert manifest["source_firmware"] == "iPhone16,2_27.3_24C5058a"
     assert manifest["missing"] == [], f"Unexpected missing symbols: {manifest['missing']}"
     assert manifest["total_symbols"] >= 145
-    all_syms = set()
-    for section in ("public", "private"):
-        info = manifest[section]
-        car = GLY27 / info["file"]
-        blob = car.read_bytes()
-        assert hashlib.sha256(blob).hexdigest() == info["sha256"], car
-        r = BOMReader(blob)
-        assert len(r.walk_tree("FACETKEYS")["items"]) == info["facets"]
-        assert len(r.walk_tree("RENDITIONS")["items"]) == info["renditions"]
-        all_syms.update(info["symbols"].keys())
+    pack_path = GLY27 / manifest["pack_file"]
+    pack = pack_path.read_bytes()
+    assert len(pack) == manifest["pack_size"]
+    assert hashlib.sha256(pack).hexdigest() == manifest["pack_sha256"]
+
+    symbols = manifest["symbols"]
+    assert len(symbols) == manifest["total_symbols"]
+    for sym, entry in symbols.items():
+        assert "regular" in entry, f"{sym} missing regular weight"
+        for wt_name, wt_meta in entry.items():
+            bo, bl = wt_meta["bvg_off"], wt_meta["bvg_len"]
+            co, cl = wt_meta["csi_off"], wt_meta["csi_len"]
+            assert bo + bl <= len(pack) and co + cl <= len(pack), (sym, wt_name)
+            assert pack[bo:bo + 4] == b"BVG ", (sym, wt_name)
+            assert pack[co:co + 4] == b"ISTC", (sym, wt_name)
+
     specs = json.loads((GLY27 / "baseline_symbols_spec.json").read_text(encoding="utf-8"))
     assert len(specs) == 65, f"Expected 65 baseline symbol specs, got {len(specs)}"
     for item in specs:
-        assert item["symbol"] in all_syms, f"Spec symbol missing from slice: {item['symbol']}"
+        assert item["symbol"] in symbols, f"Spec symbol missing from pack: {item['symbol']}"
     for alias, target in manifest["aliases"].items():
-        assert target in all_syms, f"Alias {alias} -> {target} missing from slice"
-    return len(all_syms), len(specs)
+        assert target in symbols, f"Alias {alias} -> {target} missing from pack"
+    return len(symbols), len(specs)
 
 
 def check_runtime_hooks():
@@ -78,11 +83,16 @@ def check_runtime_hooks():
     assert "static _Thread_local BOOL gInSymbols27 = NO;" in src
     assert "UIImageRenderingModeAlwaysOriginal" in src
     assert "C18Symbols27Install();" in tweak
-    # Verify C99 forward declarations for every static function in C18Symbols27.m
     decls = set(re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*;", src, re.M))
     defs = re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", src, re.M)
     missing_fwd = [fn for fn in defs if fn not in decls]
     assert not missing_fwd, f"Missing C99 forward declarations in C18Symbols27.m: {missing_fwd}"
+    # Also check C99 forward declarations in render_27_glyphs.m
+    rsrc = (ROOT / "tools/render_27_glyphs.m").read_text(encoding="utf-8")
+    rdecls = set(re.findall(r"^static\s+[^=;{}\n]*?\b([A-Z][A-Za-z0-9_]+)\s*\([^)]*\)\s*;", rsrc, re.M))
+    rdefs = re.findall(r"^static\s+[^=;{}\n]*?\b([A-Z][A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", rsrc, re.M)
+    rmissing = [fn for fn in rdefs if fn not in rdecls]
+    assert not rmissing, f"Missing C99 forward declarations in render_27_glyphs.m: {rmissing}"
     return len(defs)
 
 

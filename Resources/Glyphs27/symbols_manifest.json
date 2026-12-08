@@ -1,174 +1,11 @@
 {
   "source_firmware": "iPhone16,2_27.3_24C5058a",
   "sfsymbols_release": "2026.3 (iOS 27.3)",
-  "public": {
-    "file": "iOS27GlyphsPublic.car",
-    "size": 478848,
-    "sha256": "9a0a8077d5f3802efc833da6f82461a251f2ae62725b506b9e5dbf4b8a55e248",
-    "facets": 141,
-    "renditions": 495,
-    "symbols": {
-      "iphone": 3,
-      "macbook": 3,
-      "applewatch.radiowaves.left.and.right": 3,
-      "lock.circle.dotted": 3,
-      "heart.fill": 3,
-      "flashlight.off.fill": 3,
-      "poweroutlet.type.c.fill": 3,
-      "poweroutlet.type.f.fill": 3,
-      "sun.min.fill": 3,
-      "ellipsis": 3,
-      "shazam.logo.fill": 3,
-      "wifi.slash": 3,
-      "briefcase.fill": 3,
-      "beats.headphones": 3,
-      "plus": 3,
-      "person.fill": 3,
-      "moon.fill": 3,
-      "house.fill": 3,
-      "simcard.2.fill": 3,
-      "qrcode.viewfinder": 3,
-      "bell.fill": 3,
-      "bell.slash.fill": 3,
-      "wifi": 3,
-      "beats.solobuds": 3,
-      "lock.shield.fill": 3,
-      "exclamationmark.triangle.fill": 3,
-      "accessibility.fill": 3,
-      "person.fill.viewfinder": 3,
-      "globe": 3,
-      "moon.stars.fill": 3,
-      "square.and.pencil": 3,
-      "simcard.fill": 3,
-      "square.2.layers.3d": 3,
-      "checkmark": 3,
-      "airplay.audio": 3,
-      "appletvremote.gen4.fill": 3,
-      "textformat.size": 66,
-      "book.fill": 3,
-      "appletv.fill": 3,
-      "lock.open.rotation": 3,
-      "antenna.radiowaves.left.and.right.slash": 3,
-      "music.quarternote.3": 3,
-      "play": 3,
-      "lock.rotation": 3,
-      "plus.circle.fill": 3,
-      "command": 3,
-      "chevron.down.circle.fill": 3,
-      "airplay.video": 3,
-      "beats.earphones": 3,
-      "stopwatch.fill": 3,
-      "car.fill": 3,
-      "antenna.radiowaves.left.and.right": 3,
-      "fan.fill": 3,
-      "wifi.exclamationmark": 3,
-      "airpods.max": 3,
-      "key.fill": 3,
-      "simcard.2": 3,
-      "circle.righthalf.filled": 6,
-      "forward.fill": 3,
-      "network": 3,
-      "airpods.pro": 3,
-      "power": 3,
-      "lightbulb.fill": 3,
-      "lightbulb": 3,
-      "video.fill": 3,
-      "thermometer.medium": 3,
-      "translate": 3,
-      "camera.fill": 3,
-      "headphones": 3,
-      "personalhotspot.slash": 3,
-      "eye.fill": 3,
-      "ear.badge.waveform": 3,
-      "play.fill": 3,
-      "airpods.gen3": 3,
-      "circle.grid.2x2.fill": 3,
-      "rectangle.on.rectangle": 3,
-      "beats.powerbeats.pro": 3,
-      "simcard": 3,
-      "ear": 3,
-      "square.on.square": 3,
-      "music.note": 3,
-      "xmark": 3,
-      "minus": 3,
-      "personalhotspot": 3,
-      "vision.pro.fill": 3,
-      "gamecontroller.fill": 3,
-      "flashlight.on.fill": 3,
-      "microphone.fill": 3,
-      "apple.homekit": 3,
-      "lock.fill": 3,
-      "beats.studiobuds": 3,
-      "chevron.up.chevron.down": 3,
-      "tv.and.mediabox": 3,
-      "square.3.layers.3d.top.filled": 3,
-      "plus.magnifyingglass": 3,
-      "timer": 3,
-      "airpods": 3,
-      "ear.fill": 3,
-      "stop": 3,
-      "hand.point.up.left.fill": 3,
-      "bed.double.fill": 3,
-      "square.grid.2x2": 3,
-      "accessibility": 3,
-      "sun.max.fill": 3,
-      "dot.radiowaves.left.and.right": 3,
-      "beats.powerbeats3": 3,
-      "stopwatch": 3,
-      "video": 3,
-      "sparkles": 3,
-      "beats.pill.fill": 3,
-      "magnifyingglass": 3,
-      "waveform.badge.microphone": 3,
-      "record.circle": 3,
-      "bolt.fill": 3,
-      "puzzlepiece.extension.fill": 3,
-      "alarm.fill": 3,
-      "lightswitch.off": 3,
-      "square.dashed": 3,
-      "waveform": 3,
-      "hand.raised.fill": 3,
-      "circle.lefthalf.filled": 6,
-      "pause.fill": 3,
-      "microphone": 3,
-      "creditcard.fill": 3,
-      "backward.fill": 3,
-      "microphone.slash.fill": 3,
-      "speaker.slash.fill": 6,
-      "figure.run": 3,
-      "powerplug.fill": 3,
-      "battery.25percent": 3,
-      "speaker.wave.1.fill": 3,
-      "battery.100percent": 3,
-      "airplane": 3,
-      "cellularbars": 3,
-      "person.wave.2.fill": 3,
-      "text.pad.header": 3,
-      "speaker.wave.3.fill": 3,
-      "speaker.fill": 3,
-      "switch.2": 3,
-      "figure.walk.motion": 3,
-      "speaker.wave.2.fill": 3
-    }
-  },
-  "private": {
-    "file": "iOS27GlyphsPrivate.car",
-    "size": 48080,
-    "sha256": "c8a68d89e70f4eb0f615d08b7740ef4b9c5eb7862401563eafd2a109cb1a14e0",
-    "facets": 9,
-    "renditions": 27,
-    "symbols": {
-      "music.square.stack.fill": 3,
-      "calculator.fill": 3,
-      "calculator": 3,
-      "wallet.fill": 3,
-      "airdrop": 3,
-      "ear.badge.checkmark.dots": 3,
-      "bluetooth": 3,
-      "network.connected.to.line.below.fill": 3,
-      "ear.trianglebadge.exclamationmark.dots": 3
-    }
-  },
+  "pack_file": "glyphs_bvg.bin",
+  "pack_size": 605028,
+  "pack_sha256": "82bee3e9a902023b8f85a57969f82371bb9e5e6e818352308b3b082567d3f07a",
+  "public_count": 141,
+  "private_count": 9,
   "total_symbols": 150,
   "missing": [],
   "aliases": {
@@ -186,5 +23,3007 @@
     "note.text": "text.pad.header",
     "square.3.stack.3d.top.fill": "square.3.layers.3d.top.filled",
     "waveform.and.mic": "waveform.badge.microphone"
+  },
+  "symbols": {
+    "accessibility": {
+      "ultralight": {
+        "bvg_off": 0,
+        "bvg_len": 616,
+        "csi_off": 616,
+        "csi_len": 908
+      },
+      "regular": {
+        "bvg_off": 1524,
+        "bvg_len": 605,
+        "csi_off": 2129,
+        "csi_len": 921
+      },
+      "black": {
+        "bvg_off": 3050,
+        "bvg_len": 598,
+        "csi_off": 3648,
+        "csi_len": 890
+      }
+    },
+    "accessibility.fill": {
+      "ultralight": {
+        "bvg_off": 4538,
+        "bvg_len": 502,
+        "csi_off": 5040,
+        "csi_len": 794
+      },
+      "regular": {
+        "bvg_off": 5834,
+        "bvg_len": 509,
+        "csi_off": 6343,
+        "csi_len": 825
+      },
+      "black": {
+        "bvg_off": 7168,
+        "bvg_len": 504,
+        "csi_off": 7672,
+        "csi_len": 796
+      }
+    },
+    "airdrop": {
+      "ultralight": {
+        "bvg_off": 8468,
+        "bvg_len": 886,
+        "csi_off": 9354,
+        "csi_len": 1178
+      },
+      "regular": {
+        "bvg_off": 10532,
+        "bvg_len": 903,
+        "csi_off": 11435,
+        "csi_len": 1219
+      },
+      "black": {
+        "bvg_off": 12654,
+        "bvg_len": 915,
+        "csi_off": 13569,
+        "csi_len": 1207
+      }
+    },
+    "airplane": {
+      "ultralight": {
+        "bvg_off": 14776,
+        "bvg_len": 371,
+        "csi_off": 15147,
+        "csi_len": 663
+      },
+      "regular": {
+        "bvg_off": 15810,
+        "bvg_len": 373,
+        "csi_off": 16183,
+        "csi_len": 689
+      },
+      "black": {
+        "bvg_off": 16872,
+        "bvg_len": 375,
+        "csi_off": 17247,
+        "csi_len": 667
+      }
+    },
+    "airplay.audio": {
+      "ultralight": {
+        "bvg_off": 17914,
+        "bvg_len": 826,
+        "csi_off": 18740,
+        "csi_len": 1118
+      },
+      "regular": {
+        "bvg_off": 19858,
+        "bvg_len": 835,
+        "csi_off": 20693,
+        "csi_len": 1151
+      },
+      "black": {
+        "bvg_off": 21844,
+        "bvg_len": 832,
+        "csi_off": 22676,
+        "csi_len": 1124
+      }
+    },
+    "airplay.video": {
+      "ultralight": {
+        "bvg_off": 23800,
+        "bvg_len": 496,
+        "csi_off": 24296,
+        "csi_len": 788
+      },
+      "regular": {
+        "bvg_off": 25084,
+        "bvg_len": 498,
+        "csi_off": 25582,
+        "csi_len": 814
+      },
+      "black": {
+        "bvg_off": 26396,
+        "bvg_len": 498,
+        "csi_off": 26894,
+        "csi_len": 790
+      }
+    },
+    "airpods": {
+      "ultralight": {
+        "bvg_off": 27684,
+        "bvg_len": 475,
+        "csi_off": 28159,
+        "csi_len": 767
+      },
+      "regular": {
+        "bvg_off": 28926,
+        "bvg_len": 476,
+        "csi_off": 29402,
+        "csi_len": 792
+      },
+      "black": {
+        "bvg_off": 30194,
+        "bvg_len": 488,
+        "csi_off": 30682,
+        "csi_len": 780
+      }
+    },
+    "airpods.gen3": {
+      "ultralight": {
+        "bvg_off": 31462,
+        "bvg_len": 503,
+        "csi_off": 31965,
+        "csi_len": 795
+      },
+      "regular": {
+        "bvg_off": 32760,
+        "bvg_len": 509,
+        "csi_off": 33269,
+        "csi_len": 825
+      },
+      "black": {
+        "bvg_off": 34094,
+        "bvg_len": 521,
+        "csi_off": 34615,
+        "csi_len": 813
+      }
+    },
+    "airpods.max": {
+      "ultralight": {
+        "bvg_off": 35428,
+        "bvg_len": 556,
+        "csi_off": 35984,
+        "csi_len": 848
+      },
+      "regular": {
+        "bvg_off": 36832,
+        "bvg_len": 553,
+        "csi_off": 37385,
+        "csi_len": 869
+      },
+      "black": {
+        "bvg_off": 38254,
+        "bvg_len": 556,
+        "csi_off": 38810,
+        "csi_len": 848
+      }
+    },
+    "airpods.pro": {
+      "ultralight": {
+        "bvg_off": 39658,
+        "bvg_len": 839,
+        "csi_off": 40497,
+        "csi_len": 1131
+      },
+      "regular": {
+        "bvg_off": 41628,
+        "bvg_len": 857,
+        "csi_off": 42485,
+        "csi_len": 1173
+      },
+      "black": {
+        "bvg_off": 43658,
+        "bvg_len": 864,
+        "csi_off": 44522,
+        "csi_len": 1156
+      }
+    },
+    "alarm.fill": {
+      "ultralight": {
+        "bvg_off": 45678,
+        "bvg_len": 466,
+        "csi_off": 46144,
+        "csi_len": 758
+      },
+      "regular": {
+        "bvg_off": 46902,
+        "bvg_len": 464,
+        "csi_off": 47366,
+        "csi_len": 780
+      },
+      "black": {
+        "bvg_off": 48146,
+        "bvg_len": 472,
+        "csi_off": 48618,
+        "csi_len": 764
+      }
+    },
+    "antenna.radiowaves.left.and.right": {
+      "ultralight": {
+        "bvg_off": 49382,
+        "bvg_len": 763,
+        "csi_off": 50145,
+        "csi_len": 1055
+      },
+      "regular": {
+        "bvg_off": 51200,
+        "bvg_len": 788,
+        "csi_off": 51988,
+        "csi_len": 1104
+      },
+      "black": {
+        "bvg_off": 53092,
+        "bvg_len": 796,
+        "csi_off": 53888,
+        "csi_len": 1088
+      }
+    },
+    "antenna.radiowaves.left.and.right.slash": {
+      "ultralight": {
+        "bvg_off": 54976,
+        "bvg_len": 765,
+        "csi_off": 55741,
+        "csi_len": 1057
+      },
+      "regular": {
+        "bvg_off": 56798,
+        "bvg_len": 791,
+        "csi_off": 57589,
+        "csi_len": 1107
+      },
+      "black": {
+        "bvg_off": 58696,
+        "bvg_len": 801,
+        "csi_off": 59497,
+        "csi_len": 1093
+      }
+    },
+    "apple.homekit": {
+      "ultralight": {
+        "bvg_off": 60590,
+        "bvg_len": 691,
+        "csi_off": 61281,
+        "csi_len": 983
+      },
+      "regular": {
+        "bvg_off": 62264,
+        "bvg_len": 694,
+        "csi_off": 62958,
+        "csi_len": 1010
+      },
+      "black": {
+        "bvg_off": 63968,
+        "bvg_len": 703,
+        "csi_off": 64671,
+        "csi_len": 995
+      }
+    },
+    "appletv.fill": {
+      "ultralight": {
+        "bvg_off": 65666,
+        "bvg_len": 546,
+        "csi_off": 66212,
+        "csi_len": 838
+      },
+      "regular": {
+        "bvg_off": 67050,
+        "bvg_len": 545,
+        "csi_off": 67595,
+        "csi_len": 861
+      },
+      "black": {
+        "bvg_off": 68456,
+        "bvg_len": 543,
+        "csi_off": 68999,
+        "csi_len": 835
+      }
+    },
+    "appletvremote.gen4.fill": {
+      "ultralight": {
+        "bvg_off": 69834,
+        "bvg_len": 450,
+        "csi_off": 70284,
+        "csi_len": 742
+      },
+      "regular": {
+        "bvg_off": 71026,
+        "bvg_len": 450,
+        "csi_off": 71476,
+        "csi_len": 766
+      },
+      "black": {
+        "bvg_off": 72242,
+        "bvg_len": 456,
+        "csi_off": 72698,
+        "csi_len": 748
+      }
+    },
+    "applewatch.radiowaves.left.and.right": {
+      "ultralight": {
+        "bvg_off": 73446,
+        "bvg_len": 1008,
+        "csi_off": 74454,
+        "csi_len": 1300
+      },
+      "regular": {
+        "bvg_off": 75754,
+        "bvg_len": 1022,
+        "csi_off": 76776,
+        "csi_len": 1338
+      },
+      "black": {
+        "bvg_off": 78114,
+        "bvg_len": 1034,
+        "csi_off": 79148,
+        "csi_len": 1326
+      }
+    },
+    "backward.fill": {
+      "ultralight": {
+        "bvg_off": 80474,
+        "bvg_len": 340,
+        "csi_off": 80814,
+        "csi_len": 632
+      },
+      "regular": {
+        "bvg_off": 81446,
+        "bvg_len": 341,
+        "csi_off": 81787,
+        "csi_len": 657
+      },
+      "black": {
+        "bvg_off": 82444,
+        "bvg_len": 358,
+        "csi_off": 82802,
+        "csi_len": 650
+      }
+    },
+    "battery.100percent": {
+      "ultralight": {
+        "bvg_off": 83452,
+        "bvg_len": 484,
+        "csi_off": 83936,
+        "csi_len": 776
+      },
+      "regular": {
+        "bvg_off": 84712,
+        "bvg_len": 478,
+        "csi_off": 85190,
+        "csi_len": 794
+      },
+      "black": {
+        "bvg_off": 85984,
+        "bvg_len": 483,
+        "csi_off": 86467,
+        "csi_len": 775
+      }
+    },
+    "battery.25percent": {
+      "ultralight": {
+        "bvg_off": 87242,
+        "bvg_len": 477,
+        "csi_off": 87719,
+        "csi_len": 769
+      },
+      "regular": {
+        "bvg_off": 88488,
+        "bvg_len": 474,
+        "csi_off": 88962,
+        "csi_len": 790
+      },
+      "black": {
+        "bvg_off": 89752,
+        "bvg_len": 476,
+        "csi_off": 90228,
+        "csi_len": 768
+      }
+    },
+    "beats.earphones": {
+      "ultralight": {
+        "bvg_off": 90996,
+        "bvg_len": 620,
+        "csi_off": 91616,
+        "csi_len": 912
+      },
+      "regular": {
+        "bvg_off": 92528,
+        "bvg_len": 621,
+        "csi_off": 93149,
+        "csi_len": 937
+      },
+      "black": {
+        "bvg_off": 94086,
+        "bvg_len": 634,
+        "csi_off": 94720,
+        "csi_len": 926
+      }
+    },
+    "beats.headphones": {
+      "ultralight": {
+        "bvg_off": 95646,
+        "bvg_len": 437,
+        "csi_off": 96083,
+        "csi_len": 729
+      },
+      "regular": {
+        "bvg_off": 96812,
+        "bvg_len": 451,
+        "csi_off": 97263,
+        "csi_len": 767
+      },
+      "black": {
+        "bvg_off": 98030,
+        "bvg_len": 455,
+        "csi_off": 98485,
+        "csi_len": 747
+      }
+    },
+    "beats.pill.fill": {
+      "ultralight": {
+        "bvg_off": 99232,
+        "bvg_len": 303,
+        "csi_off": 99535,
+        "csi_len": 595
+      },
+      "regular": {
+        "bvg_off": 100130,
+        "bvg_len": 301,
+        "csi_off": 100431,
+        "csi_len": 617
+      },
+      "black": {
+        "bvg_off": 101048,
+        "bvg_len": 307,
+        "csi_off": 101355,
+        "csi_len": 599
+      }
+    },
+    "beats.powerbeats.pro": {
+      "ultralight": {
+        "bvg_off": 101954,
+        "bvg_len": 595,
+        "csi_off": 102549,
+        "csi_len": 887
+      },
+      "regular": {
+        "bvg_off": 103436,
+        "bvg_len": 602,
+        "csi_off": 104038,
+        "csi_len": 918
+      },
+      "black": {
+        "bvg_off": 104956,
+        "bvg_len": 602,
+        "csi_off": 105558,
+        "csi_len": 894
+      }
+    },
+    "beats.powerbeats3": {
+      "ultralight": {
+        "bvg_off": 106452,
+        "bvg_len": 682,
+        "csi_off": 107134,
+        "csi_len": 974
+      },
+      "regular": {
+        "bvg_off": 108108,
+        "bvg_len": 694,
+        "csi_off": 108802,
+        "csi_len": 1010
+      },
+      "black": {
+        "bvg_off": 109812,
+        "bvg_len": 693,
+        "csi_off": 110505,
+        "csi_len": 985
+      }
+    },
+    "beats.solobuds": {
+      "ultralight": {
+        "bvg_off": 111490,
+        "bvg_len": 707,
+        "csi_off": 112197,
+        "csi_len": 999
+      },
+      "regular": {
+        "bvg_off": 113196,
+        "bvg_len": 712,
+        "csi_off": 113908,
+        "csi_len": 1028
+      },
+      "black": {
+        "bvg_off": 114936,
+        "bvg_len": 728,
+        "csi_off": 115664,
+        "csi_len": 1020
+      }
+    },
+    "beats.studiobuds": {
+      "ultralight": {
+        "bvg_off": 116684,
+        "bvg_len": 737,
+        "csi_off": 117421,
+        "csi_len": 1029
+      },
+      "regular": {
+        "bvg_off": 118450,
+        "bvg_len": 738,
+        "csi_off": 119188,
+        "csi_len": 1054
+      },
+      "black": {
+        "bvg_off": 120242,
+        "bvg_len": 736,
+        "csi_off": 120978,
+        "csi_len": 1028
+      }
+    },
+    "bed.double.fill": {
+      "ultralight": {
+        "bvg_off": 122006,
+        "bvg_len": 417,
+        "csi_off": 122423,
+        "csi_len": 709
+      },
+      "regular": {
+        "bvg_off": 123132,
+        "bvg_len": 416,
+        "csi_off": 123548,
+        "csi_len": 732
+      },
+      "black": {
+        "bvg_off": 124280,
+        "bvg_len": 424,
+        "csi_off": 124704,
+        "csi_len": 716
+      }
+    },
+    "bell.fill": {
+      "ultralight": {
+        "bvg_off": 125420,
+        "bvg_len": 293,
+        "csi_off": 125713,
+        "csi_len": 585
+      },
+      "regular": {
+        "bvg_off": 126298,
+        "bvg_len": 305,
+        "csi_off": 126603,
+        "csi_len": 621
+      },
+      "black": {
+        "bvg_off": 127224,
+        "bvg_len": 302,
+        "csi_off": 127526,
+        "csi_len": 594
+      }
+    },
+    "bell.slash.fill": {
+      "ultralight": {
+        "bvg_off": 128120,
+        "bvg_len": 536,
+        "csi_off": 128656,
+        "csi_len": 828
+      },
+      "regular": {
+        "bvg_off": 129484,
+        "bvg_len": 555,
+        "csi_off": 130039,
+        "csi_len": 871
+      },
+      "black": {
+        "bvg_off": 130910,
+        "bvg_len": 554,
+        "csi_off": 131464,
+        "csi_len": 846
+      }
+    },
+    "bluetooth": {
+      "ultralight": {
+        "bvg_off": 132310,
+        "bvg_len": 319,
+        "csi_off": 132629,
+        "csi_len": 611
+      },
+      "regular": {
+        "bvg_off": 133240,
+        "bvg_len": 329,
+        "csi_off": 133569,
+        "csi_len": 645
+      },
+      "black": {
+        "bvg_off": 134214,
+        "bvg_len": 330,
+        "csi_off": 134544,
+        "csi_len": 622
+      }
+    },
+    "bolt.fill": {
+      "ultralight": {
+        "bvg_off": 135166,
+        "bvg_len": 232,
+        "csi_off": 135398,
+        "csi_len": 524
+      },
+      "regular": {
+        "bvg_off": 135922,
+        "bvg_len": 238,
+        "csi_off": 136160,
+        "csi_len": 554
+      },
+      "black": {
+        "bvg_off": 136714,
+        "bvg_len": 237,
+        "csi_off": 136951,
+        "csi_len": 529
+      }
+    },
+    "book.fill": {
+      "ultralight": {
+        "bvg_off": 137480,
+        "bvg_len": 338,
+        "csi_off": 137818,
+        "csi_len": 630
+      },
+      "regular": {
+        "bvg_off": 138448,
+        "bvg_len": 341,
+        "csi_off": 138789,
+        "csi_len": 657
+      },
+      "black": {
+        "bvg_off": 139446,
+        "bvg_len": 349,
+        "csi_off": 139795,
+        "csi_len": 641
+      }
+    },
+    "briefcase.fill": {
+      "ultralight": {
+        "bvg_off": 140436,
+        "bvg_len": 414,
+        "csi_off": 140850,
+        "csi_len": 706
+      },
+      "regular": {
+        "bvg_off": 141556,
+        "bvg_len": 416,
+        "csi_off": 141972,
+        "csi_len": 732
+      },
+      "black": {
+        "bvg_off": 142704,
+        "bvg_len": 425,
+        "csi_off": 143129,
+        "csi_len": 717
+      }
+    },
+    "calculator": {
+      "ultralight": {
+        "bvg_off": 143846,
+        "bvg_len": 630,
+        "csi_off": 144476,
+        "csi_len": 922
+      },
+      "regular": {
+        "bvg_off": 145398,
+        "bvg_len": 622,
+        "csi_off": 146020,
+        "csi_len": 938
+      },
+      "black": {
+        "bvg_off": 146958,
+        "bvg_len": 593,
+        "csi_off": 147551,
+        "csi_len": 885
+      }
+    },
+    "calculator.fill": {
+      "ultralight": {
+        "bvg_off": 148436,
+        "bvg_len": 561,
+        "csi_off": 148997,
+        "csi_len": 853
+      },
+      "regular": {
+        "bvg_off": 149850,
+        "bvg_len": 546,
+        "csi_off": 150396,
+        "csi_len": 862
+      },
+      "black": {
+        "bvg_off": 151258,
+        "bvg_len": 545,
+        "csi_off": 151803,
+        "csi_len": 837
+      }
+    },
+    "camera.fill": {
+      "ultralight": {
+        "bvg_off": 152640,
+        "bvg_len": 395,
+        "csi_off": 153035,
+        "csi_len": 687
+      },
+      "regular": {
+        "bvg_off": 153722,
+        "bvg_len": 390,
+        "csi_off": 154112,
+        "csi_len": 706
+      },
+      "black": {
+        "bvg_off": 154818,
+        "bvg_len": 398,
+        "csi_off": 155216,
+        "csi_len": 690
+      }
+    },
+    "car.fill": {
+      "ultralight": {
+        "bvg_off": 155906,
+        "bvg_len": 548,
+        "csi_off": 156454,
+        "csi_len": 840
+      },
+      "regular": {
+        "bvg_off": 157294,
+        "bvg_len": 553,
+        "csi_off": 157847,
+        "csi_len": 869
+      },
+      "black": {
+        "bvg_off": 158716,
+        "bvg_len": 551,
+        "csi_off": 159267,
+        "csi_len": 843
+      }
+    },
+    "cellularbars": {
+      "ultralight": {
+        "bvg_off": 160110,
+        "bvg_len": 679,
+        "csi_off": 160789,
+        "csi_len": 971
+      },
+      "regular": {
+        "bvg_off": 161760,
+        "bvg_len": 683,
+        "csi_off": 162443,
+        "csi_len": 999
+      },
+      "black": {
+        "bvg_off": 163442,
+        "bvg_len": 685,
+        "csi_off": 164127,
+        "csi_len": 977
+      }
+    },
+    "checkmark": {
+      "ultralight": {
+        "bvg_off": 165104,
+        "bvg_len": 307,
+        "csi_off": 165411,
+        "csi_len": 599
+      },
+      "regular": {
+        "bvg_off": 166010,
+        "bvg_len": 313,
+        "csi_off": 166323,
+        "csi_len": 629
+      },
+      "black": {
+        "bvg_off": 166952,
+        "bvg_len": 321,
+        "csi_off": 167273,
+        "csi_len": 613
+      }
+    },
+    "chevron.down.circle.fill": {
+      "ultralight": {
+        "bvg_off": 167886,
+        "bvg_len": 404,
+        "csi_off": 168290,
+        "csi_len": 696
+      },
+      "regular": {
+        "bvg_off": 168986,
+        "bvg_len": 412,
+        "csi_off": 169398,
+        "csi_len": 728
+      },
+      "black": {
+        "bvg_off": 170126,
+        "bvg_len": 415,
+        "csi_off": 170541,
+        "csi_len": 707
+      }
+    },
+    "chevron.up.chevron.down": {
+      "ultralight": {
+        "bvg_off": 171248,
+        "bvg_len": 376,
+        "csi_off": 171624,
+        "csi_len": 668
+      },
+      "regular": {
+        "bvg_off": 172292,
+        "bvg_len": 389,
+        "csi_off": 172681,
+        "csi_len": 705
+      },
+      "black": {
+        "bvg_off": 173386,
+        "bvg_len": 415,
+        "csi_off": 173801,
+        "csi_len": 707
+      }
+    },
+    "circle.grid.2x2.fill": {
+      "ultralight": {
+        "bvg_off": 174508,
+        "bvg_len": 449,
+        "csi_off": 174957,
+        "csi_len": 741
+      },
+      "regular": {
+        "bvg_off": 175698,
+        "bvg_len": 450,
+        "csi_off": 176148,
+        "csi_len": 766
+      },
+      "black": {
+        "bvg_off": 176914,
+        "bvg_len": 450,
+        "csi_off": 177364,
+        "csi_len": 742
+      }
+    },
+    "circle.lefthalf.filled": {
+      "ultralight": {
+        "bvg_off": 178106,
+        "bvg_len": 305,
+        "csi_off": 178411,
+        "csi_len": 597
+      },
+      "regular": {
+        "bvg_off": 179008,
+        "bvg_len": 299,
+        "csi_off": 179307,
+        "csi_len": 615
+      },
+      "black": {
+        "bvg_off": 179922,
+        "bvg_len": 292,
+        "csi_off": 180214,
+        "csi_len": 584
+      }
+    },
+    "circle.righthalf.filled": {
+      "ultralight": {
+        "bvg_off": 180798,
+        "bvg_len": 310,
+        "csi_off": 181108,
+        "csi_len": 602
+      },
+      "regular": {
+        "bvg_off": 181710,
+        "bvg_len": 304,
+        "csi_off": 182014,
+        "csi_len": 620
+      },
+      "black": {
+        "bvg_off": 182634,
+        "bvg_len": 297,
+        "csi_off": 182931,
+        "csi_len": 589
+      }
+    },
+    "command": {
+      "ultralight": {
+        "bvg_off": 183520,
+        "bvg_len": 717,
+        "csi_off": 184237,
+        "csi_len": 1009
+      },
+      "regular": {
+        "bvg_off": 185246,
+        "bvg_len": 688,
+        "csi_off": 185934,
+        "csi_len": 1004
+      },
+      "black": {
+        "bvg_off": 186938,
+        "bvg_len": 689,
+        "csi_off": 187627,
+        "csi_len": 981
+      }
+    },
+    "creditcard.fill": {
+      "ultralight": {
+        "bvg_off": 188608,
+        "bvg_len": 300,
+        "csi_off": 188908,
+        "csi_len": 592
+      },
+      "regular": {
+        "bvg_off": 189500,
+        "bvg_len": 300,
+        "csi_off": 189800,
+        "csi_len": 616
+      },
+      "black": {
+        "bvg_off": 190416,
+        "bvg_len": 299,
+        "csi_off": 190715,
+        "csi_len": 591
+      }
+    },
+    "dot.radiowaves.left.and.right": {
+      "ultralight": {
+        "bvg_off": 191306,
+        "bvg_len": 1047,
+        "csi_off": 192353,
+        "csi_len": 1339
+      },
+      "regular": {
+        "bvg_off": 193692,
+        "bvg_len": 1062,
+        "csi_off": 194754,
+        "csi_len": 1378
+      },
+      "black": {
+        "bvg_off": 196132,
+        "bvg_len": 1079,
+        "csi_off": 197211,
+        "csi_len": 1371
+      }
+    },
+    "ear": {
+      "ultralight": {
+        "bvg_off": 198582,
+        "bvg_len": 421,
+        "csi_off": 199003,
+        "csi_len": 713
+      },
+      "regular": {
+        "bvg_off": 199716,
+        "bvg_len": 427,
+        "csi_off": 200143,
+        "csi_len": 743
+      },
+      "black": {
+        "bvg_off": 200886,
+        "bvg_len": 427,
+        "csi_off": 201313,
+        "csi_len": 719
+      }
+    },
+    "ear.badge.checkmark.dots": {
+      "ultralight": {
+        "bvg_off": 202032,
+        "bvg_len": 1058,
+        "csi_off": 203090,
+        "csi_len": 1350
+      },
+      "regular": {
+        "bvg_off": 204440,
+        "bvg_len": 1107,
+        "csi_off": 205547,
+        "csi_len": 1423
+      },
+      "black": {
+        "bvg_off": 206970,
+        "bvg_len": 1087,
+        "csi_off": 208057,
+        "csi_len": 1379
+      }
+    },
+    "ear.badge.waveform": {
+      "ultralight": {
+        "bvg_off": 209436,
+        "bvg_len": 1380,
+        "csi_off": 210816,
+        "csi_len": 1672
+      },
+      "regular": {
+        "bvg_off": 212488,
+        "bvg_len": 1398,
+        "csi_off": 213886,
+        "csi_len": 1714
+      },
+      "black": {
+        "bvg_off": 215600,
+        "bvg_len": 1395,
+        "csi_off": 216995,
+        "csi_len": 1687
+      }
+    },
+    "ear.fill": {
+      "ultralight": {
+        "bvg_off": 218682,
+        "bvg_len": 420,
+        "csi_off": 219102,
+        "csi_len": 712
+      },
+      "regular": {
+        "bvg_off": 219814,
+        "bvg_len": 419,
+        "csi_off": 220233,
+        "csi_len": 735
+      },
+      "black": {
+        "bvg_off": 220968,
+        "bvg_len": 418,
+        "csi_off": 221386,
+        "csi_len": 710
+      }
+    },
+    "ear.trianglebadge.exclamationmark.dots": {
+      "ultralight": {
+        "bvg_off": 222096,
+        "bvg_len": 1122,
+        "csi_off": 223218,
+        "csi_len": 1414
+      },
+      "regular": {
+        "bvg_off": 224632,
+        "bvg_len": 1174,
+        "csi_off": 225806,
+        "csi_len": 1490
+      },
+      "black": {
+        "bvg_off": 227296,
+        "bvg_len": 1152,
+        "csi_off": 228448,
+        "csi_len": 1444
+      }
+    },
+    "ellipsis": {
+      "ultralight": {
+        "bvg_off": 229892,
+        "bvg_len": 368,
+        "csi_off": 230260,
+        "csi_len": 660
+      },
+      "regular": {
+        "bvg_off": 230920,
+        "bvg_len": 387,
+        "csi_off": 231307,
+        "csi_len": 703
+      },
+      "black": {
+        "bvg_off": 232010,
+        "bvg_len": 381,
+        "csi_off": 232391,
+        "csi_len": 673
+      }
+    },
+    "exclamationmark.triangle.fill": {
+      "ultralight": {
+        "bvg_off": 233064,
+        "bvg_len": 424,
+        "csi_off": 233488,
+        "csi_len": 716
+      },
+      "regular": {
+        "bvg_off": 234204,
+        "bvg_len": 427,
+        "csi_off": 234631,
+        "csi_len": 743
+      },
+      "black": {
+        "bvg_off": 235374,
+        "bvg_len": 439,
+        "csi_off": 235813,
+        "csi_len": 731
+      }
+    },
+    "eye.fill": {
+      "ultralight": {
+        "bvg_off": 236544,
+        "bvg_len": 288,
+        "csi_off": 236832,
+        "csi_len": 580
+      },
+      "regular": {
+        "bvg_off": 237412,
+        "bvg_len": 279,
+        "csi_off": 237691,
+        "csi_len": 595
+      },
+      "black": {
+        "bvg_off": 238286,
+        "bvg_len": 281,
+        "csi_off": 238567,
+        "csi_len": 573
+      }
+    },
+    "fan.fill": {
+      "ultralight": {
+        "bvg_off": 239140,
+        "bvg_len": 498,
+        "csi_off": 239638,
+        "csi_len": 790
+      },
+      "regular": {
+        "bvg_off": 240428,
+        "bvg_len": 514,
+        "csi_off": 240942,
+        "csi_len": 830
+      },
+      "black": {
+        "bvg_off": 241772,
+        "bvg_len": 497,
+        "csi_off": 242269,
+        "csi_len": 789
+      }
+    },
+    "figure.run": {
+      "ultralight": {
+        "bvg_off": 243058,
+        "bvg_len": 484,
+        "csi_off": 243542,
+        "csi_len": 776
+      },
+      "regular": {
+        "bvg_off": 244318,
+        "bvg_len": 487,
+        "csi_off": 244805,
+        "csi_len": 803
+      },
+      "black": {
+        "bvg_off": 245608,
+        "bvg_len": 489,
+        "csi_off": 246097,
+        "csi_len": 781
+      }
+    },
+    "figure.walk.motion": {
+      "ultralight": {
+        "bvg_off": 246878,
+        "bvg_len": 700,
+        "csi_off": 247578,
+        "csi_len": 992
+      },
+      "regular": {
+        "bvg_off": 248570,
+        "bvg_len": 701,
+        "csi_off": 249271,
+        "csi_len": 1017
+      },
+      "black": {
+        "bvg_off": 250288,
+        "bvg_len": 696,
+        "csi_off": 250984,
+        "csi_len": 988
+      }
+    },
+    "flashlight.off.fill": {
+      "ultralight": {
+        "bvg_off": 251972,
+        "bvg_len": 386,
+        "csi_off": 252358,
+        "csi_len": 678
+      },
+      "regular": {
+        "bvg_off": 253036,
+        "bvg_len": 385,
+        "csi_off": 253421,
+        "csi_len": 701
+      },
+      "black": {
+        "bvg_off": 254122,
+        "bvg_len": 380,
+        "csi_off": 254502,
+        "csi_len": 672
+      }
+    },
+    "flashlight.on.fill": {
+      "ultralight": {
+        "bvg_off": 255174,
+        "bvg_len": 389,
+        "csi_off": 255563,
+        "csi_len": 681
+      },
+      "regular": {
+        "bvg_off": 256244,
+        "bvg_len": 387,
+        "csi_off": 256631,
+        "csi_len": 703
+      },
+      "black": {
+        "bvg_off": 257334,
+        "bvg_len": 382,
+        "csi_off": 257716,
+        "csi_len": 674
+      }
+    },
+    "forward.fill": {
+      "ultralight": {
+        "bvg_off": 258390,
+        "bvg_len": 325,
+        "csi_off": 258715,
+        "csi_len": 617
+      },
+      "regular": {
+        "bvg_off": 259332,
+        "bvg_len": 325,
+        "csi_off": 259657,
+        "csi_len": 641
+      },
+      "black": {
+        "bvg_off": 260298,
+        "bvg_len": 342,
+        "csi_off": 260640,
+        "csi_len": 634
+      }
+    },
+    "gamecontroller.fill": {
+      "ultralight": {
+        "bvg_off": 261274,
+        "bvg_len": 476,
+        "csi_off": 261750,
+        "csi_len": 768
+      },
+      "regular": {
+        "bvg_off": 262518,
+        "bvg_len": 471,
+        "csi_off": 262989,
+        "csi_len": 787
+      },
+      "black": {
+        "bvg_off": 263776,
+        "bvg_len": 483,
+        "csi_off": 264259,
+        "csi_len": 775
+      }
+    },
+    "globe": {
+      "ultralight": {
+        "bvg_off": 265034,
+        "bvg_len": 941,
+        "csi_off": 265975,
+        "csi_len": 1233
+      },
+      "regular": {
+        "bvg_off": 267208,
+        "bvg_len": 935,
+        "csi_off": 268143,
+        "csi_len": 1251
+      },
+      "black": {
+        "bvg_off": 269394,
+        "bvg_len": 930,
+        "csi_off": 270324,
+        "csi_len": 1222
+      }
+    },
+    "hand.point.up.left.fill": {
+      "ultralight": {
+        "bvg_off": 271546,
+        "bvg_len": 418,
+        "csi_off": 271964,
+        "csi_len": 710
+      },
+      "regular": {
+        "bvg_off": 272674,
+        "bvg_len": 420,
+        "csi_off": 273094,
+        "csi_len": 736
+      },
+      "black": {
+        "bvg_off": 273830,
+        "bvg_len": 426,
+        "csi_off": 274256,
+        "csi_len": 718
+      }
+    },
+    "hand.raised.fill": {
+      "ultralight": {
+        "bvg_off": 274974,
+        "bvg_len": 357,
+        "csi_off": 275331,
+        "csi_len": 649
+      },
+      "regular": {
+        "bvg_off": 275980,
+        "bvg_len": 355,
+        "csi_off": 276335,
+        "csi_len": 671
+      },
+      "black": {
+        "bvg_off": 277006,
+        "bvg_len": 357,
+        "csi_off": 277363,
+        "csi_len": 649
+      }
+    },
+    "headphones": {
+      "ultralight": {
+        "bvg_off": 278012,
+        "bvg_len": 372,
+        "csi_off": 278384,
+        "csi_len": 664
+      },
+      "regular": {
+        "bvg_off": 279048,
+        "bvg_len": 374,
+        "csi_off": 279422,
+        "csi_len": 690
+      },
+      "black": {
+        "bvg_off": 280112,
+        "bvg_len": 382,
+        "csi_off": 280494,
+        "csi_len": 674
+      }
+    },
+    "heart.fill": {
+      "ultralight": {
+        "bvg_off": 281168,
+        "bvg_len": 249,
+        "csi_off": 281417,
+        "csi_len": 541
+      },
+      "regular": {
+        "bvg_off": 281958,
+        "bvg_len": 250,
+        "csi_off": 282208,
+        "csi_len": 566
+      },
+      "black": {
+        "bvg_off": 282774,
+        "bvg_len": 255,
+        "csi_off": 283029,
+        "csi_len": 547
+      }
+    },
+    "house.fill": {
+      "ultralight": {
+        "bvg_off": 283576,
+        "bvg_len": 375,
+        "csi_off": 283951,
+        "csi_len": 667
+      },
+      "regular": {
+        "bvg_off": 284618,
+        "bvg_len": 381,
+        "csi_off": 284999,
+        "csi_len": 697
+      },
+      "black": {
+        "bvg_off": 285696,
+        "bvg_len": 389,
+        "csi_off": 286085,
+        "csi_len": 681
+      }
+    },
+    "iphone": {
+      "ultralight": {
+        "bvg_off": 286766,
+        "bvg_len": 407,
+        "csi_off": 287173,
+        "csi_len": 699
+      },
+      "regular": {
+        "bvg_off": 287872,
+        "bvg_len": 398,
+        "csi_off": 288270,
+        "csi_len": 714
+      },
+      "black": {
+        "bvg_off": 288984,
+        "bvg_len": 402,
+        "csi_off": 289386,
+        "csi_len": 694
+      }
+    },
+    "key.fill": {
+      "ultralight": {
+        "bvg_off": 290080,
+        "bvg_len": 298,
+        "csi_off": 290378,
+        "csi_len": 590
+      },
+      "regular": {
+        "bvg_off": 290968,
+        "bvg_len": 305,
+        "csi_off": 291273,
+        "csi_len": 621
+      },
+      "black": {
+        "bvg_off": 291894,
+        "bvg_len": 310,
+        "csi_off": 292204,
+        "csi_len": 602
+      }
+    },
+    "lightbulb": {
+      "ultralight": {
+        "bvg_off": 292806,
+        "bvg_len": 345,
+        "csi_off": 293151,
+        "csi_len": 637
+      },
+      "regular": {
+        "bvg_off": 293788,
+        "bvg_len": 350,
+        "csi_off": 294138,
+        "csi_len": 666
+      },
+      "black": {
+        "bvg_off": 294804,
+        "bvg_len": 349,
+        "csi_off": 295153,
+        "csi_len": 641
+      }
+    },
+    "lightbulb.fill": {
+      "ultralight": {
+        "bvg_off": 295794,
+        "bvg_len": 338,
+        "csi_off": 296132,
+        "csi_len": 630
+      },
+      "regular": {
+        "bvg_off": 296762,
+        "bvg_len": 340,
+        "csi_off": 297102,
+        "csi_len": 656
+      },
+      "black": {
+        "bvg_off": 297758,
+        "bvg_len": 342,
+        "csi_off": 298100,
+        "csi_len": 634
+      }
+    },
+    "lightswitch.off": {
+      "ultralight": {
+        "bvg_off": 298734,
+        "bvg_len": 375,
+        "csi_off": 299109,
+        "csi_len": 667
+      },
+      "regular": {
+        "bvg_off": 299776,
+        "bvg_len": 367,
+        "csi_off": 300143,
+        "csi_len": 683
+      },
+      "black": {
+        "bvg_off": 300826,
+        "bvg_len": 366,
+        "csi_off": 301192,
+        "csi_len": 658
+      }
+    },
+    "lock.circle.dotted": {
+      "ultralight": {
+        "bvg_off": 301850,
+        "bvg_len": 987,
+        "csi_off": 302837,
+        "csi_len": 1279
+      },
+      "regular": {
+        "bvg_off": 304116,
+        "bvg_len": 910,
+        "csi_off": 305026,
+        "csi_len": 1226
+      },
+      "black": {
+        "bvg_off": 306252,
+        "bvg_len": 907,
+        "csi_off": 307159,
+        "csi_len": 1199
+      }
+    },
+    "lock.fill": {
+      "ultralight": {
+        "bvg_off": 308358,
+        "bvg_len": 286,
+        "csi_off": 308644,
+        "csi_len": 578
+      },
+      "regular": {
+        "bvg_off": 309222,
+        "bvg_len": 287,
+        "csi_off": 309509,
+        "csi_len": 603
+      },
+      "black": {
+        "bvg_off": 310112,
+        "bvg_len": 288,
+        "csi_off": 310400,
+        "csi_len": 580
+      }
+    },
+    "lock.open.rotation": {
+      "ultralight": {
+        "bvg_off": 310980,
+        "bvg_len": 544,
+        "csi_off": 311524,
+        "csi_len": 836
+      },
+      "regular": {
+        "bvg_off": 312360,
+        "bvg_len": 538,
+        "csi_off": 312898,
+        "csi_len": 854
+      },
+      "black": {
+        "bvg_off": 313752,
+        "bvg_len": 540,
+        "csi_off": 314292,
+        "csi_len": 832
+      }
+    },
+    "lock.rotation": {
+      "ultralight": {
+        "bvg_off": 315124,
+        "bvg_len": 523,
+        "csi_off": 315647,
+        "csi_len": 815
+      },
+      "regular": {
+        "bvg_off": 316462,
+        "bvg_len": 518,
+        "csi_off": 316980,
+        "csi_len": 834
+      },
+      "black": {
+        "bvg_off": 317814,
+        "bvg_len": 520,
+        "csi_off": 318334,
+        "csi_len": 812
+      }
+    },
+    "lock.shield.fill": {
+      "ultralight": {
+        "bvg_off": 319146,
+        "bvg_len": 434,
+        "csi_off": 319580,
+        "csi_len": 726
+      },
+      "regular": {
+        "bvg_off": 320306,
+        "bvg_len": 430,
+        "csi_off": 320736,
+        "csi_len": 746
+      },
+      "black": {
+        "bvg_off": 321482,
+        "bvg_len": 432,
+        "csi_off": 321914,
+        "csi_len": 724
+      }
+    },
+    "macbook": {
+      "ultralight": {
+        "bvg_off": 322638,
+        "bvg_len": 361,
+        "csi_off": 322999,
+        "csi_len": 653
+      },
+      "regular": {
+        "bvg_off": 323652,
+        "bvg_len": 363,
+        "csi_off": 324015,
+        "csi_len": 679
+      },
+      "black": {
+        "bvg_off": 324694,
+        "bvg_len": 372,
+        "csi_off": 325066,
+        "csi_len": 664
+      }
+    },
+    "magnifyingglass": {
+      "ultralight": {
+        "bvg_off": 325730,
+        "bvg_len": 302,
+        "csi_off": 326032,
+        "csi_len": 594
+      },
+      "regular": {
+        "bvg_off": 326626,
+        "bvg_len": 295,
+        "csi_off": 326921,
+        "csi_len": 611
+      },
+      "black": {
+        "bvg_off": 327532,
+        "bvg_len": 303,
+        "csi_off": 327835,
+        "csi_len": 595
+      }
+    },
+    "microphone": {
+      "ultralight": {
+        "bvg_off": 328430,
+        "bvg_len": 434,
+        "csi_off": 328864,
+        "csi_len": 726
+      },
+      "regular": {
+        "bvg_off": 329590,
+        "bvg_len": 434,
+        "csi_off": 330024,
+        "csi_len": 750
+      },
+      "black": {
+        "bvg_off": 330774,
+        "bvg_len": 450,
+        "csi_off": 331224,
+        "csi_len": 742
+      }
+    },
+    "microphone.fill": {
+      "ultralight": {
+        "bvg_off": 331966,
+        "bvg_len": 395,
+        "csi_off": 332361,
+        "csi_len": 687
+      },
+      "regular": {
+        "bvg_off": 333048,
+        "bvg_len": 397,
+        "csi_off": 333445,
+        "csi_len": 713
+      },
+      "black": {
+        "bvg_off": 334158,
+        "bvg_len": 420,
+        "csi_off": 334578,
+        "csi_len": 712
+      }
+    },
+    "microphone.slash.fill": {
+      "ultralight": {
+        "bvg_off": 335290,
+        "bvg_len": 647,
+        "csi_off": 335937,
+        "csi_len": 939
+      },
+      "regular": {
+        "bvg_off": 336876,
+        "bvg_len": 657,
+        "csi_off": 337533,
+        "csi_len": 973
+      },
+      "black": {
+        "bvg_off": 338506,
+        "bvg_len": 680,
+        "csi_off": 339186,
+        "csi_len": 972
+      }
+    },
+    "minus": {
+      "ultralight": {
+        "bvg_off": 340158,
+        "bvg_len": 235,
+        "csi_off": 340393,
+        "csi_len": 527
+      },
+      "regular": {
+        "bvg_off": 340920,
+        "bvg_len": 237,
+        "csi_off": 341157,
+        "csi_len": 553
+      },
+      "black": {
+        "bvg_off": 341710,
+        "bvg_len": 240,
+        "csi_off": 341950,
+        "csi_len": 532
+      }
+    },
+    "moon.fill": {
+      "ultralight": {
+        "bvg_off": 342482,
+        "bvg_len": 230,
+        "csi_off": 342712,
+        "csi_len": 522
+      },
+      "regular": {
+        "bvg_off": 343234,
+        "bvg_len": 232,
+        "csi_off": 343466,
+        "csi_len": 548
+      },
+      "black": {
+        "bvg_off": 344014,
+        "bvg_len": 233,
+        "csi_off": 344247,
+        "csi_len": 525
+      }
+    },
+    "moon.stars.fill": {
+      "ultralight": {
+        "bvg_off": 344772,
+        "bvg_len": 486,
+        "csi_off": 345258,
+        "csi_len": 778
+      },
+      "regular": {
+        "bvg_off": 346036,
+        "bvg_len": 480,
+        "csi_off": 346516,
+        "csi_len": 796
+      },
+      "black": {
+        "bvg_off": 347312,
+        "bvg_len": 505,
+        "csi_off": 347817,
+        "csi_len": 797
+      }
+    },
+    "music.note": {
+      "ultralight": {
+        "bvg_off": 348614,
+        "bvg_len": 247,
+        "csi_off": 348861,
+        "csi_len": 539
+      },
+      "regular": {
+        "bvg_off": 349400,
+        "bvg_len": 248,
+        "csi_off": 349648,
+        "csi_len": 564
+      },
+      "black": {
+        "bvg_off": 350212,
+        "bvg_len": 249,
+        "csi_off": 350461,
+        "csi_len": 541
+      }
+    },
+    "music.quarternote.3": {
+      "ultralight": {
+        "bvg_off": 351002,
+        "bvg_len": 492,
+        "csi_off": 351494,
+        "csi_len": 784
+      },
+      "regular": {
+        "bvg_off": 352278,
+        "bvg_len": 492,
+        "csi_off": 352770,
+        "csi_len": 808
+      },
+      "black": {
+        "bvg_off": 353578,
+        "bvg_len": 487,
+        "csi_off": 354065,
+        "csi_len": 779
+      }
+    },
+    "music.square.stack.fill": {
+      "ultralight": {
+        "bvg_off": 354844,
+        "bvg_len": 880,
+        "csi_off": 355724,
+        "csi_len": 1172
+      },
+      "regular": {
+        "bvg_off": 356896,
+        "bvg_len": 888,
+        "csi_off": 357784,
+        "csi_len": 1204
+      },
+      "black": {
+        "bvg_off": 358988,
+        "bvg_len": 897,
+        "csi_off": 359885,
+        "csi_len": 1189
+      }
+    },
+    "network": {
+      "ultralight": {
+        "bvg_off": 361074,
+        "bvg_len": 597,
+        "csi_off": 361671,
+        "csi_len": 889
+      },
+      "regular": {
+        "bvg_off": 362560,
+        "bvg_len": 611,
+        "csi_off": 363171,
+        "csi_len": 927
+      },
+      "black": {
+        "bvg_off": 364098,
+        "bvg_len": 607,
+        "csi_off": 364705,
+        "csi_len": 899
+      }
+    },
+    "network.connected.to.line.below.fill": {
+      "ultralight": {
+        "bvg_off": 365604,
+        "bvg_len": 1047,
+        "csi_off": 366651,
+        "csi_len": 1339
+      },
+      "regular": {
+        "bvg_off": 367990,
+        "bvg_len": 1041,
+        "csi_off": 369031,
+        "csi_len": 1357
+      },
+      "black": {
+        "bvg_off": 370388,
+        "bvg_len": 1022,
+        "csi_off": 371410,
+        "csi_len": 1314
+      }
+    },
+    "pause.fill": {
+      "ultralight": {
+        "bvg_off": 372724,
+        "bvg_len": 273,
+        "csi_off": 372997,
+        "csi_len": 565
+      },
+      "regular": {
+        "bvg_off": 373562,
+        "bvg_len": 273,
+        "csi_off": 373835,
+        "csi_len": 589
+      },
+      "black": {
+        "bvg_off": 374424,
+        "bvg_len": 288,
+        "csi_off": 374712,
+        "csi_len": 580
+      }
+    },
+    "person.fill": {
+      "ultralight": {
+        "bvg_off": 375292,
+        "bvg_len": 241,
+        "csi_off": 375533,
+        "csi_len": 533
+      },
+      "regular": {
+        "bvg_off": 376066,
+        "bvg_len": 240,
+        "csi_off": 376306,
+        "csi_len": 556
+      },
+      "black": {
+        "bvg_off": 376862,
+        "bvg_len": 244,
+        "csi_off": 377106,
+        "csi_len": 536
+      }
+    },
+    "person.fill.viewfinder": {
+      "ultralight": {
+        "bvg_off": 377642,
+        "bvg_len": 603,
+        "csi_off": 378245,
+        "csi_len": 895
+      },
+      "regular": {
+        "bvg_off": 379140,
+        "bvg_len": 606,
+        "csi_off": 379746,
+        "csi_len": 922
+      },
+      "black": {
+        "bvg_off": 380668,
+        "bvg_len": 624,
+        "csi_off": 381292,
+        "csi_len": 916
+      }
+    },
+    "person.wave.2.fill": {
+      "ultralight": {
+        "bvg_off": 382208,
+        "bvg_len": 619,
+        "csi_off": 382827,
+        "csi_len": 911
+      },
+      "regular": {
+        "bvg_off": 383738,
+        "bvg_len": 624,
+        "csi_off": 384362,
+        "csi_len": 940
+      },
+      "black": {
+        "bvg_off": 385302,
+        "bvg_len": 635,
+        "csi_off": 385937,
+        "csi_len": 927
+      }
+    },
+    "personalhotspot": {
+      "ultralight": {
+        "bvg_off": 386864,
+        "bvg_len": 395,
+        "csi_off": 387259,
+        "csi_len": 687
+      },
+      "regular": {
+        "bvg_off": 387946,
+        "bvg_len": 398,
+        "csi_off": 388344,
+        "csi_len": 714
+      },
+      "black": {
+        "bvg_off": 389058,
+        "bvg_len": 413,
+        "csi_off": 389471,
+        "csi_len": 705
+      }
+    },
+    "personalhotspot.slash": {
+      "ultralight": {
+        "bvg_off": 390176,
+        "bvg_len": 648,
+        "csi_off": 390824,
+        "csi_len": 940
+      },
+      "regular": {
+        "bvg_off": 391764,
+        "bvg_len": 656,
+        "csi_off": 392420,
+        "csi_len": 972
+      },
+      "black": {
+        "bvg_off": 393392,
+        "bvg_len": 670,
+        "csi_off": 394062,
+        "csi_len": 962
+      }
+    },
+    "play": {
+      "ultralight": {
+        "bvg_off": 395024,
+        "bvg_len": 255,
+        "csi_off": 395279,
+        "csi_len": 547
+      },
+      "regular": {
+        "bvg_off": 395826,
+        "bvg_len": 255,
+        "csi_off": 396081,
+        "csi_len": 571
+      },
+      "black": {
+        "bvg_off": 396652,
+        "bvg_len": 277,
+        "csi_off": 396929,
+        "csi_len": 569
+      }
+    },
+    "play.fill": {
+      "ultralight": {
+        "bvg_off": 397498,
+        "bvg_len": 212,
+        "csi_off": 397710,
+        "csi_len": 504
+      },
+      "regular": {
+        "bvg_off": 398214,
+        "bvg_len": 213,
+        "csi_off": 398427,
+        "csi_len": 529
+      },
+      "black": {
+        "bvg_off": 398956,
+        "bvg_len": 219,
+        "csi_off": 399175,
+        "csi_len": 511
+      }
+    },
+    "plus": {
+      "ultralight": {
+        "bvg_off": 399686,
+        "bvg_len": 324,
+        "csi_off": 400010,
+        "csi_len": 616
+      },
+      "regular": {
+        "bvg_off": 400626,
+        "bvg_len": 323,
+        "csi_off": 400949,
+        "csi_len": 639
+      },
+      "black": {
+        "bvg_off": 401588,
+        "bvg_len": 336,
+        "csi_off": 401924,
+        "csi_len": 628
+      }
+    },
+    "plus.circle.fill": {
+      "ultralight": {
+        "bvg_off": 402552,
+        "bvg_len": 456,
+        "csi_off": 403008,
+        "csi_len": 748
+      },
+      "regular": {
+        "bvg_off": 403756,
+        "bvg_len": 462,
+        "csi_off": 404218,
+        "csi_len": 778
+      },
+      "black": {
+        "bvg_off": 404996,
+        "bvg_len": 456,
+        "csi_off": 405452,
+        "csi_len": 748
+      }
+    },
+    "plus.magnifyingglass": {
+      "ultralight": {
+        "bvg_off": 406200,
+        "bvg_len": 472,
+        "csi_off": 406672,
+        "csi_len": 764
+      },
+      "regular": {
+        "bvg_off": 407436,
+        "bvg_len": 465,
+        "csi_off": 407901,
+        "csi_len": 781
+      },
+      "black": {
+        "bvg_off": 408682,
+        "bvg_len": 473,
+        "csi_off": 409155,
+        "csi_len": 765
+      }
+    },
+    "power": {
+      "ultralight": {
+        "bvg_off": 409920,
+        "bvg_len": 399,
+        "csi_off": 410319,
+        "csi_len": 691
+      },
+      "regular": {
+        "bvg_off": 411010,
+        "bvg_len": 401,
+        "csi_off": 411411,
+        "csi_len": 717
+      },
+      "black": {
+        "bvg_off": 412128,
+        "bvg_len": 407,
+        "csi_off": 412535,
+        "csi_len": 699
+      }
+    },
+    "poweroutlet.type.c.fill": {
+      "ultralight": {
+        "bvg_off": 413234,
+        "bvg_len": 342,
+        "csi_off": 413576,
+        "csi_len": 634
+      },
+      "regular": {
+        "bvg_off": 414210,
+        "bvg_len": 354,
+        "csi_off": 414564,
+        "csi_len": 670
+      },
+      "black": {
+        "bvg_off": 415234,
+        "bvg_len": 342,
+        "csi_off": 415576,
+        "csi_len": 634
+      }
+    },
+    "poweroutlet.type.f.fill": {
+      "ultralight": {
+        "bvg_off": 416210,
+        "bvg_len": 414,
+        "csi_off": 416624,
+        "csi_len": 706
+      },
+      "regular": {
+        "bvg_off": 417330,
+        "bvg_len": 414,
+        "csi_off": 417744,
+        "csi_len": 730
+      },
+      "black": {
+        "bvg_off": 418474,
+        "bvg_len": 427,
+        "csi_off": 418901,
+        "csi_len": 719
+      }
+    },
+    "powerplug.fill": {
+      "ultralight": {
+        "bvg_off": 419620,
+        "bvg_len": 316,
+        "csi_off": 419936,
+        "csi_len": 608
+      },
+      "regular": {
+        "bvg_off": 420544,
+        "bvg_len": 324,
+        "csi_off": 420868,
+        "csi_len": 640
+      },
+      "black": {
+        "bvg_off": 421508,
+        "bvg_len": 327,
+        "csi_off": 421835,
+        "csi_len": 619
+      }
+    },
+    "puzzlepiece.extension.fill": {
+      "ultralight": {
+        "bvg_off": 422454,
+        "bvg_len": 358,
+        "csi_off": 422812,
+        "csi_len": 650
+      },
+      "regular": {
+        "bvg_off": 423462,
+        "bvg_len": 360,
+        "csi_off": 423822,
+        "csi_len": 676
+      },
+      "black": {
+        "bvg_off": 424498,
+        "bvg_len": 356,
+        "csi_off": 424854,
+        "csi_len": 648
+      }
+    },
+    "qrcode.viewfinder": {
+      "ultralight": {
+        "bvg_off": 425502,
+        "bvg_len": 826,
+        "csi_off": 426328,
+        "csi_len": 1118
+      },
+      "regular": {
+        "bvg_off": 427446,
+        "bvg_len": 826,
+        "csi_off": 428272,
+        "csi_len": 1142
+      },
+      "black": {
+        "bvg_off": 429414,
+        "bvg_len": 846,
+        "csi_off": 430260,
+        "csi_len": 1138
+      }
+    },
+    "record.circle": {
+      "ultralight": {
+        "bvg_off": 431398,
+        "bvg_len": 448,
+        "csi_off": 431846,
+        "csi_len": 740
+      },
+      "regular": {
+        "bvg_off": 432586,
+        "bvg_len": 440,
+        "csi_off": 433026,
+        "csi_len": 756
+      },
+      "black": {
+        "bvg_off": 433782,
+        "bvg_len": 427,
+        "csi_off": 434209,
+        "csi_len": 719
+      }
+    },
+    "rectangle.on.rectangle": {
+      "ultralight": {
+        "bvg_off": 434928,
+        "bvg_len": 509,
+        "csi_off": 435437,
+        "csi_len": 801
+      },
+      "regular": {
+        "bvg_off": 436238,
+        "bvg_len": 494,
+        "csi_off": 436732,
+        "csi_len": 810
+      },
+      "black": {
+        "bvg_off": 437542,
+        "bvg_len": 496,
+        "csi_off": 438038,
+        "csi_len": 788
+      }
+    },
+    "shazam.logo.fill": {
+      "ultralight": {
+        "bvg_off": 438826,
+        "bvg_len": 501,
+        "csi_off": 439327,
+        "csi_len": 793
+      },
+      "regular": {
+        "bvg_off": 440120,
+        "bvg_len": 508,
+        "csi_off": 440628,
+        "csi_len": 824
+      },
+      "black": {
+        "bvg_off": 441452,
+        "bvg_len": 501,
+        "csi_off": 441953,
+        "csi_len": 793
+      }
+    },
+    "simcard": {
+      "ultralight": {
+        "bvg_off": 442746,
+        "bvg_len": 450,
+        "csi_off": 443196,
+        "csi_len": 742
+      },
+      "regular": {
+        "bvg_off": 443938,
+        "bvg_len": 442,
+        "csi_off": 444380,
+        "csi_len": 758
+      },
+      "black": {
+        "bvg_off": 445138,
+        "bvg_len": 445,
+        "csi_off": 445583,
+        "csi_len": 737
+      }
+    },
+    "simcard.2": {
+      "ultralight": {
+        "bvg_off": 446320,
+        "bvg_len": 734,
+        "csi_off": 447054,
+        "csi_len": 1026
+      },
+      "regular": {
+        "bvg_off": 448080,
+        "bvg_len": 728,
+        "csi_off": 448808,
+        "csi_len": 1044
+      },
+      "black": {
+        "bvg_off": 449852,
+        "bvg_len": 734,
+        "csi_off": 450586,
+        "csi_len": 1026
+      }
+    },
+    "simcard.2.fill": {
+      "ultralight": {
+        "bvg_off": 451612,
+        "bvg_len": 675,
+        "csi_off": 452287,
+        "csi_len": 967
+      },
+      "regular": {
+        "bvg_off": 453254,
+        "bvg_len": 683,
+        "csi_off": 453937,
+        "csi_len": 999
+      },
+      "black": {
+        "bvg_off": 454936,
+        "bvg_len": 686,
+        "csi_off": 455622,
+        "csi_len": 978
+      }
+    },
+    "simcard.fill": {
+      "ultralight": {
+        "bvg_off": 456600,
+        "bvg_len": 408,
+        "csi_off": 457008,
+        "csi_len": 700
+      },
+      "regular": {
+        "bvg_off": 457708,
+        "bvg_len": 405,
+        "csi_off": 458113,
+        "csi_len": 721
+      },
+      "black": {
+        "bvg_off": 458834,
+        "bvg_len": 408,
+        "csi_off": 459242,
+        "csi_len": 700
+      }
+    },
+    "sparkles": {
+      "ultralight": {
+        "bvg_off": 459942,
+        "bvg_len": 513,
+        "csi_off": 460455,
+        "csi_len": 805
+      },
+      "regular": {
+        "bvg_off": 461260,
+        "bvg_len": 505,
+        "csi_off": 461765,
+        "csi_len": 821
+      },
+      "black": {
+        "bvg_off": 462586,
+        "bvg_len": 527,
+        "csi_off": 463113,
+        "csi_len": 819
+      }
+    },
+    "speaker.fill": {
+      "ultralight": {
+        "bvg_off": 463932,
+        "bvg_len": 245,
+        "csi_off": 464177,
+        "csi_len": 537
+      },
+      "regular": {
+        "bvg_off": 464714,
+        "bvg_len": 249,
+        "csi_off": 464963,
+        "csi_len": 565
+      },
+      "black": {
+        "bvg_off": 465528,
+        "bvg_len": 255,
+        "csi_off": 465783,
+        "csi_len": 547
+      }
+    },
+    "speaker.slash.fill": {
+      "ultralight": {
+        "bvg_off": 466330,
+        "bvg_len": 509,
+        "csi_off": 466839,
+        "csi_len": 801
+      },
+      "regular": {
+        "bvg_off": 467640,
+        "bvg_len": 518,
+        "csi_off": 468158,
+        "csi_len": 834
+      },
+      "black": {
+        "bvg_off": 468992,
+        "bvg_len": 520,
+        "csi_off": 469512,
+        "csi_len": 812
+      }
+    },
+    "speaker.wave.1.fill": {
+      "ultralight": {
+        "bvg_off": 470324,
+        "bvg_len": 425,
+        "csi_off": 470749,
+        "csi_len": 717
+      },
+      "regular": {
+        "bvg_off": 471466,
+        "bvg_len": 429,
+        "csi_off": 471895,
+        "csi_len": 745
+      },
+      "black": {
+        "bvg_off": 472640,
+        "bvg_len": 440,
+        "csi_off": 473080,
+        "csi_len": 732
+      }
+    },
+    "speaker.wave.2.fill": {
+      "ultralight": {
+        "bvg_off": 473812,
+        "bvg_len": 595,
+        "csi_off": 474407,
+        "csi_len": 887
+      },
+      "regular": {
+        "bvg_off": 475294,
+        "bvg_len": 599,
+        "csi_off": 475893,
+        "csi_len": 915
+      },
+      "black": {
+        "bvg_off": 476808,
+        "bvg_len": 617,
+        "csi_off": 477425,
+        "csi_len": 909
+      }
+    },
+    "speaker.wave.3.fill": {
+      "ultralight": {
+        "bvg_off": 478334,
+        "bvg_len": 764,
+        "csi_off": 479098,
+        "csi_len": 1056
+      },
+      "regular": {
+        "bvg_off": 480154,
+        "bvg_len": 770,
+        "csi_off": 480924,
+        "csi_len": 1086
+      },
+      "black": {
+        "bvg_off": 482010,
+        "bvg_len": 797,
+        "csi_off": 482807,
+        "csi_len": 1089
+      }
+    },
+    "square.2.layers.3d": {
+      "ultralight": {
+        "bvg_off": 483896,
+        "bvg_len": 642,
+        "csi_off": 484538,
+        "csi_len": 934
+      },
+      "regular": {
+        "bvg_off": 485472,
+        "bvg_len": 629,
+        "csi_off": 486101,
+        "csi_len": 945
+      },
+      "black": {
+        "bvg_off": 487046,
+        "bvg_len": 646,
+        "csi_off": 487692,
+        "csi_len": 938
+      }
+    },
+    "square.3.layers.3d.top.filled": {
+      "ultralight": {
+        "bvg_off": 488630,
+        "bvg_len": 816,
+        "csi_off": 489446,
+        "csi_len": 1108
+      },
+      "regular": {
+        "bvg_off": 490554,
+        "bvg_len": 802,
+        "csi_off": 491356,
+        "csi_len": 1118
+      },
+      "black": {
+        "bvg_off": 492474,
+        "bvg_len": 833,
+        "csi_off": 493307,
+        "csi_len": 1125
+      }
+    },
+    "square.and.pencil": {
+      "ultralight": {
+        "bvg_off": 494432,
+        "bvg_len": 553,
+        "csi_off": 494985,
+        "csi_len": 845
+      },
+      "regular": {
+        "bvg_off": 495830,
+        "bvg_len": 562,
+        "csi_off": 496392,
+        "csi_len": 878
+      },
+      "black": {
+        "bvg_off": 497270,
+        "bvg_len": 570,
+        "csi_off": 497840,
+        "csi_len": 862
+      }
+    },
+    "square.dashed": {
+      "ultralight": {
+        "bvg_off": 498702,
+        "bvg_len": 421,
+        "csi_off": 499123,
+        "csi_len": 713
+      },
+      "regular": {
+        "bvg_off": 499836,
+        "bvg_len": 421,
+        "csi_off": 500257,
+        "csi_len": 737
+      },
+      "black": {
+        "bvg_off": 500994,
+        "bvg_len": 415,
+        "csi_off": 501409,
+        "csi_len": 707
+      }
+    },
+    "square.grid.2x2": {
+      "ultralight": {
+        "bvg_off": 502116,
+        "bvg_len": 695,
+        "csi_off": 502811,
+        "csi_len": 987
+      },
+      "regular": {
+        "bvg_off": 503798,
+        "bvg_len": 726,
+        "csi_off": 504524,
+        "csi_len": 1042
+      },
+      "black": {
+        "bvg_off": 505566,
+        "bvg_len": 729,
+        "csi_off": 506295,
+        "csi_len": 1021
+      }
+    },
+    "square.on.square": {
+      "ultralight": {
+        "bvg_off": 507316,
+        "bvg_len": 503,
+        "csi_off": 507819,
+        "csi_len": 795
+      },
+      "regular": {
+        "bvg_off": 508614,
+        "bvg_len": 488,
+        "csi_off": 509102,
+        "csi_len": 804
+      },
+      "black": {
+        "bvg_off": 509906,
+        "bvg_len": 490,
+        "csi_off": 510396,
+        "csi_len": 782
+      }
+    },
+    "stop": {
+      "ultralight": {
+        "bvg_off": 511178,
+        "bvg_len": 272,
+        "csi_off": 511450,
+        "csi_len": 564
+      },
+      "regular": {
+        "bvg_off": 512014,
+        "bvg_len": 273,
+        "csi_off": 512287,
+        "csi_len": 589
+      },
+      "black": {
+        "bvg_off": 512876,
+        "bvg_len": 273,
+        "csi_off": 513149,
+        "csi_len": 565
+      }
+    },
+    "stopwatch": {
+      "ultralight": {
+        "bvg_off": 513714,
+        "bvg_len": 460,
+        "csi_off": 514174,
+        "csi_len": 752
+      },
+      "regular": {
+        "bvg_off": 514926,
+        "bvg_len": 472,
+        "csi_off": 515398,
+        "csi_len": 788
+      },
+      "black": {
+        "bvg_off": 516186,
+        "bvg_len": 462,
+        "csi_off": 516648,
+        "csi_len": 754
+      }
+    },
+    "stopwatch.fill": {
+      "ultralight": {
+        "bvg_off": 517402,
+        "bvg_len": 438,
+        "csi_off": 517840,
+        "csi_len": 730
+      },
+      "regular": {
+        "bvg_off": 518570,
+        "bvg_len": 449,
+        "csi_off": 519019,
+        "csi_len": 765
+      },
+      "black": {
+        "bvg_off": 519784,
+        "bvg_len": 447,
+        "csi_off": 520231,
+        "csi_len": 739
+      }
+    },
+    "sun.max.fill": {
+      "ultralight": {
+        "bvg_off": 520970,
+        "bvg_len": 771,
+        "csi_off": 521741,
+        "csi_len": 1063
+      },
+      "regular": {
+        "bvg_off": 522804,
+        "bvg_len": 763,
+        "csi_off": 523567,
+        "csi_len": 1079
+      },
+      "black": {
+        "bvg_off": 524646,
+        "bvg_len": 824,
+        "csi_off": 525470,
+        "csi_len": 1116
+      }
+    },
+    "sun.min.fill": {
+      "ultralight": {
+        "bvg_off": 526586,
+        "bvg_len": 516,
+        "csi_off": 527102,
+        "csi_len": 808
+      },
+      "regular": {
+        "bvg_off": 527910,
+        "bvg_len": 491,
+        "csi_off": 528401,
+        "csi_len": 807
+      },
+      "black": {
+        "bvg_off": 529208,
+        "bvg_len": 487,
+        "csi_off": 529695,
+        "csi_len": 779
+      }
+    },
+    "switch.2": {
+      "ultralight": {
+        "bvg_off": 530474,
+        "bvg_len": 477,
+        "csi_off": 530951,
+        "csi_len": 769
+      },
+      "regular": {
+        "bvg_off": 531720,
+        "bvg_len": 479,
+        "csi_off": 532199,
+        "csi_len": 795
+      },
+      "black": {
+        "bvg_off": 532994,
+        "bvg_len": 480,
+        "csi_off": 533474,
+        "csi_len": 772
+      }
+    },
+    "text.pad.header": {
+      "ultralight": {
+        "bvg_off": 534246,
+        "bvg_len": 522,
+        "csi_off": 534768,
+        "csi_len": 814
+      },
+      "regular": {
+        "bvg_off": 535582,
+        "bvg_len": 510,
+        "csi_off": 536092,
+        "csi_len": 826
+      },
+      "black": {
+        "bvg_off": 536918,
+        "bvg_len": 512,
+        "csi_off": 537430,
+        "csi_len": 804
+      }
+    },
+    "textformat.size": {
+      "ultralight": {
+        "bvg_off": 538234,
+        "bvg_len": 522,
+        "csi_off": 538756,
+        "csi_len": 814
+      },
+      "regular": {
+        "bvg_off": 539570,
+        "bvg_len": 537,
+        "csi_off": 540107,
+        "csi_len": 853
+      },
+      "black": {
+        "bvg_off": 540960,
+        "bvg_len": 557,
+        "csi_off": 541517,
+        "csi_len": 849
+      }
+    },
+    "thermometer.medium": {
+      "ultralight": {
+        "bvg_off": 542366,
+        "bvg_len": 689,
+        "csi_off": 543055,
+        "csi_len": 981
+      },
+      "regular": {
+        "bvg_off": 544036,
+        "bvg_len": 686,
+        "csi_off": 544722,
+        "csi_len": 1002
+      },
+      "black": {
+        "bvg_off": 545724,
+        "bvg_len": 690,
+        "csi_off": 546414,
+        "csi_len": 982
+      }
+    },
+    "timer": {
+      "ultralight": {
+        "bvg_off": 547396,
+        "bvg_len": 393,
+        "csi_off": 547789,
+        "csi_len": 685
+      },
+      "regular": {
+        "bvg_off": 548474,
+        "bvg_len": 393,
+        "csi_off": 548867,
+        "csi_len": 709
+      },
+      "black": {
+        "bvg_off": 549576,
+        "bvg_len": 399,
+        "csi_off": 549975,
+        "csi_len": 691
+      }
+    },
+    "translate": {
+      "ultralight": {
+        "bvg_off": 550666,
+        "bvg_len": 839,
+        "csi_off": 551505,
+        "csi_len": 1131
+      },
+      "regular": {
+        "bvg_off": 552636,
+        "bvg_len": 849,
+        "csi_off": 553485,
+        "csi_len": 1165
+      },
+      "black": {
+        "bvg_off": 554650,
+        "bvg_len": 855,
+        "csi_off": 555505,
+        "csi_len": 1147
+      }
+    },
+    "tv.and.mediabox": {
+      "ultralight": {
+        "bvg_off": 556652,
+        "bvg_len": 560,
+        "csi_off": 557212,
+        "csi_len": 852
+      },
+      "regular": {
+        "bvg_off": 558064,
+        "bvg_len": 571,
+        "csi_off": 558635,
+        "csi_len": 887
+      },
+      "black": {
+        "bvg_off": 559522,
+        "bvg_len": 578,
+        "csi_off": 560100,
+        "csi_len": 870
+      }
+    },
+    "video": {
+      "ultralight": {
+        "bvg_off": 560970,
+        "bvg_len": 372,
+        "csi_off": 561342,
+        "csi_len": 664
+      },
+      "regular": {
+        "bvg_off": 562006,
+        "bvg_len": 371,
+        "csi_off": 562377,
+        "csi_len": 687
+      },
+      "black": {
+        "bvg_off": 563064,
+        "bvg_len": 376,
+        "csi_off": 563440,
+        "csi_len": 668
+      }
+    },
+    "video.fill": {
+      "ultralight": {
+        "bvg_off": 564108,
+        "bvg_len": 279,
+        "csi_off": 564387,
+        "csi_len": 571
+      },
+      "regular": {
+        "bvg_off": 564958,
+        "bvg_len": 275,
+        "csi_off": 565233,
+        "csi_len": 591
+      },
+      "black": {
+        "bvg_off": 565824,
+        "bvg_len": 285,
+        "csi_off": 566109,
+        "csi_len": 577
+      }
+    },
+    "vision.pro.fill": {
+      "ultralight": {
+        "bvg_off": 566686,
+        "bvg_len": 222,
+        "csi_off": 566908,
+        "csi_len": 514
+      },
+      "regular": {
+        "bvg_off": 567422,
+        "bvg_len": 226,
+        "csi_off": 567648,
+        "csi_len": 542
+      },
+      "black": {
+        "bvg_off": 568190,
+        "bvg_len": 226,
+        "csi_off": 568416,
+        "csi_len": 518
+      }
+    },
+    "wallet.fill": {
+      "ultralight": {
+        "bvg_off": 568934,
+        "bvg_len": 481,
+        "csi_off": 569415,
+        "csi_len": 773
+      },
+      "regular": {
+        "bvg_off": 570188,
+        "bvg_len": 487,
+        "csi_off": 570675,
+        "csi_len": 803
+      },
+      "black": {
+        "bvg_off": 571478,
+        "bvg_len": 488,
+        "csi_off": 571966,
+        "csi_len": 780
+      }
+    },
+    "waveform": {
+      "ultralight": {
+        "bvg_off": 572746,
+        "bvg_len": 1006,
+        "csi_off": 573752,
+        "csi_len": 1298
+      },
+      "regular": {
+        "bvg_off": 575050,
+        "bvg_len": 1002,
+        "csi_off": 576052,
+        "csi_len": 1318
+      },
+      "black": {
+        "bvg_off": 577370,
+        "bvg_len": 1009,
+        "csi_off": 578379,
+        "csi_len": 1301
+      }
+    },
+    "waveform.badge.microphone": {
+      "ultralight": {
+        "bvg_off": 579680,
+        "bvg_len": 1110,
+        "csi_off": 580790,
+        "csi_len": 1402
+      },
+      "regular": {
+        "bvg_off": 582192,
+        "bvg_len": 1110,
+        "csi_off": 583302,
+        "csi_len": 1426
+      },
+      "black": {
+        "bvg_off": 584728,
+        "bvg_len": 1107,
+        "csi_off": 585835,
+        "csi_len": 1399
+      }
+    },
+    "wifi": {
+      "ultralight": {
+        "bvg_off": 587234,
+        "bvg_len": 577,
+        "csi_off": 587811,
+        "csi_len": 869
+      },
+      "regular": {
+        "bvg_off": 588680,
+        "bvg_len": 585,
+        "csi_off": 589265,
+        "csi_len": 901
+      },
+      "black": {
+        "bvg_off": 590166,
+        "bvg_len": 597,
+        "csi_off": 590763,
+        "csi_len": 889
+      }
+    },
+    "wifi.exclamationmark": {
+      "ultralight": {
+        "bvg_off": 591652,
+        "bvg_len": 719,
+        "csi_off": 592371,
+        "csi_len": 1011
+      },
+      "regular": {
+        "bvg_off": 593382,
+        "bvg_len": 730,
+        "csi_off": 594112,
+        "csi_len": 1046
+      },
+      "black": {
+        "bvg_off": 595158,
+        "bvg_len": 756,
+        "csi_off": 595914,
+        "csi_len": 1048
+      }
+    },
+    "wifi.slash": {
+      "ultralight": {
+        "bvg_off": 596962,
+        "bvg_len": 697,
+        "csi_off": 597659,
+        "csi_len": 989
+      },
+      "regular": {
+        "bvg_off": 598648,
+        "bvg_len": 708,
+        "csi_off": 599356,
+        "csi_len": 1024
+      },
+      "black": {
+        "bvg_off": 600380,
+        "bvg_len": 721,
+        "csi_off": 601101,
+        "csi_len": 1013
+      }
+    },
+    "xmark": {
+      "ultralight": {
+        "bvg_off": 602114,
+        "bvg_len": 330,
+        "csi_off": 602444,
+        "csi_len": 622
+      },
+      "regular": {
+        "bvg_off": 603066,
+        "bvg_len": 330,
+        "csi_off": 603396,
+        "csi_len": 646
+      },
+      "black": {
+        "bvg_off": 604042,
+        "bvg_len": 347,
+        "csi_off": 604389,
+        "csi_len": 639
+      }
+    }
   }
 }

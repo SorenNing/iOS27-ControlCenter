@@ -1,7 +1,5 @@
 build/
 dist/
-evidence/
 __pycache__/
 *.pyc
 .DS_Store
-backboard/CC27GlassMetallib.inc

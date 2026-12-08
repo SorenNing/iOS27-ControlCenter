@@ -1,9 +1,0 @@
-Package: com.ning.ios27controlcenter
-Name: iOS27控制中心
-Version: 1.0.2
-Architecture: iphoneos-arm64e
-Description: 完整 iOS 27.3 控制中心整套重建（纯原生磨砂材质，无自定义玻璃与 backboardd 注入）：完整接管全部页面（含常用页、媒体页、连接页及自定义空白页），真实托管全设备系统与第三方控制中心模块，支持独立无线控制、真实 MediaRemote 媒体大卡、全页编辑抖动、长按拖拽换位与跨页拖放、27.3 弧形缩放把手实时挤压重排、完整控制项库与右侧分页导轨。
-Maintainer: Ning
-Author: Ning
-Section: Tweaks
-Depends: mobilesubstrate, preferenceloader

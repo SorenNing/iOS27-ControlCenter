@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<caml xmlns="http://www.apple.com/CoreAnimation/1.0">
+  <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 48 48" contentsFormat="RGBA8" cornerCurve="circular" name="Root Layer" position="24 24">
+    <backgroundColor opacity="0" value="0.7737 0.1572 0.1675"/>
+    <sublayers>
+      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 21.0341796 14.0034179" contentsFormat="RGBA8" cornerCurve="circular" hidden="0" name="Sleep" position="24 24" transform="scale(1.2, 1.2, 1)">
+	<sublayers>
+	  <CAShapeLayer id="#5" fillColor="1 1 1" path="4.1005859 9.296875 m 4.1005859 10.4921875 l 4.1005859 11.2641601 4.5322265 11.6875 5.3208007 11.6875 c 8.4169921 11.6875 l 9.1972656 11.6875 9.6289062 11.2641601 9.6289062 10.4921875 c 9.6289062 9.296875 l 11.5131836 9.296875 l 11.5131836 10.4921875 l 11.5131836 11.2641601 11.9448242 11.6875 12.7749023 11.6875 c 15.6801757 11.6875 l 16.5102539 11.6875 16.9418945 11.2641601 16.9418945 10.4921875 c 16.9418945 9.296875 l 19.0585937 9.296875 l 19.0585937 11.6791992 l 19.0585937 13.2148437 18.2285156 14.0034179 16.734375 14.0034179 c 4.3081054 14.0034179 l 2.8139648 14.0034179 1.9921875 13.2148437 1.9921875 11.6791992 c 1.9921875 9.296875 l 4.1005859 9.296875 l h 1.2036132 0 m 1.6269531 0 1.9091796 0.2739257 1.9091796 0.7055664 c 1.9091796 1.934082 l 2.0004882 1.9091797 2.274414 1.8925781 2.4736328 1.8925781 c 18.5605468 1.8925781 l 18.7597656 1.8925781 19.0336914 1.9091797 19.125 1.934082 c 19.125 0.7055664 l 19.125 0.2739257 19.4072265 0 19.8305664 0 c 20.3286132 0 l 20.7602539 0 21.0341796 0.2739257 21.0341796 0.7055664 c 21.0341796 5.652832 l 21.0341796 7.2382812 20.1542968 8.1098633 18.5688476 8.1098633 c 2.465332 8.1098633 l 0.8798828 8.1098633 0 7.2382812 0 5.652832 c 0 0.7055664 l 0 0.2739257 0.2739257 0 0.7055664 0 c 1.2036132 0 l h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 21.0341796 14.0034179" contentsFormat="RGBA8" cornerCurve="circular" name="􀙪" position="10.5170898 7.00170895">
+	    <strokeColor opacity="0" value="0 0 0"/>
+	  </CAShapeLayer>
+	  <CALayer id="#2" allowsEdgeAntialiasing="1" allowsGroupBlending="0" allowsGroupOpacity="0" bounds="0 0 4.4335938 5.234375" contentsFormat="RGBA8" cornerCurve="circular" name="Z_01" position="14 16" transform="scale(0, 0, 1)">
+	    <sublayers>
+	      <CAShapeLayer fillColor="0.3804 0.3333 0.9608" path="3.8574219 0 m 4.21875 0 4.4335938 0.2001953 4.4335938 0.546875 c 4.4335938 0.8935547 4.21875 1.09375 3.8574219 1.09375 c 1.8457032 1.09375 l 1.8457032 1.1181641 l 4.0722657 4.0332031 l 4.2382813 4.2431641 4.3017579 4.4042969 4.3017579 4.609375 c 4.3017579 4.9951172 4.0429688 5.234375 3.6230469 5.234375 c 0.5761719 5.234375 l 0.209961 5.234375 0 5.0341797 0 4.6923828 c 0 4.3457031 0.2148438 4.1455078 0.5761719 4.1455078 c 2.6416016 4.1455078 l 2.6416016 4.1162109 l 0.2294922 1.0595703 l 0.0830079 0.8837891 0.0292969 0.7519531 0.0292969 0.5664062 c 0.0292969 0.2246094 0.2685547 0 0.6445313 0 c 3.8574219 0 l h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 4.4335938 5.234375" contentsFormat="RGBA8" cornerCurve="circular" name="z" position="2 2">
+		<strokeColor opacity="0" value="0 0 0"/>
+	      </CAShapeLayer>
+	    </sublayers>
+	  </CALayer>
+	  <CALayer id="#3" allowsEdgeAntialiasing="1" allowsGroupBlending="0" allowsGroupOpacity="0" bounds="0 0 4.4335938 5.234375" contentsFormat="RGBA8" cornerCurve="circular" name="Z_02" position="14 16" transform="scale(0, 0, 1)">
+	    <sublayers>
+	      <CAShapeLayer fillColor="0.3804 0.3333 0.9608" path="3.8574219 0 m 4.21875 0 4.4335938 0.2001953 4.4335938 0.546875 c 4.4335938 0.8935547 4.21875 1.09375 3.8574219 1.09375 c 1.8457032 1.09375 l 1.8457032 1.1181641 l 4.0722657 4.0332031 l 4.2382813 4.2431641 4.3017579 4.4042969 4.3017579 4.609375 c 4.3017579 4.9951172 4.0429688 5.234375 3.6230469 5.234375 c 0.5761719 5.234375 l 0.209961 5.234375 0 5.0341797 0 4.6923828 c 0 4.3457031 0.2148438 4.1455078 0.5761719 4.1455078 c 2.6416016 4.1455078 l 2.6416016 4.1162109 l 0.2294922 1.0595703 l 0.0830079 0.8837891 0.0292969 0.7519531 0.0292969 0.5664062 c 0.0292969 0.2246094 0.2685547 0 0.6445313 0 c 3.8574219 0 l h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 4.4335938 5.234375" contentsFormat="RGBA8" cornerCurve="circular" name="z" position="2 2">
+		<strokeColor opacity="0" value="0 0 0"/>
+	      </CAShapeLayer>
+	    </sublayers>
+	  </CALayer>
+	  <CALayer id="#4" allowsEdgeAntialiasing="1" allowsGroupBlending="0" allowsGroupOpacity="0" bounds="0 0 4.4335938 5.234375" contentsFormat="RGBA8" cornerCurve="circular" name="Z_03" position="14 16" transform="scale(0, 0, 1)">
+	    <sublayers>
+	      <CAShapeLayer fillColor="0.3804 0.3333 0.9608" path="3.8574219 0 m 4.21875 0 4.4335938 0.2001953 4.4335938 0.546875 c 4.4335938 0.8935547 4.21875 1.09375 3.8574219 1.09375 c 1.8457032 1.09375 l 1.8457032 1.1181641 l 4.0722657 4.0332031 l 4.2382813 4.2431641 4.3017579 4.4042969 4.3017579 4.609375 c 4.3017579 4.9951172 4.0429688 5.234375 3.6230469 5.234375 c 0.5761719 5.234375 l 0.209961 5.234375 0 5.0341797 0 4.6923828 c 0 4.3457031 0.2148438 4.1455078 0.5761719 4.1455078 c 2.6416016 4.1455078 l 2.6416016 4.1162109 l 0.2294922 1.0595703 l 0.0830079 0.8837891 0.0292969 0.7519531 0.0292969 0.5664062 c 0.0292969 0.2246094 0.2685547 0 0.6445313 0 c 3.8574219 0 l h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 4.4335938 5.234375" contentsFormat="RGBA8" cornerCurve="circular" name="z" position="2 2">
+		<strokeColor opacity="0" value="0 0 0"/>
+	      </CAShapeLayer>
+	    </sublayers>
+	  </CALayer>
+	  <CAReplicatorLayer id="#1" instanceCount="3" instanceDelay="0.4" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 4.4335938 5.234375" contentsFormat="RGBA8" cornerCurve="circular" name="Replicator Layer 1" position="15.6473444 17.6171875">
+	    <animations>
+	      <instanceDelay type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="instanceDelay" beginTime="334.251" duration="0.8" fillMode="backwards" removedOnCompletion="0" speed="1">
+		<fromValue type="real" value="0.5"/>
+	      </instanceDelay>
+	    </animations>
+	  </CAReplicatorLayer>
+	</sublayers>
+      </CALayer>
+    </sublayers>
+    <states>
+      <LKState name="OFF">
+	<elements/>
+      </LKState>
+      <LKState name="ON">
+	<elements>
+	  <LKStateRemoveAnimation targetId="#1" key="instanceDelay"/>
+	  <LKStateSetValue targetId="#2" keyPath="transform.scale.xy">
+	    <value type="integer" value="0"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#2" keyPath="position.y">
+	    <value type="integer" value="28"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#3" keyPath="transform.scale.xy">
+	    <value type="integer" value="0"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#3" keyPath="position.y">
+	    <value type="integer" value="28"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#4" keyPath="position.y">
+	    <value type="integer" value="28"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#4" keyPath="transform.scale.xy">
+	    <value type="integer" value="0"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#2" keyPath="position.x">
+	    <value type="integer" value="17"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#3" keyPath="position.x">
+	    <value type="integer" value="17"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#4" keyPath="position.x">
+	    <value type="integer" value="17"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#5" keyPath="fillColor">
+	    <value type="CGColor" value="0.3804 0.3333 0.9608"/>
+	  </LKStateSetValue>
+	</elements>
+      </LKState>
+    </states>
+    <stateTransitions>
+      <LKStateTransition fromState="*" toState="ON">
+	<elements>
+	  <LKStateTransitionElement key="transform.scale.xy" targetId="#2">
+	    <animation type="CAKeyframeAnimation" keyPath="transform.scale.xy" duration="2" fillMode="forwards">
+	      <keyTimes>
+		<integer value="0"/>
+		<real value="0.2"/>
+		<real value="0.7"/>
+		<integer value="1"/>
+	      </keyTimes>
+	      <values>
+		<integer value="0"/>
+		<real value="0.65"/>
+		<real value="0.65"/>
+		<integer value="0"/>
+	      </values>
+	    </animation>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.x" targetId="#2">
+	    <animation type="CAKeyframeAnimation" calculationMode="cubic" keyPath="position.x" duration="2" fillMode="forwards">
+	      <keyTimes>
+		<integer value="0"/>
+		<real value="0.25"/>
+		<real value="0.5"/>
+		<real value="0.75"/>
+		<integer value="1"/>
+	      </keyTimes>
+	      <values>
+		<integer value="14"/>
+		<integer value="11"/>
+		<integer value="17"/>
+		<integer value="11"/>
+		<integer value="17"/>
+	      </values>
+	    </animation>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="#2">
+	    <animation type="CABasicAnimation" keyPath="position.y" duration="2" fillMode="forwards" timingFunction="easeInEaseOut"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="fillColor" targetId="#5">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="fillColor" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="transform.scale.xy" targetId="#3">
+	    <animation type="CAKeyframeAnimation" keyPath="transform.scale.xy" beginTime="0.4" duration="2" fillMode="forwards">
+	      <keyTimes>
+		<integer value="0"/>
+		<real value="0.2"/>
+		<real value="0.7"/>
+		<integer value="1"/>
+	      </keyTimes>
+	      <values>
+		<integer value="0"/>
+		<real value="0.65"/>
+		<real value="0.65"/>
+		<integer value="0"/>
+	      </values>
+	    </animation>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="#3">
+	    <animation type="CABasicAnimation" keyPath="position.y" beginTime="0.4" duration="2" fillMode="forwards" timingFunction="easeInEaseOut"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.x" targetId="#3">
+	    <animation type="CAKeyframeAnimation" calculationMode="cubic" keyPath="position.x" beginTime="0.4" duration="2" fillMode="forwards">
+	      <keyTimes>
+		<integer value="0"/>
+		<real value="0.25"/>
+		<real value="0.5"/>
+		<real value="0.75"/>
+		<integer value="1"/>
+	      </keyTimes>
+	      <values>
+		<integer value="14"/>
+		<integer value="11"/>
+		<integer value="17"/>
+		<integer value="11"/>
+		<integer value="17"/>
+	      </values>
+	    </animation>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="#4">
+	    <animation type="CABasicAnimation" keyPath="position.y" beginTime="0.8" duration="2" fillMode="forwards" timingFunction="easeInEaseOut"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="transform.scale.xy" targetId="#4">
+	    <animation type="CAKeyframeAnimation" keyPath="transform.scale.xy" beginTime="0.8" duration="2" fillMode="forwards">
+	      <keyTimes>
+		<integer value="0"/>
+		<real value="0.2"/>
+		<real value="0.7"/>
+		<integer value="1"/>
+	      </keyTimes>
+	      <values>
+		<integer value="0"/>
+		<real value="0.65"/>
+		<real value="0.65"/>
+		<integer value="0"/>
+	      </values>
+	    </animation>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.x" targetId="#4">
+	    <animation type="CAKeyframeAnimation" calculationMode="cubic" keyPath="position.x" beginTime="0.8" duration="2" fillMode="forwards">
+	      <keyTimes>
+		<integer value="0"/>
+		<real value="0.25"/>
+		<real value="0.5"/>
+		<real value="0.75"/>
+		<integer value="1"/>
+	      </keyTimes>
+	      <values>
+		<integer value="14"/>
+		<integer value="11"/>
+		<integer value="17"/>
+		<integer value="11"/>
+		<integer value="17"/>
+	      </values>
+	    </animation>
+	  </LKStateTransitionElement>
+	</elements>
+      </LKStateTransition>
+      <LKStateTransition fromState="ON" toState="*">
+	<elements>
+	  <LKStateTransitionElement key="transform.scale.xy" targetId="#2">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="transform.scale.xy" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.x" targetId="#2">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="position.x" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="#2">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="position.y" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="fillColor" targetId="#5">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="fillColor" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="transform.scale.xy" targetId="#3">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="transform.scale.xy" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="#3">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="position.y" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="#4">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="position.y" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="transform.scale.xy" targetId="#4">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="transform.scale.xy" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.x" targetId="#3">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="position.x" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.x" targetId="#4">
+	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" keyPath="position.x" duration="0.8" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	</elements>
+      </LKStateTransition>
+    </stateTransitions>
+  </CALayer>
+</caml>

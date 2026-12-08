@@ -1,13 +1,10 @@
-# iOS27控制中心 (`com.ning.ios27controlcenter` v1.0.2)
+# iOS27控制中心 (`com.ning.ios27controlcenter`) 2.0.0
 
-基于 iOS 27.3 (`24C5058a`) 固件反汇编参数与官方图标/动画资源，在 iOS 17 上完整重建整套控制中心体验（**纯原生 `MTMaterialView` 磨砂质感，零自定义玻璃着色器，零 `backboardd` 注入**）。
+面向 iOS 16–17 的完整 **iOS 27.3 (`24C5058a`) 液态玻璃控制中心**（双架构支持：`iphoneos-arm64` 普通无根版与 `iphoneos-arm64e` RootHide 版）。
 
 ## 核心特性
-- **全页彻底接管（含 ❤️ 常用页）**：完整替换原生单页布局，统一由 4×8 多页网格引擎驱动（❤️ 常用、🎵 媒体、📡 连接、自定义页及编辑态自动空白尾页）。
-- **真系统模块 + 第三方越狱模块托管**：通过 `CCSModuleRepository` / `CCUIModuleCollectionViewController` 托管设备全部系统与第三方 `CCUIContentModuleContainerViewController`，保留真实图标、`.ca` 动画、亮度/音量滑杆与原生展开菜单。
-- **27.3 独立无线控制页**：飞行模式、隔空投送、无线局域网、蜂窝数据、蓝牙、个人热点、VPN 全部支持独立 `1×1` / `2×1` / `4×1` / `2×2` 摆放与缩放，实时显示 SSID / 已连设备 / 隔空模式并支持长按快捷菜单。
-- **完整编辑、拖拽换位、跨页拖放与弧形缩放把手**：按 27.3 反汇编参数实现脉冲空位网格、实时碰撞挤压重排、橡皮筋超拉回弹、触感反馈与自动持久化。
-- **完整控制项库（Control Gallery）**：支持中英文实时搜索、按类别展示全设备系统与第三方控制项并一键添加。
-- **纯 SpringBoard 注入**：不含 `backboardd` 动态库，仅需 Respring 生效，不增加 GPU 玻璃着色开销。
-
-- **Author / Maintainer**: `Ning`
+- **稳定原生多页控制中心内核**：完整保留原生下拉过渡、真实原生控制中心模块与滑杆交互、多页排布、自由编辑拖拽缩放、实时预览控制项库、5 键连接卡片与中文原生设置集成。
+- **全套 iOS 27.3 SF Symbols 8 图标体系**：从本地 iOS 27.3 (`24C5058a`) 固件 `SFSymbols.framework` (`CoreGlyphs.bundle` + `CoreGlyphsPrivate.bundle`) 精准切片 150 个控制中心矢量符号（0 缺失），CI 阶段经 macOS 原生 `CoreUI` 光栅化替换全部 65 个基线控制图标，并通过 `C18Symbols27` 运行时钩子在 SpringBoard 中无缝将控制中心旧图标替换为真 27.3 图标。
+- **15 套 iOS 27.3 更新版 `.ca` 动态动画**：替换新版录屏 `replaykit-recording-v3.ca` / `_IC`、`LowPower.ca` / `_IC`、`Mute.ca` / `_IC`、`OrientationLock.ca` / `_IC`、`Mirroring.ca` / `_IC`、`StyleMode.ca`、`AnnounceNotifications.ca`、`VolumeBold.ca`、`Focus-sleep_cg_02.ca` 及 `Skip.ca`（含全部模块嵌套副本，已移除 iOS 27 私有属性确保 iOS 16/17 无警告加载）。
+- **iOS 27.3 CoreMaterial 视觉样式 + 零 `backboardd` 液态玻璃**：集成 27.3 `moduleFill.visualstyleset` / `moduleStroke.visualstyleset` 与已深度降耗优化的零 `backboardd` 液态玻璃引擎（无需重启用户空间，覆盖安装后注销桌面即可生效）。
+- **包元数据**：`Package: com.ning.ios27controlcenter`，`Name: iOS27控制中心`，`Version: 2.0.0`，`Author: Ning`，`Maintainer: Ning`，与旧版 CC18 互斥自动替换。

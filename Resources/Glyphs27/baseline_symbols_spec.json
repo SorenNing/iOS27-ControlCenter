@@ -1,0 +1,652 @@
+[
+  {
+    "rel_path": "Controls/alarm.fill_0_all@3x.png",
+    "symbol": "alarm.fill",
+    "width": 94,
+    "height": 103,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/alarm.fill_0_primary@3x.png",
+    "symbol": "alarm.fill",
+    "width": 94,
+    "height": 103,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/alarm.fill_1_all@3x.png",
+    "symbol": "alarm.fill",
+    "width": 95,
+    "height": 108,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/alarm.fill_1_primary@3x.png",
+    "symbol": "alarm.fill",
+    "width": 95,
+    "height": 108,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/appletvremote.gen4.fill_0_all@3x.png",
+    "symbol": "appletvremote.gen4.fill",
+    "width": 58,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/appletvremote.gen4.fill_0_primary@3x.png",
+    "symbol": "appletvremote.gen4.fill",
+    "width": 58,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/appletvremote.gen4.fill_1_all@3x.png",
+    "symbol": "appletvremote.gen4.fill",
+    "width": 63,
+    "height": 112,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/appletvremote.gen4.fill_1_primary@3x.png",
+    "symbol": "appletvremote.gen4.fill",
+    "width": 63,
+    "height": 112,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/applewatch.radiowaves.left.and.right_0_all@3x.png",
+    "symbol": "applewatch.radiowaves.left.and.right",
+    "width": 155,
+    "height": 106,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/applewatch.radiowaves.left.and.right_0_primary@3x.png",
+    "symbol": "applewatch.radiowaves.left.and.right",
+    "width": 155,
+    "height": 106,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/applewatch.radiowaves.left.and.right_0_secondary@3x.png",
+    "symbol": "applewatch.radiowaves.left.and.right",
+    "width": 155,
+    "height": 106,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/applewatch.radiowaves.left.and.right_1_all@3x.png",
+    "symbol": "applewatch.radiowaves.left.and.right",
+    "width": 168,
+    "height": 112,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/applewatch.radiowaves.left.and.right_1_primary@3x.png",
+    "symbol": "applewatch.radiowaves.left.and.right",
+    "width": 168,
+    "height": 112,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/applewatch.radiowaves.left.and.right_1_secondary@3x.png",
+    "symbol": "applewatch.radiowaves.left.and.right",
+    "width": 168,
+    "height": 112,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/calculator.fill_0_all@3x.png",
+    "symbol": "calculator.fill",
+    "width": 96,
+    "height": 122,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/calculator.fill_1_all@3x.png",
+    "symbol": "calculator.fill",
+    "width": 100,
+    "height": 127,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/camera.fill_0_all@3x.png",
+    "symbol": "camera.fill",
+    "width": 122,
+    "height": 94,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/camera.fill_0_primary@3x.png",
+    "symbol": "camera.fill",
+    "width": 122,
+    "height": 94,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/camera.fill_1_all@3x.png",
+    "symbol": "camera.fill",
+    "width": 124,
+    "height": 97,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/camera.fill_1_primary@3x.png",
+    "symbol": "camera.fill",
+    "width": 124,
+    "height": 97,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/cellularbars_0_all@3x.png",
+    "symbol": "cellularbars",
+    "width": 122,
+    "height": 80,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/cellularbars_1_all@3x.png",
+    "symbol": "cellularbars",
+    "width": 128,
+    "height": 84,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/lock.circle.dotted_0_all@3x.png",
+    "symbol": "lock.circle.dotted",
+    "width": 100,
+    "height": 100,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/lock.circle.dotted_0_primary@3x.png",
+    "symbol": "lock.circle.dotted",
+    "width": 100,
+    "height": 100,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/lock.circle.dotted_0_secondary@3x.png",
+    "symbol": "lock.circle.dotted",
+    "width": 100,
+    "height": 100,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/lock.circle.dotted_1_all@3x.png",
+    "symbol": "lock.circle.dotted",
+    "width": 103,
+    "height": 103,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/lock.circle.dotted_1_primary@3x.png",
+    "symbol": "lock.circle.dotted",
+    "width": 103,
+    "height": 103,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/lock.circle.dotted_1_secondary@3x.png",
+    "symbol": "lock.circle.dotted",
+    "width": 103,
+    "height": 103,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/personalhotspot.slash_0_all@3x.png",
+    "symbol": "personalhotspot.slash",
+    "width": 121,
+    "height": 100,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/personalhotspot.slash_1_all@3x.png",
+    "symbol": "personalhotspot.slash",
+    "width": 124,
+    "height": 100,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/personalhotspot_0_all@3x.png",
+    "symbol": "personalhotspot",
+    "width": 121,
+    "height": 76,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/personalhotspot_1_all@3x.png",
+    "symbol": "personalhotspot",
+    "width": 124,
+    "height": 79,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/plus.magnifyingglass_0_all@3x.png",
+    "symbol": "plus.magnifyingglass",
+    "width": 100,
+    "height": 97,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/plus.magnifyingglass_0_primary@3x.png",
+    "symbol": "plus.magnifyingglass",
+    "width": 100,
+    "height": 97,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/plus.magnifyingglass_0_secondary@3x.png",
+    "symbol": "plus.magnifyingglass",
+    "width": 100,
+    "height": 97,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/plus.magnifyingglass_1_all@3x.png",
+    "symbol": "plus.magnifyingglass",
+    "width": 102,
+    "height": 100,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/plus.magnifyingglass_1_primary@3x.png",
+    "symbol": "plus.magnifyingglass",
+    "width": 102,
+    "height": 100,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/plus.magnifyingglass_1_secondary@3x.png",
+    "symbol": "plus.magnifyingglass",
+    "width": 102,
+    "height": 100,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/qrcode.viewfinder_0_all@3x.png",
+    "symbol": "qrcode.viewfinder",
+    "width": 117,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/qrcode.viewfinder_0_primary@3x.png",
+    "symbol": "qrcode.viewfinder",
+    "width": 117,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/qrcode.viewfinder_0_secondary@3x.png",
+    "symbol": "qrcode.viewfinder",
+    "width": 117,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/qrcode.viewfinder_1_all@3x.png",
+    "symbol": "qrcode.viewfinder",
+    "width": 119,
+    "height": 111,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/qrcode.viewfinder_1_primary@3x.png",
+    "symbol": "qrcode.viewfinder",
+    "width": 119,
+    "height": 111,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/qrcode.viewfinder_1_secondary@3x.png",
+    "symbol": "qrcode.viewfinder",
+    "width": 119,
+    "height": 111,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/stopwatch_0_all@3x.png",
+    "symbol": "stopwatch",
+    "width": 100,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/stopwatch_0_primary@3x.png",
+    "symbol": "stopwatch",
+    "width": 100,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/stopwatch_0_secondary@3x.png",
+    "symbol": "stopwatch",
+    "width": 100,
+    "height": 109,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/stopwatch_1_all@3x.png",
+    "symbol": "stopwatch",
+    "width": 103,
+    "height": 114,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/stopwatch_1_primary@3x.png",
+    "symbol": "stopwatch",
+    "width": 103,
+    "height": 114,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/stopwatch_1_secondary@3x.png",
+    "symbol": "stopwatch",
+    "width": 103,
+    "height": 114,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/wallet.fill_0_all@3x.png",
+    "symbol": "wallet.fill",
+    "width": 118,
+    "height": 92,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/wallet.fill_0_primary@3x.png",
+    "symbol": "wallet.fill",
+    "width": 118,
+    "height": 92,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/wallet.fill_0_secondary@3x.png",
+    "symbol": "wallet.fill",
+    "width": 118,
+    "height": 92,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/wallet.fill_1_all@3x.png",
+    "symbol": "wallet.fill",
+    "width": 119,
+    "height": 94,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/wallet.fill_1_primary@3x.png",
+    "symbol": "wallet.fill",
+    "width": 119,
+    "height": 94,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/wallet.fill_1_secondary@3x.png",
+    "symbol": "wallet.fill",
+    "width": 119,
+    "height": 94,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 2
+  },
+  {
+    "rel_path": "Controls/waveform_0_all@3x.png",
+    "symbol": "waveform",
+    "width": 100,
+    "height": 103,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/waveform_0_primary@3x.png",
+    "symbol": "waveform",
+    "width": 100,
+    "height": 103,
+    "weight": 4,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "Controls/waveform_1_all@3x.png",
+    "symbol": "waveform",
+    "width": 106,
+    "height": 109,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "Controls/waveform_1_primary@3x.png",
+    "symbol": "waveform",
+    "width": 106,
+    "height": 109,
+    "weight": 6,
+    "size": 2,
+    "point_size": 26.0,
+    "layer_mode": 1
+  },
+  {
+    "rel_path": "cellularbars_17_4_2@3x.png",
+    "symbol": "cellularbars",
+    "width": 80,
+    "height": 50,
+    "weight": 4,
+    "size": 2,
+    "point_size": 17.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "music.square.stack.fill_17_regular_m@3x.png",
+    "symbol": "music.square.stack.fill",
+    "width": 56,
+    "height": 68,
+    "weight": 4,
+    "size": 2,
+    "point_size": 17.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "network.connected.to.line.below.fill_25.5_6_2@3x.png",
+    "symbol": "network.connected.to.line.below.fill",
+    "width": 94,
+    "height": 109,
+    "weight": 6,
+    "size": 2,
+    "point_size": 25.5,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "personalhotspot.slash_17_4_2@3x.png",
+    "symbol": "personalhotspot.slash",
+    "width": 81,
+    "height": 66,
+    "weight": 4,
+    "size": 2,
+    "point_size": 17.0,
+    "layer_mode": 0
+  },
+  {
+    "rel_path": "personalhotspot_17_4_2@3x.png",
+    "symbol": "personalhotspot",
+    "width": 80,
+    "height": 47,
+    "weight": 4,
+    "size": 2,
+    "point_size": 17.0,
+    "layer_mode": 0
+  }
+]

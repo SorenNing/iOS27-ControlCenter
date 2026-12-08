@@ -1,206 +1,141 @@
-#import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <objc/message.h>
+#include "../common/CC27Metrics.h"
 #include <dlfcn.h>
-#include <notify.h>
-#include <unistd.h>
-#include "../common/CC27Protocol.h"
 
-@interface PSSpecifier : NSObject
-- (id)propertyForKey:(NSString *)key;
-- (void)setProperty:(id)value forKey:(NSString *)key;
-@end
+// Forward declarations
+static NSString *CC27PrefsPlistPath(void);
+static void CC27PostDarwinNotify(CFStringRef name);
 
 @interface PSListController : UIViewController
 - (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
-- (void)reloadSpecifier:(PSSpecifier *)specifier animated:(BOOL)animated;
+- (id)readPreferenceValue:(id)specifier;
+- (void)setPreferenceValue:(id)value specifier:(id)specifier;
 @end
 
-// Forward declarations (every static function declared before first use)
-static NSString *CC27PrefsFilePath(void);
-static NSString *CC27BackendStatusSummary(void);
-
-static NSString *CC27PrefsFilePath(void) {
-    const char *plain = "/var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist";
-    using RootFn = const char *(*)(const char *);
-    static RootFn sRootFn = nullptr;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        sRootFn = (RootFn)dlsym(RTLD_DEFAULT, "jbroot");
-    });
-    if (sRootFn) {
-        const char *resolved = sRootFn(plain);
-        if (resolved && resolved[0]) {
-            return [NSString stringWithUTF8String:resolved];
+static NSString *CC27PrefsPlistPath(void) {
+    NSString *stdPath = @CC27_PREFS_PLIST_FALLBACK;
+    if ([NSFileManager.defaultManager isWritableFileAtPath:stdPath.stringByDeletingLastPathComponent]) {
+        return stdPath;
+    }
+    Dl_info info = {};
+    if (dladdr((const void *)&CC27PrefsPlistPath, &info) && info.dli_fname) {
+        NSString *p = [NSString stringWithUTF8String:info.dli_fname];
+        NSRange r = [p rangeOfString:@"/Library/"];
+        if (r.location != NSNotFound) {
+            return [[p substringToIndex:r.location] stringByAppendingPathComponent:@"var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist"];
         }
     }
-    if ([[NSFileManager defaultManager] fileExistsAtPath:@"/var/jb/var/mobile/Library/Preferences"]) {
-        return @"/var/jb/var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist";
-    }
-    return @"/var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist";
+    return stdPath;
 }
 
-static NSString *CC27BackendStatusSummary(void) {
-    int token = -1;
-    if (notify_register_check(CC27_STATUS_STATE_SLOT, &token) != NOTIFY_STATUS_OK || token < 0) {
-        return @"状态：等待重启用户空间载入 Metal 后端";
-    }
-    uint64_t raw = 0;
-    uint32_t st = notify_get_state(token, &raw);
-    notify_cancel(token);
-    if (st != NOTIFY_STATUS_OK) {
-        return @"状态：等待重启用户空间载入 Metal 后端";
-    }
-    CC27BackendStatusCode code = CC27BackendStatusOffline;
-    CC27PerfTier tier = CC27PerfTierBalanced;
-    uint32_t pid = 0;
-    if (!CC27UnpackStatusSlot(raw, &code, &tier, &pid)) {
-        return @"状态：等待重启用户空间载入 Metal 后端";
-    }
-    NSString *tierName = (tier == CC27PerfTierEco) ? @"节能 0.35x"
-                       : ((tier == CC27PerfTierHigh) ? @"高画质 0.75x" : @"均衡 0.50x");
-    switch (code) {
-        case CC27BackendStatusReady:
-            return [NSString stringWithFormat:@"状态：在线 · Metal 单遍引擎（%@，PID %u）", tierName, pid];
-        case CC27BackendStatusDisabled:
-            return [NSString stringWithFormat:@"状态：已暂停（已切换为原生，PID %u）", pid];
-        case CC27BackendStatusSafeMode:
-            return @"状态：安全模式已触发（点下方重置后重启用户空间）";
-        case CC27BackendStatusOffline:
-        default:
-            return @"状态：离线（安装或更新后请手动重启用户空间）";
-    }
+static void CC27PostDarwinNotify(CFStringRef name) {
+    CFNotificationCenterPostNotification(
+        CFNotificationCenterGetDarwinNotifyCenter(),
+        name,
+        nullptr,
+        nullptr,
+        true);
 }
 
-// IMPORTANT: Do NOT declare a shadowing `_specifiers` ivar here!
-// Use KVC against PSListController's own `_specifiers` ivar and NEVER re-enter
-// specifier lookup inside `-specifiers` (causes infinite recursion).
-@interface CC27RootListController : PSListController
-@property (nonatomic, assign) BOOL cc27DidAppearOnce;
+// IMPORTANT: Do NOT declare a shadowing _specifiers ivar; use KVC exclusively on superclass PSListController!
+@interface CC27PrefsController : PSListController
 @end
 
-@implementation CC27RootListController
-
-- (void)cc27_updateStatusFooterInArray:(NSArray *)specs {
-    if (![specs isKindOfClass:NSArray.class]) return;
-    NSString *summary = CC27BackendStatusSummary();
-    for (PSSpecifier *sp in specs) {
-        id ident = [sp propertyForKey:@"id"];
-        if ([ident isKindOfClass:NSString.class] && [(NSString *)ident isEqualToString:@"CC27StatusCell"]) {
-            [sp setProperty:summary forKey:@"footerText"];
-            break;
-        }
-    }
-}
+@implementation CC27PrefsController
 
 - (NSArray *)specifiers {
     NSArray *existing = nil;
     @try {
         existing = [self valueForKey:@"_specifiers"];
-    } @catch (__unused NSException *ex) {
-        existing = nil;
-    }
+    } @catch (__unused NSException *ex) {}
     if (!existing) {
-        NSArray *loaded = [self loadSpecifiersFromPlistName:@"Root" target:self];
-        [self cc27_updateStatusFooterInArray:loaded];
-        @try {
-            [self setValue:loaded forKey:@"_specifiers"];
-        } @catch (__unused NSException *ex) {
+        existing = [self loadSpecifiersFromPlistName:@"Root" target:self];
+        if (existing) {
+            @try {
+                [self setValue:existing forKey:@"_specifiers"];
+            } @catch (__unused NSException *ex) {}
         }
-        return loaded;
     }
-    [self cc27_updateStatusFooterInArray:existing];
     return existing;
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    self.navigationItem.title = @"iOS27控制中心";
-    if (self.cc27DidAppearOnce) {
-        NSArray *existing = nil;
-        @try {
-            existing = [self valueForKey:@"_specifiers"];
-        } @catch (__unused NSException *ex) {
-            existing = nil;
-        }
-        if (existing.count > 0) {
-            [self cc27_updateStatusFooterInArray:existing];
-            for (PSSpecifier *sp in existing) {
-                id ident = [sp propertyForKey:@"id"];
-                if ([ident isKindOfClass:NSString.class] && [(NSString *)ident isEqualToString:@"CC27StatusCell"]) {
-                    [self reloadSpecifier:sp animated:NO];
-                    break;
-                }
+- (id)readPreferenceValue:(id)specifier {
+    NSString *key = nil;
+    id defVal = nil;
+    if ([specifier respondsToSelector:@selector(propertyForKey:)]) {
+        key = ((id (*)(id, SEL, id))objc_msgSend)(specifier, @selector(propertyForKey:), @"key");
+        defVal = ((id (*)(id, SEL, id))objc_msgSend)(specifier, @selector(propertyForKey:), @"default");
+    }
+    if (!key.length) return defVal;
+
+    CFStringRef domain = CFSTR(CC27_PREFS_DOMAIN);
+    CFPreferencesAppSynchronize(domain);
+    CFPropertyListRef cfVal = CFPreferencesCopyAppValue((__bridge CFStringRef)key, domain);
+    if (cfVal) {
+        return CFBridgingRelease(cfVal);
+    }
+    NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:CC27PrefsPlistPath()];
+    if ([disk isKindOfClass:NSDictionary.class] && disk[key] != nil) {
+        return disk[key];
+    }
+    return defVal;
+}
+
+- (void)setPreferenceValue:(id)value specifier:(id)specifier {
+    NSString *key = nil;
+    if ([specifier respondsToSelector:@selector(propertyForKey:)]) {
+        key = ((id (*)(id, SEL, id))objc_msgSend)(specifier, @selector(propertyForKey:), @"key");
+    }
+    if (!key.length) return;
+
+    CFStringRef domain = CFSTR(CC27_PREFS_DOMAIN);
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, domain);
+    CFPreferencesAppSynchronize(domain);
+
+    NSString *path = CC27PrefsPlistPath();
+    NSMutableDictionary *disk = [[NSDictionary dictionaryWithContentsOfFile:path] mutableCopy] ?: [NSMutableDictionary dictionary];
+    if (value) {
+        disk[key] = value;
+    } else {
+        [disk removeObjectForKey:key];
+    }
+    [disk writeToFile:path atomically:YES];
+    CC27PostDarwinNotify(CFSTR(CC27_NOTIFY_PREFS_CHANGED));
+}
+
+- (void)resetLayoutAction:(id)specifier {
+    (void)specifier;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"重置为 27.3 默认布局？"
+                                                                   message:@"将恢复常用、媒体、连接三页默认排列，不会影响其他插件。"
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"重置" style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *a) {
+        CC27PostDarwinNotify(CFSTR(CC27_NOTIFY_RESET_LAYOUT));
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)respringAction:(id)specifier {
+    (void)specifier;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"注销桌面 (Respring)？"
+                                                                   message:@"重新加载 SpringBoard 使控制中心改动立即生效。"
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"注销" style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *a) {
+        Class fbCls = NSClassFromString(@"FBSystemService");
+        if (fbCls && [fbCls respondsToSelector:@selector(sharedInstance)]) {
+            id svc = ((id (*)(id, SEL))objc_msgSend)(fbCls, @selector(sharedInstance));
+            SEL exitSel = NSSelectorFromString(@"exitAndRelaunch:");
+            if (svc && [svc respondsToSelector:exitSel]) {
+                ((void (*)(id, SEL, BOOL))objc_msgSend)(svc, exitSel, YES);
+                return;
             }
         }
-    }
-    self.cc27DidAppearOnce = YES;
-}
-
-- (id)readPreferenceValue:(PSSpecifier *)specifier {
-    NSString *key = [specifier propertyForKey:@"key"];
-    NSString *path = CC27PrefsFilePath();
-    NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:path];
-    if (!dict) {
-        dict = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist"];
-    }
-    if (key && dict[key] != nil) {
-        return dict[key];
-    }
-    return [specifier propertyForKey:@"default"];
-}
-
-- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
-    NSString *key = [specifier propertyForKey:@"key"];
-    if (!key.length || !value) return;
-    NSString *path = CC27PrefsFilePath();
-    NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithContentsOfFile:path]
-        ?: [NSMutableDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist"]
-        ?: [NSMutableDictionary dictionary];
-    dict[key] = value;
-    [dict writeToFile:path atomically:YES];
-    if (![path isEqualToString:@"/var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist"]) {
-        [dict writeToFile:@"/var/mobile/Library/Preferences/com.ning.ios27controlcenter.plist" atomically:YES];
-    }
-
-    CFNotificationCenterPostNotification(
-        CFNotificationCenterGetDarwinNotifyCenter(),
-        CFSTR(CC27_NOTIFY_PREFS_CHANGED),
-        nullptr,
-        nullptr,
-        true);
-}
-
-- (void)resetLayoutTapped:(id)sender {
-    (void)sender;
-    CFNotificationCenterPostNotification(
-        CFNotificationCenterGetDarwinNotifyCenter(),
-        CFSTR(CC27_NOTIFY_RESET_LAYOUT),
-        nullptr,
-        nullptr,
-        true);
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"已重置布局"
-                                                                message:@"iOS27控制中心页面与网格已恢复默认设置。"
-                                                         preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:ac animated:YES completion:nil];
-}
-
-- (void)resetSafeModeTapped:(id)sender {
-    (void)sender;
-    unlink(CC27_BACKBOARD_GUARD_PATH);
-    unlink(CC27_IDENTITY_PROBE_PATH);
-    CFNotificationCenterPostNotification(
-        CFNotificationCenterGetDarwinNotifyCenter(),
-        CFSTR(CC27_NOTIFY_RESET_GUARD),
-        nullptr,
-        nullptr,
-        true);
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"已清除安全模式标记"
-                                                                message:@"请手动执行一次重启用户空间（Userspace Reboot）以重新加载液态玻璃后端。"
-                                                         preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"知道了" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:ac animated:YES completion:nil];
+        exit(0);
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 @end

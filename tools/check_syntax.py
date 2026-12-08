@@ -1,58 +1,58 @@
 #!/usr/bin/env python3
-"""Dual-arch (arm64 + arm64e) strict clang++ -fsyntax-only check against iPhoneOS16.5.sdk."""
+"""Strict dual-arch (arm64 + arm64e) ObjC++/C++ syntax audit against iPhoneOS SDK."""
 from pathlib import Path
 import json
+import shutil
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-SDK_CANDIDATES = [
-    Path("/var/minis/shared/sdks/iPhoneOS16.5.sdk"),
-    Path("/opt/theos/sdks/iPhoneOS16.5.sdk"),
-]
+P = Path(__file__).resolve().parents[1]
+SDK = Path("/var/minis/shared/sdks/iPhoneOS16.5.sdk")
 
 
-def find_sdk() -> Path:
-    for p in SDK_CANDIDATES:
-        if p.is_dir():
+def find_clang():
+    for cand in ["clang++", "clang++-19", "clang++-18", "clang++-17", "clang++-16"]:
+        p = shutil.which(cand)
+        if p:
             return p
-    raise SystemExit("iPhoneOS16.5.sdk not found")
+    raise SystemExit("clang++ not found")
 
 
-def main() -> int:
-    sdk = find_sdk()
-    sources = (
-        sorted((ROOT / "backboard").glob("*.mm"))
-        + sorted((ROOT / "frontend").glob("*.mm"))
-        + sorted((ROOT / "prefs").glob("*.mm"))
-    )
-    results = []
-    for arch in ("arm64", "arm64e"):
+def main():
+    if not SDK.is_dir():
+        raise SystemExit(f"Missing iPhoneOS SDK at {SDK}")
+    clang = find_clang()
+    sources = sorted(P.glob("common/*.cpp")) + sorted(P.glob("frontend/*.mm")) + sorted(P.glob("prefs/*.mm"))
+    assert sources, "No sources found"
+
+    report = {"clang": clang, "sdk": str(SDK), "results": []}
+    for arch in ["arm64", "arm64e"]:
         for src in sources:
-            rel = str(src.relative_to(ROOT))
             cmd = [
-                "clang++",
+                clang,
                 "-target", f"{arch}-apple-ios15.0",
-                "-isysroot", str(sdk),
-                "-std=c++17", "-stdlib=libc++",
-                "-fobjc-arc", "-fblocks",
-                "-fsyntax-only",
+                "-isysroot", str(SDK),
+                "-std=c++17", "-fblocks", "-fsyntax-only",
                 "-Wall", "-Wextra", "-Werror", "-Wno-deprecated-declarations",
-                str(src),
             ]
-            print(f"[SYNTAX] {arch:6s} {rel}", flush=True)
-            r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=90)
-            results.append({"arch": arch, "source": rel, "rc": r.returncode, "output": r.stdout})
-            if r.returncode != 0:
-                print(r.stdout)
+            if src.suffix == ".mm":
+                cmd += ["-fobjc-arc", "-x", "objective-c++"]
+            else:
+                cmd += ["-x", "c++"]
+            cmd.append(str(src))
+            res = subprocess.run(cmd, capture_output=True, text=True, cwd=P)
+            rel = str(src.relative_to(P))
+            if res.returncode != 0:
+                print(f"FAIL [{arch}] {rel}:\n{res.stderr}", file=sys.stderr)
+                raise SystemExit(res.returncode)
+            print(f"OK   [{arch}] {rel}", flush=True)
+            report["results"].append({"arch": arch, "file": rel, "ok": True})
 
-    passed = all(x["rc"] == 0 for x in results)
-    ok_cnt = sum(1 for x in results if x["rc"] == 0)
-    print(f"SYNTAX_SUMMARY: {ok_cnt}/{len(results)} passed (passed={passed})")
-    (ROOT / "evidence").mkdir(exist_ok=True)
-    (ROOT / "evidence/syntax.json").write_text(json.dumps({"sdk": str(sdk), "passed": passed, "results": results}, indent=2) + "\n")
-    return 0 if passed else 1
+    ev = P / "evidence"
+    ev.mkdir(exist_ok=True)
+    (ev / "syntax.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(f"ALL_SYNTAX_OK total={len(report['results'])}")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

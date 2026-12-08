@@ -18,10 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Ensure dpkg-deb available
         run: command -v dpkg-deb >/dev/null || brew install dpkg
-      - name: Run static, C++ unit, and packaging checks
+      - name: Run static, C++ grid engine, and packaging checks
         run: python3 tools/check.py
-      - name: Run real macOS Metal GPU liquid glass test
-        run: python3 tools/test_metal_glass.py
       - name: Build dual-arch, strict-sign, and package .deb
         run: python3 tools/build.py --arch '${{ inputs.arch }}'
       - name: Inspect built packages with dpkg-deb

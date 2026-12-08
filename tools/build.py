@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native macOS Xcode build, precompiled metallib embedding, Apple strict signing, and dual-arch USTAR .deb packaging."""
+"""Native macOS Xcode dual-arch build, Apple strict signing, and USTAR .deb packaging (Zero-Glass 1.0.0)."""
 from pathlib import Path
 import argparse
 import gzip
@@ -22,34 +22,6 @@ def run(args):
 
 def sdkpath():
     return subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
-
-
-def compile_metallib(out_dir: Path) -> Path:
-    air = out_dir / "CC27GlassShader.air"
-    mlib = out_dir / "CC27GlassShader.metallib"
-    run([
-        "xcrun", "-sdk", "iphoneos", "metal",
-        "-mios-version-min=15.0",
-        "-O2",
-        "-c", str(P / "backboard/CC27GlassShader.metal"),
-        "-o", str(air),
-    ])
-    run(["xcrun", "-sdk", "iphoneos", "metallib", str(air), "-o", str(mlib)])
-    raw = mlib.read_bytes()
-    inc = out_dir / "CC27GlassMetallib.inc"
-    lines = [
-        "#pragma once",
-        "#include <stddef.h>",
-        f"static const size_t kCC27MetallibSize = {len(raw)};",
-        "static const unsigned char kCC27MetallibBytes[] = {",
-    ]
-    for i in range(0, len(raw), 16):
-        chunk = raw[i:i + 16]
-        lines.append("    " + ", ".join(f"0x{b:02x}" for b in chunk) + ",")
-    lines.append("};")
-    inc.write_text("\n".join(lines) + "\n")
-    print(f"Precompiled CC27GlassShader.metallib: {len(raw)} bytes", flush=True)
-    return out_dir
 
 
 def verify_macho(f: Path, arch: str):
@@ -138,8 +110,6 @@ def stage_tree(stage: Path, arch: str, products: dict):
     for d in [dyn, prefs, entry, assets, docs]:
         d.mkdir(parents=True, exist_ok=True)
 
-    shutil.copyfile(products["CC27Backboard"], dyn / "CC27Backboard.dylib")
-    shutil.copyfile(P / "packaging/CC27Backboard.plist", dyn / "CC27Backboard.plist")
     shutil.copyfile(products["CC27SpringBoard"], dyn / "CC27SpringBoard.dylib")
     shutil.copyfile(P / "packaging/CC27SpringBoard.plist", dyn / "CC27SpringBoard.plist")
     shutil.copyfile(products["CC27Prefs"], prefs / "CC27Prefs")
@@ -156,32 +126,24 @@ def stage_tree(stage: Path, arch: str, products: dict):
             shutil.copyfile(f, dst)
 
 
-def build(arch: str, sdk: str, metal_inc_dir: Path):
+def build(arch: str, sdk: str):
     out = P / "build" / arch
     out.mkdir(parents=True, exist_ok=True)
-    common = [
+    common_flags = [
         "xcrun", "--sdk", "iphoneos", "clang++",
         "-target", arch + "-apple-ios15.0",
         "-isysroot", sdk,
         "-std=c++17", "-fobjc-arc", "-fblocks", "-fvisibility=hidden",
         "-O2", "-Werror", "-Wall", "-Wextra", "-Wno-deprecated-declarations",
     ]
+    sb_sources = sorted(P.glob("common/*.cpp")) + sorted(P.glob("frontend/*.mm"))
     targets = [
         (
-            "CC27Backboard",
-            sorted(P.glob("backboard/*.mm")),
-            ["Foundation", "CoreFoundation", "QuartzCore", "Metal"],
-            "-dynamiclib",
-            "@rpath/CC27Backboard.dylib",
-            ["-DCC27_HAS_PRECOMPILED_METALLIB=1", "-I" + str(metal_inc_dir)],
-        ),
-        (
             "CC27SpringBoard",
-            sorted(P.glob("frontend/*.mm")),
-            ["Foundation", "UIKit", "CoreFoundation", "CoreGraphics", "QuartzCore"],
+            sb_sources,
+            ["Foundation", "UIKit", "CoreFoundation", "CoreGraphics", "QuartzCore", "AVKit"],
             "-dynamiclib",
             "@rpath/CC27SpringBoard.dylib",
-            [],
         ),
         (
             "CC27Prefs",
@@ -189,13 +151,12 @@ def build(arch: str, sdk: str, metal_inc_dir: Path):
             ["Foundation", "UIKit", "CoreFoundation"],
             "-bundle",
             None,
-            [],
         ),
     ]
     products = {}
-    for name, sources, frameworks, kind, install_name, extra in targets:
+    for name, sources, frameworks, kind, install_name in targets:
         f = out / (name + (".dylib" if kind == "-dynamiclib" else ""))
-        cmd = common + extra + [kind, *sources]
+        cmd = common_flags + [kind, *sources]
         for fw in frameworks:
             cmd += ["-framework", fw]
         if kind == "-dynamiclib":
@@ -233,12 +194,9 @@ if __name__ == "__main__":
     args = a.parse_args()
     if sys.platform != "darwin":
         raise SystemExit("Requires macOS + Xcode; never substitute Linux arm64e binaries.")
-    metal_dir = P / "build/metal"
-    metal_dir.mkdir(parents=True, exist_ok=True)
-    compile_metallib(metal_dir)
     sdk = sdkpath()
     archs = ["arm64", "arm64e"] if args.arch == "both" else [args.arch]
-    result = [build(arch, sdk, metal_dir) for arch in archs]
+    result = [build(arch, sdk) for arch in archs]
     (P / "dist/build-receipt.json").write_text(json.dumps(result, indent=2) + "\n")
     (P / "dist/SHA256SUMS").write_text("".join(x["sha256"] + "  " + x["file"] + "\n" for x in result))
     print(json.dumps(result, indent=2))

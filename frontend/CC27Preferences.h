@@ -1,42 +1,26 @@
 #pragma once
+
 #import <Foundation/Foundation.h>
-#import <UIKit/UIKit.h>
-#include "../common/CC27Protocol.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+NS_ASSUME_NONNULL_BEGIN
 
-typedef struct CC27SettingsSnapshot {
+typedef struct CC27UserConfig {
     BOOL enabled;
-    BOOL glassEnabled;
-    BOOL autoThermalGovernor;
-    BOOL multiPageEnabled;
-    BOOL headerControlsEnabled;
-    BOOL editResizeEnabled;
-    BOOL sheerBackdropEnabled;
-    CC27GlassStyle glassStyle;
-    CC27PerfTier perfTier;
-    float refractionPct;
-    float dispersionPct;
-    float rimGlowPct;
-    float rimShadePct;
-    float clarityPct;
-    float backdropBlurRadius;
-} CC27SettingsSnapshot;
+    BOOL longPressBlankToEdit;
+    BOOL showHeaderControls;
+    BOOL showPageRail;
+    BOOL enableVelocityStretch;
+} CC27UserConfig;
 
-typedef void (^CC27SettingsChangedBlock)(CC27SettingsSnapshot snapshot, BOOL throttled);
+@interface CC27Preferences : NSObject
 
-void CC27PreferencesBootstrap(void);
-CC27SettingsSnapshot CC27CurrentSettings(void);
-BOOL CC27IsThermalOrRecordingThrottled(void);
-float CC27EffectiveBackdropScale(void);
-CC27BackendStatusCode CC27ReadBackendStatus(CC27PerfTier *outTier, uint32_t *outPid);
-NSString *CC27ResolveRootPath(NSString *path);
-NSString *CC27AssetsBundlePath(void);
-void CC27AddSettingsObserver(id owner, CC27SettingsChangedBlock block);
-void CC27PostPreferencesChanged(void);
++ (instancetype)sharedPreferences;
 
-#ifdef __cplusplus
-}
-#endif
+- (CC27UserConfig)currentConfig;
+- (void)reload;
+- (void)setBoolValue:(BOOL)value forKey:(NSString *)key;
+- (void)postResetLayoutNotification;
+
+@end
+
+NS_ASSUME_NONNULL_END

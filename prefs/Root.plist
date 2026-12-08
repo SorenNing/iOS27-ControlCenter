@@ -7,12 +7,10 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>id</key>
-			<string>CC27StatusCell</string>
 			<key>label</key>
-			<string>总开关与液态玻璃引擎</string>
+			<string>总开关</string>
 			<key>footerText</key>
-			<string>完全自包含单包：内置 iOS 27.3 单遍 Metal 液态玻璃引擎。首次安装或更新后请手动重启用户空间载入后端。</string>
+			<string>完整接管全部控制中心页面（含常用页、媒体页、连接页及自定义页），托管系统原生与第三方控制中心模块；纯原生磨砂材质，不含玻璃着色器，无需重启用户空间。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -22,73 +20,15 @@
 			<key>defaults</key>
 			<string>com.ning.ios27controlcenter</string>
 			<key>key</key>
-			<string>CC27.Enabled</string>
+			<string>enabled</string>
 			<key>label</key>
-			<string>启用 iOS27控制中心</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.GlassEnabled</string>
-			<key>label</key>
-			<string>启用 27.3 液态玻璃效果</string>
+			<string>启用 iOS 27.3 控制中心</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>玻璃样式与性能温控</string>
-			<key>footerText</key>
-			<string>均衡档默认 0.50x 独立防闪烁捕获 + 边缘色散，兼顾 27.3 液态观感与 120Hz 低温流畅。</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSegmentCell</string>
-			<key>default</key>
-			<integer>0</integer>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.GlassStyle</string>
-			<key>validTitles</key>
-			<array>
-				<string>标准液态</string>
-				<string>极清透</string>
-				<string>柔和</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<integer>0</integer>
-				<integer>1</integer>
-				<integer>2</integer>
-			</array>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSegmentCell</string>
-			<key>default</key>
-			<integer>1</integer>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.PerfTier</string>
-			<key>validTitles</key>
-			<array>
-				<string>节能 0.35x</string>
-				<string>均衡 120Hz</string>
-				<string>高画质 0.75x</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<integer>0</integer>
-				<integer>1</integer>
-				<integer>2</integer>
-			</array>
+			<string>编辑与交互</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -98,203 +38,73 @@
 			<key>defaults</key>
 			<string>com.ning.ios27controlcenter</string>
 			<key>key</key>
-			<string>CC27.AutoThermalGovernor</string>
+			<string>longPressBlankToEdit</string>
 			<key>label</key>
-			<string>发热/录屏自动降档防掉帧</string>
+			<string>长按空白区域进入编辑模式</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.ning.ios27controlcenter</string>
+			<key>key</key>
+			<string>showHeaderControls</string>
+			<key>label</key>
+			<string>显示顶部 + 编辑与电源按钮</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.ning.ios27controlcenter</string>
+			<key>key</key>
+			<string>showPageRail</string>
+			<key>label</key>
+			<string>显示右侧竖向分页导轨</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.ning.ios27controlcenter</string>
+			<key>key</key>
+			<string>enableVelocityStretch</string>
+			<key>label</key>
+			<string>启用 27.3 流体翻页弹性拉伸</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>27.3 光学参数微调</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>label</key>
-			<string>边缘折射强度（默认 100%）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>100</real>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.Refraction</string>
-			<key>max</key>
-			<real>200</real>
-			<key>min</key>
-			<real>0</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>label</key>
-			<string>棱镜色散强度（默认 100%）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>100</real>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.Dispersion</string>
-			<key>max</key>
-			<real>200</real>
-			<key>min</key>
-			<real>0</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>label</key>
-			<string>液态高光亮边（默认 100%）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>100</real>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.RimGlow</string>
-			<key>max</key>
-			<real>200</real>
-			<key>min</key>
-			<real>0</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>label</key>
-			<string>玻璃厚度暗边（默认 100%）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>100</real>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.RimShade</string>
-			<key>max</key>
-			<real>200</real>
-			<key>min</key>
-			<real>0</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>label</key>
-			<string>背景清透模糊半径（27.3 默认 10）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>10</real>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.BackdropBlur</string>
-			<key>max</key>
-			<real>30</real>
-			<key>min</key>
-			<real>0</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>控制中心布局与交互</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.MultiPageEnabled</string>
-			<key>label</key>
-			<string>多页控制中心与右侧页标</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.HeaderControlsEnabled</string>
-			<key>label</key>
-			<string>顶栏「+」画廊与关机电源键</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.EditResizeEnabled</string>
-			<key>label</key>
-			<string>编辑呼吸框与右下角缩放把手</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.ning.ios27controlcenter</string>
-			<key>key</key>
-			<string>CC27.SheerBackdropEnabled</string>
-			<key>label</key>
-			<string>全屏 27.3 清透背景配方</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>维护与关于</string>
-			<key>footerText</key>
-			<string>iOS27控制中心 0.1.1 · 作者：Ning</string>
+			<string>布局管理</string>
 		</dict>
 		<dict>
 			<key>action</key>
-			<string>resetLayoutTapped:</string>
+			<string>resetLayoutAction:</string>
 			<key>cell</key>
 			<string>PSButtonCell</string>
 			<key>label</key>
-			<string>重置控制中心页面与网格布局</string>
+			<string>重置为 27.3 默认三页布局</string>
 		</dict>
 		<dict>
 			<key>action</key>
-			<string>resetSafeModeTapped:</string>
+			<string>respringAction:</string>
 			<key>cell</key>
 			<string>PSButtonCell</string>
 			<key>label</key>
-			<string>清除安全模式保护标记</string>
+			<string>注销桌面 (Respring)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>iOS27控制中心 1.0.0 · Author: Ning</string>
 		</dict>
 	</array>
 	<key>title</key>

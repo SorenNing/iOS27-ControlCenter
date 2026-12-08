@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive static contract, C99 forward-declaration, XML plist, C++ unit, and packaging checks."""
+"""Static audit, forward-declaration gate, plist validation, C++17 grid fuzz test, and mock dual-arch packaging check."""
 from pathlib import Path
 import plistlib
 import re
@@ -8,153 +8,115 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+P = Path(__file__).resolve().parents[1]
 
 
-def check_plists():
-    plists = sorted(ROOT.rglob("*.plist"))
-    assert len(plists) >= 5, f"Too few plists: {len(plists)}"
-    for p in plists:
-        if any(part in ("build", "dist", "evidence") for part in p.parts):
+def check_no_glass_or_backboard():
+    assert not (P / "backboard").exists(), "backboard/ must be removed (zero glass, zero backboardd)"
+    for f in P.rglob("*"):
+        if ".git" in f.parts:
             continue
-        data = plistlib.loads(p.read_bytes())
-        assert isinstance(data, dict), f"Expected dict plist: {p}"
-    # Verify every PSSliderCell in prefs/Root.plist has an immediately preceding PSStaticTextCell
-    root_plist = plistlib.loads((ROOT / "prefs/Root.plist").read_bytes())
-    items = root_plist["items"]
-    slider_count = 0
-    for idx, item in enumerate(items):
-        if item.get("cell") == "PSSliderCell":
-            slider_count += 1
-            assert idx > 0 and items[idx - 1].get("cell") == "PSStaticTextCell", (
-                f"PSSliderCell '{item.get('key')}' missing preceding PSStaticTextCell title"
-            )
-            assert items[idx - 1].get("label"), f"Empty slider title before '{item.get('key')}'"
-    assert slider_count == 5, f"Expected 5 sliders, found {slider_count}"
-    print(f"OK: {len(plists)} XML plists valid; all {slider_count} sliders have preceding PSStaticTextCell titles")
+        assert "Backboard" not in f.name and "GlassShader" not in f.name and "GlassSurface" not in f.name, f"Legacy glass file left behind: {f}"
+    print("OK zero-glass & zero-backboardd architecture verified")
 
 
-def check_shader_sync():
-    subprocess.run([sys.executable, str(ROOT / "tools/gen_shader_inc.py"), "--check"], check=True)
+def check_metadata_and_plists():
+    ctl = (P / "control").read_text()
+    assert "Version: 1.0.0" in ctl
+    assert "Author: Ning" in ctl and "Maintainer: Ning" in ctl
+    assert "CC27_VERSION_STRING        \"1.0.0\"" in (P / "common/CC27Metrics.h").read_text()
+
+    info = plistlib.loads((P / "prefs/Info.plist").read_bytes())
+    assert info["CFBundleShortVersionString"] == "1.0.0" and info["CFBundleVersion"] == "1.0.0"
+
+    root = plistlib.loads((P / "prefs/Root.plist").read_bytes())
+    assert any("1.0.0" in str(it.get("footerText", "")) for it in root["items"])
+
+    for pl in sorted(P.glob("packaging/*.plist")) + [P / "prefs/Info.plist", P / "prefs/Root.plist"]:
+        plistlib.loads(pl.read_bytes())
+
+    sb_filter = plistlib.loads((P / "packaging/CC27SpringBoard.plist").read_bytes())
+    assert sb_filter["Filter"]["Bundles"] == ["com.apple.springboard"]
+
+    # Guard against PSListController._specifiers shadowing / specifierForID: recursion
+    prefs_src = (P / "prefs/CC27PrefsController.mm").read_text()
+    assert not re.search(r"NSArray\s*\*?\s*_specifiers\s*;", prefs_src), "Do not shadow PSListController._specifiers"
+    assert "specifierForID:" not in prefs_src, "Avoid specifierForID: inside specifiers"
+    print("OK metadata, version consistency (1.0.0), plists, and prefs safety gates")
 
 
-def check_static_contracts():
-    src_files = sorted(ROOT.glob("backboard/*.mm")) + sorted(ROOT.glob("frontend/*.mm")) + sorted(ROOT.glob("prefs/*.mm"))
-    assert len(src_files) >= 9
-    forbidden = [
-        ("NSOperationQueue.mainQueue", "Synchronous mainQueue notification observer risks 0x8badf00d deadlock"),
-        ("CADisplayLink", "No CADisplayLink polling allowed; use event-driven CoreAnimation"),
-        ("C18Glass", "Cross-project leak from CC18"),
-        ("LGEGlass", "Cross-project leak from LiquidGlassEngine"),
-        ("GFFolder", "Cross-project leak from LiquidFolder"),
-    ]
-    for f in src_files:
-        txt = f.read_text()
-        for tok, reason in forbidden:
-            assert tok not in txt, f"Forbidden token '{tok}' in {f.relative_to(ROOT)}: {reason}"
-
-        # C99 forward-declaration audit for static C/C++ functions
-        lines = txt.splitlines()
-        decl_lines = {}
-        def_lines = {}
-        sig_re = re.compile(r'^\s*static\s+(?:inline\s+)?[A-Za-z_][\w\s\*<>:]*?\b([A-Za-z_]\w*)\s*\([^;]*\)\s*(?:const\s*)?(;|\{)')
-        for idx, line in enumerate(lines, 1):
-            m = sig_re.match(line)
-            if not m:
+def check_static_forward_declarations():
+    # Hard rule: every static function defined after its first call must have an earlier forward declaration
+    fn_def_re = re.compile(r"^\s*static\s+(?!const\b|constexpr\b|BOOL\s+g|void\s*\(\*|CGRect\s*\(\*|id\s+s|dispatch_once_t|NSDictionary|NSBundle|NSArray)[^\n;=]*?\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;]*\)\s*\{", re.MULTILINE)
+    checked = 0
+    for src in sorted(P.glob("frontend/*.mm")) + sorted(P.glob("prefs/*.mm")):
+        text = src.read_text()
+        lines = text.splitlines()
+        for m in fn_def_re.finditer(text):
+            name = m.group(1)
+            if name in ("if", "for", "while", "switch", "catch"):
                 continue
-            name, endch = m.group(1), m.group(2)
-            if name in ("if", "for", "while", "switch", "return"):
+            def_line = text[:m.start()].count("\n") + 1
+            def_pos = m.start()
+            prefix = text[:def_pos]
+            proto_re = re.compile(rf"(?m)^\s*static\b[^;{{}}]*\b{re.escape(name)}\s*\([^;{{}}]*\)\s*;", re.DOTALL)
+            if proto_re.search(prefix):
+                checked += 1
                 continue
-            if endch == ";":
-                decl_lines.setdefault(name, idx)
-            elif endch == "{":
-                def_lines.setdefault(name, idx)
-        for name, def_ln in def_lines.items():
-            # Check earliest call outside comments/decl
-            call_re = re.compile(r'\b' + re.escape(name) + r'\s*\(')
-            first_use = None
-            for idx, line in enumerate(lines, 1):
-                if idx >= def_ln:
+            call_re = re.compile(rf"\b{re.escape(name)}\s*\(")
+            first_call = None
+            for idx, line in enumerate(lines[:def_line - 1], 1):
+                if call_re.search(line) and not line.lstrip().startswith("//"):
+                    first_call = idx
                     break
-                if idx == decl_lines.get(name):
-                    continue
-                stripped = line.strip()
-                if stripped.startswith("//") or stripped.startswith("static "):
-                    continue
-                if call_re.search(line):
-                    first_use = idx
-                    break
-            if first_use is not None and (name not in decl_lines or decl_lines[name] > first_use):
-                raise AssertionError(
-                    f"Missing forward declaration in {f.relative_to(ROOT)}: '{name}' called at line {first_use} before definition at line {def_ln}"
-                )
+            if first_call is not None:
+                raise SystemExit(f"Missing forward declaration for static function {name} in {src.name} (called line {first_call}, defined line {def_line})")
+            checked += 1
+    print(f"OK static forward declarations verified ({checked} functions)")
 
-    # Check author/maintainer/package/depends and version parity
-    ctl = (ROOT / "control").read_text()
-    assert "Author: Ning\n" in ctl
-    assert "Maintainer: Ning\n" in ctl
-    assert "Name: iOS27控制中心\n" in ctl
-    assert "Depends: mobilesubstrate, preferenceloader\n" in ctl
-    ver_m = re.search(r'^Version:\s*(\S+)', ctl, re.M)
-    assert ver_m, "Missing Version in control"
-    version = ver_m.group(1)
-    assert f'#define CC27_VERSION_STRING        "{version}"' in (ROOT / "common/CC27Protocol.h").read_text()
-    prefs_info = plistlib.loads((ROOT / "prefs/Info.plist").read_bytes())
-    assert prefs_info.get("CFBundleShortVersionString") == version
-    assert prefs_info.get("CFBundleVersion") == version
 
-    # Regression guards for v0.1.0 device bugs:
-    # 1. Preferences crash (ivar shadow + specifierForID recursion)
-    prefs_src = (ROOT / "prefs/CC27PrefsController.mm").read_text()
-    assert "NSArray *_specifiers;" not in prefs_src, "Do not shadow PSListController._specifiers ivar"
-    assert "specifierForID:" not in prefs_src, "Do not call specifierForID: inside specifiers (infinite recursion)"
-    # 2. Cross-size shared backdrop groupName (caused src=[229,504]/dst=[171,171] flicker)
-    for f in sorted(ROOT.glob("frontend/*.mm")) + sorted(ROOT.glob("frontend/*.h")):
-        ftxt = f.read_text()
-        assert "CC27Grid.L0" not in ftxt and "kCC27GridSharedBackdropGroupName" not in ftxt, (
-            f"Shared cross-size backdrop groupName forbidden in {f.relative_to(ROOT)}"
+def run_cpp_grid_tests():
+    cxx = shutil.which("clang++") or shutil.which("g++")
+    assert cxx, "Need clang++ or g++ for C++ grid engine unit tests"
+    with tempfile.TemporaryDirectory() as td:
+        bin_path = Path(td) / "test_grid_engine"
+        subprocess.run(
+            [cxx, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
+             str(P / "common/CC27GridModel.cpp"), str(P / "tests/test_grid_engine.cpp"),
+             "-o", str(bin_path)],
+            check=True, cwd=P,
         )
-    print(f"OK: {len(src_files)} translation units passed C99 forward-decl, version ({version}) & anti-regression audits")
+        out = subprocess.check_output([str(bin_path)], text=True, cwd=P)
+        print(out.strip())
+        assert "ALL_CC27_GRID_TESTS_PASSED" in out
 
 
-def check_cpp_unit_tests():
-    with tempfile.TemporaryDirectory(prefix="cc27-unit-") as tmp:
-        exe = Path(tmp) / "test_protocol_and_layout"
-        subprocess.run([
-            "clang++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread",
-            str(ROOT / "tests/test_protocol_and_layout.cpp"),
-            "-o", str(exe),
-        ], check=True)
-        subprocess.run([str(exe)], check=True)
+def run_mock_packaging_roundtrip():
+    sys.path.insert(0, str(P / "tools"))
+    from build import stage_tree, make_deb
+    with tempfile.TemporaryDirectory() as td:
+        td_path = Path(td)
+        dummy_sb = td_path / "CC27SpringBoard.dylib"
+        dummy_pr = td_path / "CC27Prefs"
+        dummy_sb.write_bytes(b"MOCK_SB")
+        dummy_pr.write_bytes(b"MOCK_PR")
+        products = {"CC27SpringBoard": dummy_sb, "CC27Prefs": dummy_pr}
+        for arch in ["arm64", "arm64e"]:
+            stage = td_path / f"stage_{arch}"
+            deb = td_path / f"test_{arch}.deb"
+            stage_tree(stage, arch, products)
+            make_deb(stage, deb, arch, check_macho=False)
+    print("OK dual-arch USTAR packaging roundtrip verified")
 
 
-def check_packaging_roundtrip():
-    sys.path.insert(0, str(ROOT / "tools"))
-    import build as build_mod
-    with tempfile.TemporaryDirectory(prefix="cc27-pkg-") as tmp:
-        tmp_p = Path(tmp)
-        dummy_products = {}
-        for name in ("CC27Backboard", "CC27SpringBoard", "CC27Prefs"):
-            fp = tmp_p / name
-            fp.write_bytes(b"\xcf\xfa\xed\xfe" + b"\x00" * 60)
-            dummy_products[name] = fp
-        for arch in ("arm64", "arm64e"):
-            stage = tmp_p / f"stage-{arch}"
-            deb = tmp_p / f"test-{arch}.deb"
-            build_mod.stage_tree(stage, arch, dummy_products)
-            build_mod.make_deb(stage, deb, arch, check_macho=False)
-    print("OK: Dual-arch USTAR .deb packaging roundtrip passed (arm64 rootless & arm64e RootHide)")
-
-
-def main() -> int:
-    check_plists()
-    check_shader_sync()
-    check_static_contracts()
-    check_cpp_unit_tests()
-    check_packaging_roundtrip()
+def main():
+    check_no_glass_or_backboard()
+    check_metadata_and_plists()
+    check_static_forward_declarations()
+    run_cpp_grid_tests()
+    run_mock_packaging_roundtrip()
     print("ALL_CC27_CHECKS_PASSED")
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

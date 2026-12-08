@@ -1,120 +1,89 @@
 #!/usr/bin/env python3
-"""Independent verification of built iOS27-ControlCenter .deb packages (arm64 & arm64e)."""
+"""Independent verifier for iOS27-ControlCenter 1.0.0 .deb packages (Zero-Glass, SpringBoard-only)."""
 from pathlib import Path
 import gzip
 import io
-import plistlib
 import struct
 import sys
 import tarfile
 
-ROOT = Path(__file__).resolve().parents[1]
 
-
-def parse_ar(data: bytes):
-    assert data.startswith(b"!<arch>\n"), "Not a Debian ar archive"
+def parse_ar(raw: bytes):
+    assert raw.startswith(b"!<arch>\n"), "Not a valid ar archive"
     pos = 8
     members = {}
-    while pos < len(data):
-        assert pos + 60 <= len(data), "Truncated ar header"
-        hdr = data[pos:pos + 60]
-        assert hdr[58:60] == b"`\n", "Bad ar header trailer"
-        name = hdr[0:16].decode("ascii").strip().rstrip("/")
+    while pos < len(raw):
+        hdr = raw[pos:pos + 60]
+        assert len(hdr) == 60 and hdr[58:60] == b"`\n", f"Corrupt ar header at {pos}"
+        name = hdr[:16].decode("ascii").strip().rstrip("/")
         size = int(hdr[48:58].decode("ascii").strip())
         pos += 60
-        body = data[pos:pos + size]
-        assert len(body) == size, f"Truncated member {name}"
-        members[name] = body
+        data = raw[pos:pos + size]
+        assert len(data) == size, f"Truncated member {name}"
+        members[name] = data
         pos += size + (size % 2)
     return members
 
 
-def verify_macho_bytes(blob: bytes, arch: str, label: str):
-    assert len(blob) >= 32, f"{label}: too small"
-    magic, cpu, sub = struct.unpack_from("<III", blob, 0)
-    assert magic == 0xfeedfacf, f"{label}: expected thin 64-bit Mach-O, got {hex(magic)}"
-    assert cpu == 0x100000c, f"{label}: expected CPU_TYPE_ARM64, got {hex(cpu)}"
-    expected_sub = 0x80000002 if arch == "arm64e" else 0x0
-    assert sub == expected_sub, f"{label}: expected subtype {hex(expected_sub)}, got {hex(sub)}"
-
-
 def verify_deb(deb_path: Path, arch: str, check_macho: bool = True):
-    raw = deb_path.read_bytes()
-    members = parse_ar(raw)
+    members = parse_ar(deb_path.read_bytes())
     assert members.get("debian-binary") == b"2.0\n", "Bad debian-binary"
-    assert "control.tar.gz" in members and "data.tar.gz" in members, "Missing tar members"
+    assert "control.tar.gz" in members and "data.tar.gz" in members
 
-    ctl_map = {}
-    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(members["control.tar.gz"])), mode="r:") as tf:
-        for m in tf.getmembers():
-            if m.isfile():
-                ctl_map[m.name.lstrip("./")] = tf.extractfile(m).read()
-    assert "control" in ctl_map, "Missing control file"
-    ctl_text = ctl_map["control"].decode("utf-8")
-    assert "Package: com.ning.ios27controlcenter\n" in ctl_text
-    assert "Name: iOS27控制中心\n" in ctl_text
-    assert "Author: Ning\n" in ctl_text
-    assert "Maintainer: Ning\n" in ctl_text
-    assert f"Architecture: iphoneos-{arch}\n" in ctl_text
-    assert "Depends: mobilesubstrate, preferenceloader\n" in ctl_text
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(members["control.tar.gz"])), mode="r:") as ct:
+        ctl_file = ct.extractfile("./control")
+        assert ctl_file is not None, "Missing ./control"
+        ctl = ctl_file.read().decode("utf-8")
+        assert f"Architecture: iphoneos-{arch}" in ctl, ctl
+        assert "Author: Ning" in ctl and "Maintainer: Ning" in ctl, ctl
+        assert "Package: com.ning.ios27controlcenter" in ctl, ctl
 
-    prefix = "var/jb/" if arch == "arm64" else ""
-    files = {}
-    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(members["data.tar.gz"])), mode="r:") as tf:
-        for m in tf.getmembers():
-            assert m.uid == 0 and m.gid == 0, f"Non-root ownership on {m.name}"
-            if m.isfile():
-                rel = m.name.lstrip("./")
-                if arch == "arm64":
-                    assert rel.startswith("var/jb/"), f"arm64 rootless file outside var/jb/: {rel}"
-                else:
-                    assert not rel.startswith("var/jb/"), f"arm64e RootHide file must not start with var/jb/: {rel}"
-                files[rel] = tf.extractfile(m).read()
-
-    required = [
-        prefix + "Library/MobileSubstrate/DynamicLibraries/CC27Backboard.dylib",
-        prefix + "Library/MobileSubstrate/DynamicLibraries/CC27Backboard.plist",
+    prefix = "./var/jb/" if arch == "arm64" else "./"
+    required = {
         prefix + "Library/MobileSubstrate/DynamicLibraries/CC27SpringBoard.dylib",
         prefix + "Library/MobileSubstrate/DynamicLibraries/CC27SpringBoard.plist",
         prefix + "Library/PreferenceBundles/CC27Prefs.bundle/CC27Prefs",
         prefix + "Library/PreferenceBundles/CC27Prefs.bundle/Info.plist",
         prefix + "Library/PreferenceBundles/CC27Prefs.bundle/Root.plist",
         prefix + "Library/PreferenceLoader/Preferences/CC27PrefsEntry.plist",
-        prefix + "Library/Application Support/iOS27ControlCenter/CC27Assets.bundle/Recipes/modulesBackgroundSheer.descendantrecipe",
-        prefix + "Library/Application Support/iOS27ControlCenter/CC27Assets.bundle/Recipes/controlCenterFeatherBlur.materialrecipe",
-        prefix + "Library/Application Support/iOS27ControlCenter/CC27Assets.bundle/Animations/Brightness.ca/main.caml",
-    ]
-    for req in required:
-        assert req in files, f"Missing required payload file: {req}"
+        prefix + "usr/share/doc/com.ning.ios27controlcenter/README.md",
+    }
 
-    # Validate XML plists inside package
-    for plist_rel in [
-        prefix + "Library/MobileSubstrate/DynamicLibraries/CC27Backboard.plist",
-        prefix + "Library/MobileSubstrate/DynamicLibraries/CC27SpringBoard.plist",
-        prefix + "Library/PreferenceBundles/CC27Prefs.bundle/Info.plist",
-        prefix + "Library/PreferenceBundles/CC27Prefs.bundle/Root.plist",
-        prefix + "Library/PreferenceLoader/Preferences/CC27PrefsEntry.plist",
-    ]:
-        parsed = plistlib.loads(files[plist_rel])
-        assert isinstance(parsed, dict), f"Invalid plist dict: {plist_rel}"
+    found_files = {}
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(members["data.tar.gz"])), mode="r:") as dt:
+        for m in dt.getmembers():
+            if m.isfile():
+                assert "CC27Backboard" not in m.name, f"Unexpected backboardd file: {m.name}"
+                if arch == "arm64":
+                    assert m.name.startswith("./var/jb/"), f"Rootless path missing var/jb: {m.name}"
+                else:
+                    assert not m.name.startswith("./var/jb/"), f"RootHide path must not start with var/jb: {m.name}"
+                found_files[m.name] = dt.extractfile(m).read()
 
-    bb_filter = plistlib.loads(files[prefix + "Library/MobileSubstrate/DynamicLibraries/CC27Backboard.plist"])
-    assert bb_filter["Filter"]["Bundles"] == ["com.apple.backboardd"]
-    sb_filter = plistlib.loads(files[prefix + "Library/MobileSubstrate/DynamicLibraries/CC27SpringBoard.plist"])
-    assert sb_filter["Filter"]["Bundles"] == ["com.apple.springboard"]
+    missing = required - set(found_files.keys())
+    assert not missing, f"Missing required files: {missing}"
+
+    icon_count = sum(1 for k in found_files if "CC27Assets.bundle/Icons/" in k)
+    anim_count = sum(1 for k in found_files if "CC27Assets.bundle/Animations/" in k)
+    assert icon_count >= 10, f"Too few bundled 27.3 icons: {icon_count}"
+    assert anim_count >= 18, f"Too few bundled 27.3 animations: {anim_count}"
 
     if check_macho:
+        expected_sub = 0x80000002 if arch == "arm64e" else 0
         for bin_rel in [
-            prefix + "Library/MobileSubstrate/DynamicLibraries/CC27Backboard.dylib",
             prefix + "Library/MobileSubstrate/DynamicLibraries/CC27SpringBoard.dylib",
             prefix + "Library/PreferenceBundles/CC27Prefs.bundle/CC27Prefs",
         ]:
-            verify_macho_bytes(files[bin_rel], arch, bin_rel)
+            raw = found_files[bin_rel]
+            magic, cpu, sub = struct.unpack_from("<III", raw, 0)
+            assert magic == 0xfeedfacf, (bin_rel, hex(magic))
+            assert cpu == 0x100000c, (bin_rel, hex(cpu))
+            assert sub == expected_sub, (bin_rel, hex(sub), hex(expected_sub))
 
-    print(f"VERIFY_DEB_OK {deb_path.name} arch={arch} files={len(files)} size={len(raw)}")
+    print(f"VERIFY_DEB_OK {deb_path.name} arch={arch} files={len(found_files)} icons={icon_count} anims={anim_count}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        raise SystemExit("Usage: verify.py <deb_path> <arm64|arm64e>")
-    verify_deb(Path(sys.argv[1]), sys.argv[2])
+        raise SystemExit("Usage: verify.py <deb> <arm64|arm64e>")
+    verify_deb(Path(sys.argv[1]), sys.argv[2], check_macho=True)

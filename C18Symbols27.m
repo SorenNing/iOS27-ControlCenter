@@ -31,10 +31,11 @@ static uintptr_t gCC18ModTextStart = 0;
 static uintptr_t gCC18ModTextEnd = 0;
 static CFTimeInterval gCC18LastRangeScan = 0.0;
 
-// Lock-free 4096-bit (512B L1-resident) pointer bloom filter.
-// Gates every global UIImage/UIImageView/UIButton hook in ~2ns with zero spinlocks
-// so 99%+ of unrelated SpringBoard images never touch objc_getAssociatedObject.
-static _Atomic uint64_t gSym27PtrBloom[64];
+// Lock-free 512-slot exact-pointer 2-way table (4KiB L1-resident).
+// Unlike a monotonic bloom filter, exact pointer slots never saturate into
+// false positives over long uptime; unrelated SpringBoard images exit in ~1ns.
+static _Atomic uintptr_t gSym27PtrTable[512];
+static NSBundle *gSym27HearingBundle = nil;
 
 @interface C18Sym27Meta : NSObject
 @property (nonatomic, copy) NSString *rawName;
@@ -63,20 +64,13 @@ static id (*oSysImgCfg)(id, SEL, NSString *, UIImageConfiguration *);
 static id (*oPrivSysImg)(id, SEL, NSString *);
 static id (*oPrivSysImgCfg)(id, SEL, NSString *, UIImageConfiguration *);
 static id (*oNamedInBundle)(id, SEL, NSString *, NSBundle *, UITraitCollection *);
-static id (*oNamedInBundleCfg)(id, SEL, NSString *, NSBundle *, UIImageConfiguration *);
 static id (*oApplySymCfg)(id, SEL, UIImageSymbolConfiguration *);
 static id (*oApplyCfg)(id, SEL, UIImageConfiguration *);
 static id (*oWithCfg)(id, SEL, UIImageConfiguration *);
 static id (*oWithRenderingMode)(id, SEL, UIImageRenderingMode);
-static id (*oWithTintColor)(id, SEL, UIColor *);
-static id (*oWithTintColorMode)(id, SEL, UIColor *, UIImageRenderingMode);
-static id (*oWithAlignInsets)(id, SEL, UIEdgeInsets);
-static id (*oWithBaseline)(id, SEL, CGFloat);
-static id (*oFlippedRTL)(id, SEL);
 static BOOL (*oIsSymbolImage)(id, SEL);
 static id (*oSymbolConfig)(id, SEL);
 static id (*oImgViewInitWithImage)(id, SEL, UIImage *);
-static id (*oImgViewInitWithImageHi)(id, SEL, UIImage *, UIImage *);
 static void (*oImgViewSetImage)(id, SEL, UIImage *);
 static void (*oImgViewSetPrefCfg)(id, SEL, UIImageSymbolConfiguration *);
 static void (*oBtnSetImgForState)(id, SEL, UIImage *, UIControlState);
@@ -106,20 +100,13 @@ static id C18HookSysImgCfg(id self, SEL cmd, NSString *name, UIImageConfiguratio
 static id C18HookPrivSysImg(id self, SEL cmd, NSString *name);
 static id C18HookPrivSysImgCfg(id self, SEL cmd, NSString *name, UIImageConfiguration *config);
 static id C18HookNamedInBundle(id self, SEL cmd, NSString *name, NSBundle *bundle, UITraitCollection *traits);
-static id C18HookNamedInBundleCfg(id self, SEL cmd, NSString *name, NSBundle *bundle, UIImageConfiguration *config);
 static id C18HookApplySymCfg(id self, SEL cmd, UIImageSymbolConfiguration *config);
 static id C18HookApplyCfg(id self, SEL cmd, UIImageConfiguration *config);
 static id C18HookWithCfg(id self, SEL cmd, UIImageConfiguration *config);
 static id C18HookWithRenderingMode(id self, SEL cmd, UIImageRenderingMode mode);
-static id C18HookWithTintColor(id self, SEL cmd, UIColor *color);
-static id C18HookWithTintColorMode(id self, SEL cmd, UIColor *color, UIImageRenderingMode mode);
-static id C18HookWithAlignInsets(id self, SEL cmd, UIEdgeInsets insets);
-static id C18HookWithBaseline(id self, SEL cmd, CGFloat offset);
-static id C18HookFlippedRTL(id self, SEL cmd);
 static BOOL C18HookIsSymbolImage(id self, SEL cmd);
 static id C18HookSymbolConfig(id self, SEL cmd);
 static id C18HookImgViewInitWithImage(id self, SEL cmd, UIImage *image);
-static id C18HookImgViewInitWithImageHi(id self, SEL cmd, UIImage *image, UIImage *highlightedImage);
 static void C18HookImgViewSetImage(id self, SEL cmd, UIImage *image);
 static void C18HookImgViewSetPrefCfg(id self, SEL cmd, UIImageSymbolConfiguration *config);
 static void C18HookBtnSetImgForState(id self, SEL cmd, UIImage *image, UIControlState state);
@@ -128,22 +115,27 @@ static void C18HookBtnSetConfig(id self, SEL cmd, UIButtonConfiguration *config)
 
 static void C18Symbols27MarkTagged(const void *ptr) {
     if (!ptr) return;
-    uintptr_t v = (uintptr_t)ptr >> 4;
-    uint32_t h1 = (uint32_t)((v ^ (v >> 13)) & 4095u);
-    uint32_t h2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 20) & 4095u);
-    atomic_fetch_or_explicit(&gSym27PtrBloom[h1 >> 6], ((uint64_t)1u) << (h1 & 63u), memory_order_release);
-    atomic_fetch_or_explicit(&gSym27PtrBloom[h2 >> 6], ((uint64_t)1u) << (h2 & 63u), memory_order_release);
+    uintptr_t p = (uintptr_t)ptr;
+    uintptr_t v = p >> 4;
+    uint32_t s1 = (uint32_t)((v ^ (v >> 9)) & 511u);
+    uint32_t s2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 23) & 511u);
+    uintptr_t cur1 = atomic_load_explicit(&gSym27PtrTable[s1], memory_order_relaxed);
+    if (cur1 == p) return;
+    if (cur1 == 0) {
+        atomic_store_explicit(&gSym27PtrTable[s1], p, memory_order_release);
+        return;
+    }
+    atomic_store_explicit(&gSym27PtrTable[s2], p, memory_order_release);
 }
 
 static BOOL C18Symbols27MaybeTagged(const void *ptr) {
     if (!ptr) return NO;
-    uintptr_t v = (uintptr_t)ptr >> 4;
-    uint32_t h1 = (uint32_t)((v ^ (v >> 13)) & 4095u);
-    uint64_t w1 = atomic_load_explicit(&gSym27PtrBloom[h1 >> 6], memory_order_acquire);
-    if ((w1 & (((uint64_t)1u) << (h1 & 63u))) == 0) return NO;
-    uint32_t h2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 20) & 4095u);
-    uint64_t w2 = atomic_load_explicit(&gSym27PtrBloom[h2 >> 6], memory_order_acquire);
-    return (w2 & (((uint64_t)1u) << (h2 & 63u))) != 0;
+    uintptr_t p = (uintptr_t)ptr;
+    uintptr_t v = p >> 4;
+    uint32_t s1 = (uint32_t)((v ^ (v >> 9)) & 511u);
+    if (atomic_load_explicit(&gSym27PtrTable[s1], memory_order_acquire) == p) return YES;
+    uint32_t s2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 23) & 511u);
+    return atomic_load_explicit(&gSym27PtrTable[s2], memory_order_acquire) == p;
 }
 
 static void C18Symbols27RefreshCC18Ranges(void) {
@@ -548,26 +540,18 @@ static id C18HookPrivSysImgCfg(id self, SEL cmd, NSString *name, UIImageConfigur
 
 static id C18HookNamedInBundle(id self, SEL cmd, NSString *name, NSBundle *bundle, UITraitCollection *traits) {
     id orig = oNamedInBundle ? oNamedInBundle(self, cmd, name, bundle, traits) : nil;
-    if (gInSymbols27 || ![name isKindOfClass:NSString.class] || ![bundle isKindOfClass:NSBundle.class]) return orig;
-    NSString *bpath = bundle.bundlePath;
-    if (!bpath.length || [bpath rangeOfString:@"HearingAidsModule18.bundle"].location == NSNotFound) {
-        return orig;
+    if (gInSymbols27 || !bundle || ![name isKindOfClass:NSString.class]) return orig;
+    if (bundle != gSym27HearingBundle) {
+        if (gSym27HearingBundle != nil) return orig;
+        if (![bundle isKindOfClass:NSBundle.class]) return orig;
+        NSString *bpath = bundle.bundlePath;
+        if (!bpath.length || [bpath rangeOfString:@"HearingAidsModule18.bundle"].location == NSNotFound) {
+            return orig;
+        }
+        gSym27HearingBundle = bundle;
     }
     gInSymbols27 = YES;
     UIImage *res = C18Symbols27Lookup(name, nil, [orig isKindOfClass:UIImage.class] ? orig : nil, NO);
-    gInSymbols27 = NO;
-    return res ?: orig;
-}
-
-static id C18HookNamedInBundleCfg(id self, SEL cmd, NSString *name, NSBundle *bundle, UIImageConfiguration *config) {
-    id orig = oNamedInBundleCfg ? oNamedInBundleCfg(self, cmd, name, bundle, config) : nil;
-    if (gInSymbols27 || ![name isKindOfClass:NSString.class] || ![bundle isKindOfClass:NSBundle.class]) return orig;
-    NSString *bpath = bundle.bundlePath;
-    if (!bpath.length || [bpath rangeOfString:@"HearingAidsModule18.bundle"].location == NSNotFound) {
-        return orig;
-    }
-    gInSymbols27 = YES;
-    UIImage *res = C18Symbols27Lookup(name, config, [orig isKindOfClass:UIImage.class] ? orig : nil, NO);
     gInSymbols27 = NO;
     return res ?: orig;
 }
@@ -616,46 +600,6 @@ static id C18HookWithRenderingMode(id self, SEL cmd, UIImageRenderingMode mode) 
     return out;
 }
 
-static id C18HookWithTintColor(id self, SEL cmd, UIColor *color) {
-    id out = oWithTintColor ? oWithTintColor(self, cmd, color) : self;
-    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
-        C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
-    }
-    return out;
-}
-
-static id C18HookWithTintColorMode(id self, SEL cmd, UIColor *color, UIImageRenderingMode mode) {
-    id out = oWithTintColorMode ? oWithTintColorMode(self, cmd, color, mode) : self;
-    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
-        C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
-    }
-    return out;
-}
-
-static id C18HookWithAlignInsets(id self, SEL cmd, UIEdgeInsets insets) {
-    id out = oWithAlignInsets ? oWithAlignInsets(self, cmd, insets) : self;
-    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
-        C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
-    }
-    return out;
-}
-
-static id C18HookWithBaseline(id self, SEL cmd, CGFloat offset) {
-    id out = oWithBaseline ? oWithBaseline(self, cmd, offset) : self;
-    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
-        C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
-    }
-    return out;
-}
-
-static id C18HookFlippedRTL(id self, SEL cmd) {
-    id out = oFlippedRTL ? oFlippedRTL(self, cmd) : self;
-    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
-        C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
-    }
-    return out;
-}
-
 static BOOL C18HookIsSymbolImage(id self, SEL cmd) {
     BOOL orig = oIsSymbolImage ? oIsSymbolImage(self, cmd) : NO;
     if (orig || gInSymbols27) return orig;
@@ -681,23 +625,6 @@ static id C18HookSymbolConfig(id self, SEL cmd) {
 
 static id C18HookImgViewInitWithImage(id self, SEL cmd, UIImage *image) {
     id res = oImgViewInitWithImage ? oImgViewInitWithImage(self, cmd, image) : self;
-    if (!gInSymbols27 && res && C18Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
-        UIImageSymbolConfiguration *pref = [(UIImageView *)res preferredSymbolConfiguration];
-        if (pref) {
-            UIImage *reapplied = C18Symbols27ReapplyConfig(image, pref);
-            if (reapplied && oImgViewSetImage) {
-                BOOL prev = gInSymbols27;
-                gInSymbols27 = YES;
-                oImgViewSetImage(res, @selector(setImage:), reapplied);
-                gInSymbols27 = prev;
-            }
-        }
-    }
-    return res;
-}
-
-static id C18HookImgViewInitWithImageHi(id self, SEL cmd, UIImage *image, UIImage *highlightedImage) {
-    id res = oImgViewInitWithImageHi ? oImgViewInitWithImageHi(self, cmd, image, highlightedImage) : self;
     if (!gInSymbols27 && res && C18Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIImageView *)res preferredSymbolConfiguration];
         if (pref) {
@@ -836,10 +763,6 @@ void C18Symbols27Install(void) {
     if (class_getClassMethod(UIImage.class, s5)) {
         MSHookMessageEx(meta, s5, (IMP)C18HookNamedInBundle, (IMP *)&oNamedInBundle);
     }
-    SEL s5b = @selector(imageNamed:inBundle:withConfiguration:);
-    if (class_getClassMethod(UIImage.class, s5b)) {
-        MSHookMessageEx(meta, s5b, (IMP)C18HookNamedInBundleCfg, (IMP *)&oNamedInBundleCfg);
-    }
     SEL s6 = @selector(imageByApplyingSymbolConfiguration:);
     if (class_getInstanceMethod(UIImage.class, s6)) {
         MSHookMessageEx(UIImage.class, s6, (IMP)C18HookApplySymCfg, (IMP *)&oApplySymCfg);
@@ -856,26 +779,6 @@ void C18Symbols27Install(void) {
     if (class_getInstanceMethod(UIImage.class, s7a)) {
         MSHookMessageEx(UIImage.class, s7a, (IMP)C18HookWithRenderingMode, (IMP *)&oWithRenderingMode);
     }
-    SEL s7b = @selector(imageWithTintColor:);
-    if (class_getInstanceMethod(UIImage.class, s7b)) {
-        MSHookMessageEx(UIImage.class, s7b, (IMP)C18HookWithTintColor, (IMP *)&oWithTintColor);
-    }
-    SEL s7c = @selector(imageWithTintColor:renderingMode:);
-    if (class_getInstanceMethod(UIImage.class, s7c)) {
-        MSHookMessageEx(UIImage.class, s7c, (IMP)C18HookWithTintColorMode, (IMP *)&oWithTintColorMode);
-    }
-    SEL s7d = @selector(imageWithAlignmentRectInsets:);
-    if (class_getInstanceMethod(UIImage.class, s7d)) {
-        MSHookMessageEx(UIImage.class, s7d, (IMP)C18HookWithAlignInsets, (IMP *)&oWithAlignInsets);
-    }
-    SEL s7e = @selector(imageWithBaselineOffsetFromBottom:);
-    if (class_getInstanceMethod(UIImage.class, s7e)) {
-        MSHookMessageEx(UIImage.class, s7e, (IMP)C18HookWithBaseline, (IMP *)&oWithBaseline);
-    }
-    SEL s7f = @selector(imageFlippedForRightToLeftLayoutDirection);
-    if (class_getInstanceMethod(UIImage.class, s7f)) {
-        MSHookMessageEx(UIImage.class, s7f, (IMP)C18HookFlippedRTL, (IMP *)&oFlippedRTL);
-    }
     SEL s7g = @selector(isSymbolImage);
     if (class_getInstanceMethod(UIImage.class, s7g)) {
         MSHookMessageEx(UIImage.class, s7g, (IMP)C18HookIsSymbolImage, (IMP *)&oIsSymbolImage);
@@ -887,10 +790,6 @@ void C18Symbols27Install(void) {
     SEL s8a = @selector(initWithImage:);
     if (class_getInstanceMethod(UIImageView.class, s8a)) {
         MSHookMessageEx(UIImageView.class, s8a, (IMP)C18HookImgViewInitWithImage, (IMP *)&oImgViewInitWithImage);
-    }
-    SEL s8b = @selector(initWithImage:highlightedImage:);
-    if (class_getInstanceMethod(UIImageView.class, s8b)) {
-        MSHookMessageEx(UIImageView.class, s8b, (IMP)C18HookImgViewInitWithImageHi, (IMP *)&oImgViewInitWithImageHi);
     }
     SEL s8 = @selector(setImage:);
     if (class_getInstanceMethod(UIImageView.class, s8)) {

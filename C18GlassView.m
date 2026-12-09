@@ -156,6 +156,9 @@ static BOOL C18RenderEdges(C18GlassRequest *request, C18GlassRaster *raster) {
     const BOOL useCont = s.continuous && C18GlassShouldUseContinuous(halfW * 2.0, halfH * 2.0, r);
     const double clampedR = C18GlassClamp(r, 0.0, fmin(halfW, halfH));
     const double axisExtent = useCont ? clampedR * C18GlassContinuousExtentRatio : clampedR;
+    /* Beyond this depth from all 4 box edges, C18EvaluateEdge is provably {0,0}
+     * (glow stops at 22px, shade exp(-(170/45.5)^2) < 1e-6 -> uint8 0). */
+    const double deepInteriorCut = 170.0 + 0.30 * clampedR;
     const BOOL exactMirrorX = columns != NULL && (2.0 * cx == (double)s.edgeWidth);
     if (columns) {
         for (size_t x = 0; x < s.edgeWidth; ++x)
@@ -163,10 +166,15 @@ static BOOL C18RenderEdges(C18GlassRequest *request, C18GlassRaster *raster) {
     }
     for (size_t y = 0; y < s.edgeHeight; ++y) {
         if (C18Cancelled(request)) { free(columns); free(shade); free(glow); return NO; }
-        const double qy = fabs(y + 0.5 - cy) - (halfH - axisExtent);
+        const double dyAbs = fabs(y + 0.5 - cy);
+        const double qy = dyAbs - (halfH - axisExtent);
+        const BOOL yDeep = useCont && (halfH - dyAbs >= deepInteriorCut);
         C18EdgePixel rowPixel = {0, 0};
         BOOL rowReady = NO;
         for (size_t x = 0; x < s.edgeWidth; ++x) {
+            if (yDeep && (halfW - fabs(x + 0.5 - cx) >= deepInteriorCut)) {
+                continue;
+            }
             const unsigned axis = columns ? C18GlassRoundedRectAxis(columns[x].qx, qy) : 0;
             C18EdgePixel pixel;
             if (axis == 1 && columns[x].ready) {

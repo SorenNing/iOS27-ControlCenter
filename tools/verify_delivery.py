@@ -115,8 +115,9 @@ def verify():
             # Verify zero fluid spring / stretch symbols in C27ConnectivityFive.dylib
             for forbidden in (
                 b"C27Exp27StretchState",
+                b"C27ExpEvalStretch27",
                 b"SBFFluidBehaviorSettings",
-                b"addAnimationsToBatch:forState:",
+                b"scrollViewDidScroll:",
                 b"scrollViewDidEndDecelerating:",
                 b"C27PowerRequest",
                 b"C27PowerPresenterHook",

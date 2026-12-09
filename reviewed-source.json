@@ -71,6 +71,7 @@
     "Resources/CCSwitchDataModule.bundle/CCSwitchData.png": "11d26dfba96e925ee01efcf50856d680fd68ce0cd8101552ba6c77b45b2b5487",
     "Resources/CCSwitchDataModule.bundle/CCSwitchData@2x.png": "8d132b780847d5103bae0786bd48a09edae5106336eebdec18892d268d1e0a79",
     "Resources/CCSwitchDataModule.bundle/CCSwitchData@3x.png": "42012697d6c88ac4d063f0391908e11724e076315d15898cb75eb642c0579a65",
+    "Resources/ControlCenter27.plist": "c8bf6ef3b070973bb4ffd9f945c72311345e11463bb75f57dce18db415fc4bad",
     "Resources/Glyphs27/baseline_symbols_spec.json": "d73e3b2343d8c0b454732392e37b4cb661a9b8622ae53b0302b65d425e8e6fd4",
     "Resources/Glyphs27/glyphs_svg.bin": "48c17976cbe96e36bf421db63e64136e75ad579e6c71f395f33da6c5fc501fb5",
     "Resources/Glyphs27/symbols_manifest.json": "09afd9599e42558a3b91896b2d9105cebb3e6bd5fe6f41649839d7d876644a09",
@@ -167,7 +168,6 @@
     "tools/test_slider_ownership.py": "36fa45b50895b675b77bf84eb96cb2b1d04bc51aac63a5a134d9637631511df5",
     "tools/test_slider_transition.py": "ab32fe8a8feeef9588808c51a17a0ac80abe6d8ad5e2f8111c1443f078feccdf",
     "tools/test_transition_raster.py": "f09c23352c6657674a95cecb59ccedfff315e821b68f402cf91568f91d56d29c",
-    "tools/verify_delivery.py": "47f773c35d2942de071b671086a43a7777b4e4a83f6f2f737a1464d4cde609e7",
-    "Resources/ControlCenter27.plist": "c8bf6ef3b070973bb4ffd9f945c72311345e11463bb75f57dce18db415fc4bad"
+    "tools/verify_delivery.py": "7b8acde9251b588a8c8cfbab3962bb81952d1a99f711982620b6f988b7ab9234"
   }
 }

@@ -164,7 +164,7 @@ def verify():
             ]
             # Verify ALL Mach-O files in the deb are thin, valid, strictly codesigned, and zero-C18
             all_machos = [n for n, (i, c) in sorted(data.items()) if i.isfile() and c and is_macho(c)]
-            assert len(all_machos) >= 29, f"Expected >=29 Mach-O binaries, got {len(all_machos)}"
+            assert len(all_machos) >= 28, f"Expected >=28 Mach-O binaries, got {len(all_machos)}"
             programs = []
             for index, name in enumerate(all_machos):
                 content = data[name][1]

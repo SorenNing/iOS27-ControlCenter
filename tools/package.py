@@ -428,8 +428,9 @@ def main():
         # Install unified ControlCenter27.dylib + ControlCenter27.plist as the ONLY switch in DynamicLibraries/
         unified_bytes = (ROOT / f"build/ControlCenter27-{arch}.dylib").read_bytes()
         assert unified_bytes, f"Missing signed ControlCenter27-{arch}.dylib"
+        data.pop(folder + "C27ConnectivityFive.plist", None)
         old_power = {folder + "C27PowerMenu.dylib", folder + "C27PowerMenu.plist",
-                     folder + "C27ConnectivityFive.dylib", folder + "C27ConnectivityFive.plist",
+                     folder + "C27ConnectivityFive.dylib",
                      folder + "C27FourSettings.dylib", folder + "C27FourSettings.plist"}
         if arch == "arm64e":
             old_power.add(folder + "C27PowerMenu.dylib.roothidepatch")

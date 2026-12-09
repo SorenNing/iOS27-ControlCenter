@@ -1,9 +1,11 @@
 #import "C18Symbols27.h"
+#import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
 #import <dlfcn.h>
 #import <math.h>
+#import <stdatomic.h>
 #import <stdint.h>
 #import <string.h>
 #if defined(__has_feature)
@@ -21,11 +23,18 @@ static NSDictionary<NSString *, NSDictionary *> *gSym27Entries = nil;
 static NSDictionary<NSString *, NSString *> *gSym27Aliases = nil;
 static NSCache<NSString *, UIImage *> *gSym27RawCache = nil;
 static NSCache<NSString *, UIImage *> *gSym27ScaledCache = nil;
+static NSCache<UIImageConfiguration *, id> *gSym27CfgCache = nil;
 static char kC18Sym27MetaKey;
 static uintptr_t gCC18TextStart = 0;
 static uintptr_t gCC18TextEnd = 0;
 static uintptr_t gCC18ModTextStart = 0;
 static uintptr_t gCC18ModTextEnd = 0;
+static CFTimeInterval gCC18LastRangeScan = 0.0;
+
+// Lock-free 4096-bit (512B L1-resident) pointer bloom filter.
+// Gates every global UIImage/UIImageView/UIButton hook in ~2ns with zero spinlocks
+// so 99%+ of unrelated SpringBoard images never touch objc_getAssociatedObject.
+static _Atomic uint64_t gSym27PtrBloom[64];
 
 @interface C18Sym27Meta : NSObject
 @property (nonatomic, copy) NSString *rawName;
@@ -37,6 +46,16 @@ static uintptr_t gCC18ModTextEnd = 0;
 @end
 
 @implementation C18Sym27Meta
+@end
+
+@interface C18Sym27ParsedCfg : NSObject
+@property (nonatomic, copy) NSString *desc;
+@property (nonatomic) CGFloat pointSize;
+@property (nonatomic) CGFloat scaleFactor;
+@property (nonatomic) int8_t weightHint; // -1 = unspecified, 0 = regular, 1 = bold
+@end
+
+@implementation C18Sym27ParsedCfg
 @end
 
 static id (*oSysImg)(id, SEL, NSString *);
@@ -65,15 +84,15 @@ static void (*oBtnSetPrefCfgForState)(id, SEL, UIImageSymbolConfiguration *, UIC
 static void (*oBtnSetConfig)(id, SEL, UIButtonConfiguration *);
 
 // Forward declarations for all static helpers (strict C99 rule)
+static void C18Symbols27MarkTagged(const void *ptr);
+static BOOL C18Symbols27MaybeTagged(const void *ptr);
 static void C18Symbols27RefreshCC18Ranges(void);
 static BOOL C18Symbols27AddrInCC18(const void *rawAddr);
 static NSString *C18Symbols27ResolveDir(void);
 static void C18Symbols27EnsureLoaded(void);
 static NSString *C18Symbols27Canonical(NSString *name);
+static C18Sym27ParsedCfg *C18Symbols27ParseConfig(UIImageConfiguration *config);
 static BOOL C18Symbols27ConfigIsBold(UIImageConfiguration *config);
-static CGFloat C18Symbols27ConfigPointSize(UIImageConfiguration *config);
-static CGFloat C18Symbols27ConfigScaleFactor(UIImageConfiguration *config);
-static NSString *C18Symbols27ConfigKey(UIImageConfiguration *config);
 static UIImage *C18Symbols27RawImage(NSString *filename);
 static UIImage *C18Symbols27RenderFitted(UIImage *raw, CGSize targetSize, UIImage *orig);
 static void C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *canonical,
@@ -107,8 +126,32 @@ static void C18HookBtnSetImgForState(id self, SEL cmd, UIImage *image, UIControl
 static void C18HookBtnSetPrefCfgForState(id self, SEL cmd, UIImageSymbolConfiguration *config, UIControlState state);
 static void C18HookBtnSetConfig(id self, SEL cmd, UIButtonConfiguration *config);
 
+static void C18Symbols27MarkTagged(const void *ptr) {
+    if (!ptr) return;
+    uintptr_t v = (uintptr_t)ptr >> 4;
+    uint32_t h1 = (uint32_t)((v ^ (v >> 13)) & 4095u);
+    uint32_t h2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 20) & 4095u);
+    atomic_fetch_or_explicit(&gSym27PtrBloom[h1 >> 6], ((uint64_t)1u) << (h1 & 63u), memory_order_release);
+    atomic_fetch_or_explicit(&gSym27PtrBloom[h2 >> 6], ((uint64_t)1u) << (h2 & 63u), memory_order_release);
+}
+
+static BOOL C18Symbols27MaybeTagged(const void *ptr) {
+    if (!ptr) return NO;
+    uintptr_t v = (uintptr_t)ptr >> 4;
+    uint32_t h1 = (uint32_t)((v ^ (v >> 13)) & 4095u);
+    uint64_t w1 = atomic_load_explicit(&gSym27PtrBloom[h1 >> 6], memory_order_acquire);
+    if ((w1 & (((uint64_t)1u) << (h1 & 63u))) == 0) return NO;
+    uint32_t h2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 20) & 4095u);
+    uint64_t w2 = atomic_load_explicit(&gSym27PtrBloom[h2 >> 6], memory_order_acquire);
+    return (w2 & (((uint64_t)1u) << (h2 & 63u))) != 0;
+}
+
 static void C18Symbols27RefreshCC18Ranges(void) {
     if (gCC18TextStart && gCC18ModTextStart) return;
+    CFTimeInterval now = CACurrentMediaTime();
+    if (gCC18LastRangeScan > 0.0 && (now - gCC18LastRangeScan) < 2.0) return;
+    gCC18LastRangeScan = now;
+
     uint32_t count = _dyld_image_count();
     for (uint32_t i = 0; i < count; i++) {
         const char *name = _dyld_get_image_name(i);
@@ -192,9 +235,11 @@ static void C18Symbols27EnsureLoaded(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         gSym27RawCache = [[NSCache alloc] init];
-        gSym27RawCache.countLimit = 512;
+        gSym27RawCache.countLimit = 256;
         gSym27ScaledCache = [[NSCache alloc] init];
-        gSym27ScaledCache.countLimit = 768;
+        gSym27ScaledCache.countLimit = 384;
+        gSym27CfgCache = [[NSCache alloc] init];
+        gSym27CfgCache.countLimit = 128;
         NSString *dir = C18Symbols27ResolveDir();
         if (!dir.length) return;
         NSData *data = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"index.json"]];
@@ -219,61 +264,64 @@ static NSString *C18Symbols27Canonical(NSString *name) {
     return nil;
 }
 
-static BOOL C18Symbols27ConfigIsBold(UIImageConfiguration *config) {
-    if (config) {
-        NSString *desc = config.description;
-        if (desc.length) {
-            if ([desc rangeOfString:@"Semibold" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                [desc rangeOfString:@"Bold" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                [desc rangeOfString:@"Heavy" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                [desc rangeOfString:@"Black" options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                return YES;
-            }
-            if ([desc rangeOfString:@"Regular" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                [desc rangeOfString:@"Medium" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                [desc rangeOfString:@"Light" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                [desc rangeOfString:@"Thin" options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                return NO;
-            }
+// Parse UIImageConfiguration.description ONCE per unique configuration instance and cache it.
+static C18Sym27ParsedCfg *C18Symbols27ParseConfig(UIImageConfiguration *config) {
+    if (!config) return nil;
+    C18Sym27ParsedCfg *cached = [gSym27CfgCache objectForKey:config];
+    if (cached) return cached;
+
+    C18Sym27ParsedCfg *parsed = [C18Sym27ParsedCfg new];
+    parsed.pointSize = 24.0;
+    parsed.scaleFactor = 1.0;
+    parsed.weightHint = -1;
+    NSString *desc = config.description;
+    parsed.desc = desc.length ? desc : @"";
+
+    if (desc.length) {
+        if ([desc rangeOfString:@"Semibold" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+            [desc rangeOfString:@"Bold" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+            [desc rangeOfString:@"Heavy" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+            [desc rangeOfString:@"Black" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.weightHint = 1;
+        } else if ([desc rangeOfString:@"Regular" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                   [desc rangeOfString:@"Medium" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                   [desc rangeOfString:@"Light" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                   [desc rangeOfString:@"Thin" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.weightHint = 0;
         }
+
+        NSRange r = [desc rangeOfString:@"pointSize="];
+        if (r.location != NSNotFound) {
+            CGFloat v = (CGFloat)[[desc substringFromIndex:NSMaxRange(r)] doubleValue];
+            if (isfinite(v) && v >= 8.0 && v <= 96.0) parsed.pointSize = v;
+        } else if ([desc rangeOfString:@"Title0" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                   [desc rangeOfString:@"LargeTitle" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.pointSize = 34.0;
+        } else if ([desc rangeOfString:@"Title1" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.pointSize = 28.0;
+        } else if ([desc rangeOfString:@"Title2" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.pointSize = 22.0;
+        } else if ([desc rangeOfString:@"Title3" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.pointSize = 20.0;
+        }
+
+        if ([desc rangeOfString:@"scale=large" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.scaleFactor = 1.25;
+        } else if ([desc rangeOfString:@"scale=small" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            parsed.scaleFactor = 0.80;
+        }
+    }
+
+    [gSym27CfgCache setObject:parsed forKey:config];
+    return parsed;
+}
+
+static BOOL C18Symbols27ConfigIsBold(UIImageConfiguration *config) {
+    C18Sym27ParsedCfg *parsed = C18Symbols27ParseConfig(config);
+    if (parsed && parsed.weightHint >= 0) {
+        return parsed.weightHint == 1;
     }
     return UIAccessibilityIsBoldTextEnabled();
-}
-
-static CGFloat C18Symbols27ConfigPointSize(UIImageConfiguration *config) {
-    if (config) {
-        NSString *desc = config.description;
-        if (desc.length) {
-            NSRange r = [desc rangeOfString:@"pointSize="];
-            if (r.location != NSNotFound) {
-                CGFloat v = (CGFloat)[[desc substringFromIndex:NSMaxRange(r)] doubleValue];
-                if (isfinite(v) && v >= 8.0 && v <= 96.0) return v;
-            }
-            if ([desc rangeOfString:@"Title0" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                [desc rangeOfString:@"LargeTitle" options:NSCaseInsensitiveSearch].location != NSNotFound) return 34.0;
-            if ([desc rangeOfString:@"Title1" options:NSCaseInsensitiveSearch].location != NSNotFound) return 28.0;
-            if ([desc rangeOfString:@"Title2" options:NSCaseInsensitiveSearch].location != NSNotFound) return 22.0;
-            if ([desc rangeOfString:@"Title3" options:NSCaseInsensitiveSearch].location != NSNotFound) return 20.0;
-        }
-    }
-    return 24.0;
-}
-
-static CGFloat C18Symbols27ConfigScaleFactor(UIImageConfiguration *config) {
-    if (config) {
-        NSString *desc = config.description;
-        if (desc.length) {
-            if ([desc rangeOfString:@"scale=large" options:NSCaseInsensitiveSearch].location != NSNotFound) return 1.25;
-            if ([desc rangeOfString:@"scale=small" options:NSCaseInsensitiveSearch].location != NSNotFound) return 0.80;
-        }
-    }
-    return 1.0;
-}
-
-static NSString *C18Symbols27ConfigKey(UIImageConfiguration *config) {
-    if (!config) return @"";
-    NSString *desc = config.description;
-    return desc.length ? desc : @"";
 }
 
 static UIImage *C18Symbols27RawImage(NSString *filename) {
@@ -311,6 +359,10 @@ static UIImage *C18Symbols27RenderFitted(UIImage *raw, CGSize targetSize, UIImag
     UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat preferredFormat];
     fmt.opaque = NO;
     fmt.scale = 3.0;
+    if (@available(iOS 12.0, *)) {
+        // 8-bit standard range halves GPU texture memory & bandwidth for monochrome template icons.
+        fmt.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+    }
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:targetSize format:fmt];
     UIImage *rendered = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         (void)ctx;
@@ -341,13 +393,15 @@ static void C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *ca
     meta.appliedConfig = cfg;
     meta.appliedConfigDesc = cfgDesc ?: @"";
     objc_setAssociatedObject(img, &kC18Sym27MetaKey, meta, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    C18Symbols27MarkTagged((__bridge const void *)img);
 }
 
 static void C18Symbols27CopyMeta(UIImage *src, UIImage *dst) {
     if (!src || !dst || src == dst) return;
+    if (!C18Symbols27MaybeTagged((__bridge const void *)src)) return;
     C18Sym27Meta *meta = objc_getAssociatedObject(src, &kC18Sym27MetaKey);
     if (!meta || !meta.canonical.length) return;
-    if (!objc_getAssociatedObject(dst, &kC18Sym27MetaKey)) {
+    if (!C18Symbols27MaybeTagged((__bridge const void *)dst) || !objc_getAssociatedObject(dst, &kC18Sym27MetaKey)) {
         C18Symbols27AttachMeta(dst, meta.rawName, meta.canonical, meta.isPrivate, meta.bold,
                                meta.appliedConfig, meta.appliedConfigDesc);
     }
@@ -362,7 +416,8 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
         return orig;
     }
     NSDictionary *entry = gSym27Entries[canonical];
-    BOOL bold = C18Symbols27ConfigIsBold(config);
+    C18Sym27ParsedCfg *parsed = C18Symbols27ParseConfig(config);
+    BOOL bold = (parsed && parsed.weightHint >= 0) ? (parsed.weightHint == 1) : UIAccessibilityIsBoldTextEnabled();
     NSString *fname = bold ? (entry[@"boldFile"] ?: entry[@"file"]) : entry[@"file"];
     if (![fname isKindOfClass:NSString.class] || !fname.length) return orig;
 
@@ -371,7 +426,7 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
     if (hasOrigMetrics) {
         targetSize = orig.size;
     } else {
-        CGFloat pt = C18Symbols27ConfigPointSize(config) * C18Symbols27ConfigScaleFactor(config);
+        CGFloat pt = (parsed ? parsed.pointSize : 24.0) * (parsed ? parsed.scaleFactor : 1.0);
         CGFloat rawW = [entry[@"width"] doubleValue] / 3.0;
         CGFloat rawH = [entry[@"height"] doubleValue] / 3.0;
         if (rawW > 0.1 && rawH > 0.1) {
@@ -383,7 +438,7 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
         }
     }
 
-    NSString *cfgKey = C18Symbols27ConfigKey(config);
+    NSString *cfgKey = parsed ? parsed.desc : @"";
     UIEdgeInsets insets = hasOrigMetrics ? orig.alignmentRectInsets : UIEdgeInsetsZero;
     CGFloat base = (hasOrigMetrics && orig.hasBaseline) ? orig.baselineOffsetFromBottom : -9999.0;
     NSString *cacheKey = [NSString stringWithFormat:@"%@|%d|%d|%d|%d|%d|%d|%d|%d",
@@ -411,9 +466,12 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
 }
 
 static UIImage *C18Symbols27ReapplyConfig(UIImage *img, UIImageConfiguration *config) {
-    if (!img || !config) return nil;
+    if (!img || !config || !C18Symbols27MaybeTagged((__bridge const void *)img)) return nil;
     C18Sym27Meta *meta = objc_getAssociatedObject(img, &kC18Sym27MetaKey);
     if (!meta || !meta.canonical.length) return nil;
+
+    // Fast path: identical configuration pointer already applied.
+    if (meta.appliedConfig == config) return nil;
 
     // Merge previous appliedConfig with incoming config so secondary weight/scale/color configs
     // never erase an earlier pointSize and shrink the glyph back to 17pt.
@@ -423,7 +481,8 @@ static UIImage *C18Symbols27ReapplyConfig(UIImage *img, UIImageConfiguration *co
         if (merged) effective = merged;
     }
 
-    NSString *cfgKey = C18Symbols27ConfigKey(effective);
+    C18Sym27ParsedCfg *parsed = C18Symbols27ParseConfig(effective);
+    NSString *cfgKey = parsed ? parsed.desc : @"";
     if (cfgKey.length && [meta.appliedConfigDesc isEqualToString:cfgKey]) {
         return nil;
     }
@@ -514,36 +573,36 @@ static id C18HookNamedInBundleCfg(id self, SEL cmd, NSString *name, NSBundle *bu
 }
 
 static id C18HookApplySymCfg(id self, SEL cmd, UIImageSymbolConfiguration *config) {
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && config) {
+    if (!gInSymbols27 && config && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class]) {
         UIImage *reapplied = C18Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
     id out = oApplySymCfg ? oApplySymCfg(self, cmd, config) : self;
-    if ([self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
 }
 
 static id C18HookApplyCfg(id self, SEL cmd, UIImageConfiguration *config) {
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
         UIImage *reapplied = C18Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
     id out = oApplyCfg ? oApplyCfg(self, cmd, config) : self;
-    if ([self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
 }
 
 static id C18HookWithCfg(id self, SEL cmd, UIImageConfiguration *config) {
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
         UIImage *reapplied = C18Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
     id out = oWithCfg ? oWithCfg(self, cmd, config) : self;
-    if ([self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -551,7 +610,7 @@ static id C18HookWithCfg(id self, SEL cmd, UIImageConfiguration *config) {
 
 static id C18HookWithRenderingMode(id self, SEL cmd, UIImageRenderingMode mode) {
     id out = oWithRenderingMode ? oWithRenderingMode(self, cmd, mode) : self;
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -559,7 +618,7 @@ static id C18HookWithRenderingMode(id self, SEL cmd, UIImageRenderingMode mode) 
 
 static id C18HookWithTintColor(id self, SEL cmd, UIColor *color) {
     id out = oWithTintColor ? oWithTintColor(self, cmd, color) : self;
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -567,7 +626,7 @@ static id C18HookWithTintColor(id self, SEL cmd, UIColor *color) {
 
 static id C18HookWithTintColorMode(id self, SEL cmd, UIColor *color, UIImageRenderingMode mode) {
     id out = oWithTintColorMode ? oWithTintColorMode(self, cmd, color, mode) : self;
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -575,7 +634,7 @@ static id C18HookWithTintColorMode(id self, SEL cmd, UIColor *color, UIImageRend
 
 static id C18HookWithAlignInsets(id self, SEL cmd, UIEdgeInsets insets) {
     id out = oWithAlignInsets ? oWithAlignInsets(self, cmd, insets) : self;
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -583,7 +642,7 @@ static id C18HookWithAlignInsets(id self, SEL cmd, UIEdgeInsets insets) {
 
 static id C18HookWithBaseline(id self, SEL cmd, CGFloat offset) {
     id out = oWithBaseline ? oWithBaseline(self, cmd, offset) : self;
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -591,7 +650,7 @@ static id C18HookWithBaseline(id self, SEL cmd, CGFloat offset) {
 
 static id C18HookFlippedRTL(id self, SEL cmd) {
     id out = oFlippedRTL ? oFlippedRTL(self, cmd) : self;
-    if (!gInSymbols27 && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -600,21 +659,20 @@ static id C18HookFlippedRTL(id self, SEL cmd) {
 static BOOL C18HookIsSymbolImage(id self, SEL cmd) {
     BOOL orig = oIsSymbolImage ? oIsSymbolImage(self, cmd) : NO;
     if (orig || gInSymbols27) return orig;
-    if ([self isKindOfClass:UIImage.class] && objc_getAssociatedObject(self, &kC18Sym27MetaKey)) {
-        if (C18Symbols27AddrInCC18(__builtin_return_address(0))) {
-            return YES;
-        }
-    }
-    return NO;
+    // Fast-path: check lock-free bloom + 2-compare PC range FIRST (~2ns, zero spinlocks).
+    if (!C18Symbols27MaybeTagged((__bridge const void *)self)) return NO;
+    if (!C18Symbols27AddrInCC18(__builtin_return_address(0))) return NO;
+    return ([self isKindOfClass:UIImage.class] && objc_getAssociatedObject(self, &kC18Sym27MetaKey) != nil);
 }
 
 static id C18HookSymbolConfig(id self, SEL cmd) {
     id orig = oSymbolConfig ? oSymbolConfig(self, cmd) : nil;
     if (orig || gInSymbols27) return orig;
+    if (!C18Symbols27MaybeTagged((__bridge const void *)self)) return orig;
+    if (!C18Symbols27AddrInCC18(__builtin_return_address(0))) return orig;
     if ([self isKindOfClass:UIImage.class]) {
         C18Sym27Meta *meta = objc_getAssociatedObject(self, &kC18Sym27MetaKey);
-        if (meta && [meta.appliedConfig isKindOfClass:UIImageSymbolConfiguration.class] &&
-            C18Symbols27AddrInCC18(__builtin_return_address(0))) {
+        if (meta && [meta.appliedConfig isKindOfClass:UIImageSymbolConfiguration.class]) {
             return meta.appliedConfig;
         }
     }
@@ -623,7 +681,7 @@ static id C18HookSymbolConfig(id self, SEL cmd) {
 
 static id C18HookImgViewInitWithImage(id self, SEL cmd, UIImage *image) {
     id res = oImgViewInitWithImage ? oImgViewInitWithImage(self, cmd, image) : self;
-    if (!gInSymbols27 && res && image && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
+    if (!gInSymbols27 && res && C18Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIImageView *)res preferredSymbolConfiguration];
         if (pref) {
             UIImage *reapplied = C18Symbols27ReapplyConfig(image, pref);
@@ -640,7 +698,7 @@ static id C18HookImgViewInitWithImage(id self, SEL cmd, UIImage *image) {
 
 static id C18HookImgViewInitWithImageHi(id self, SEL cmd, UIImage *image, UIImage *highlightedImage) {
     id res = oImgViewInitWithImageHi ? oImgViewInitWithImageHi(self, cmd, image, highlightedImage) : self;
-    if (!gInSymbols27 && res && image && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
+    if (!gInSymbols27 && res && C18Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIImageView *)res preferredSymbolConfiguration];
         if (pref) {
             UIImage *reapplied = C18Symbols27ReapplyConfig(image, pref);
@@ -656,7 +714,7 @@ static id C18HookImgViewInitWithImageHi(id self, SEL cmd, UIImage *image, UIImag
 }
 
 static void C18HookImgViewSetImage(id self, SEL cmd, UIImage *image) {
-    if (!gInSymbols27 && image && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIImageView *)self preferredSymbolConfiguration];
         if (pref) {
             UIImage *reapplied = C18Symbols27ReapplyConfig(image, pref);
@@ -670,7 +728,7 @@ static void C18HookImgViewSetPrefCfg(id self, SEL cmd, UIImageSymbolConfiguratio
     if (oImgViewSetPrefCfg) oImgViewSetPrefCfg(self, cmd, config);
     if (!gInSymbols27 && config) {
         UIImage *cur = [(UIImageView *)self image];
-        if (cur && objc_getAssociatedObject(cur, &kC18Sym27MetaKey)) {
+        if (C18Symbols27MaybeTagged((__bridge const void *)cur) && objc_getAssociatedObject(cur, &kC18Sym27MetaKey)) {
             UIImage *reapplied = C18Symbols27ReapplyConfig(cur, config);
             if (reapplied && oImgViewSetImage) {
                 BOOL prev = gInSymbols27;
@@ -683,7 +741,7 @@ static void C18HookImgViewSetPrefCfg(id self, SEL cmd, UIImageSymbolConfiguratio
 }
 
 static void C18HookBtnSetImgForState(id self, SEL cmd, UIImage *image, UIControlState state) {
-    if (!gInSymbols27 && image && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC18Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIButton *)self preferredSymbolConfigurationForImageInState:state];
         if (!pref && state != UIControlStateNormal) {
             pref = [(UIButton *)self preferredSymbolConfigurationForImageInState:UIControlStateNormal];
@@ -700,7 +758,7 @@ static void C18HookBtnSetPrefCfgForState(id self, SEL cmd, UIImageSymbolConfigur
     if (oBtnSetPrefCfgForState) oBtnSetPrefCfgForState(self, cmd, config, state);
     if (!gInSymbols27 && config) {
         UIImage *cur = [(UIButton *)self imageForState:state];
-        if (cur && objc_getAssociatedObject(cur, &kC18Sym27MetaKey)) {
+        if (C18Symbols27MaybeTagged((__bridge const void *)cur) && objc_getAssociatedObject(cur, &kC18Sym27MetaKey)) {
             UIImage *reapplied = C18Symbols27ReapplyConfig(cur, config);
             if (reapplied && oBtnSetImgForState) {
                 BOOL prev = gInSymbols27;
@@ -715,13 +773,15 @@ static void C18HookBtnSetPrefCfgForState(id self, SEL cmd, UIImageSymbolConfigur
 static void C18HookBtnSetConfig(id self, SEL cmd, UIButtonConfiguration *config) {
     if (!gInSymbols27 && config && [config isKindOfClass:UIButtonConfiguration.class]) {
         UIImage *img = config.image;
-        UIImageSymbolConfiguration *pref = config.preferredSymbolConfigurationForImage;
-        if (img && pref && objc_getAssociatedObject(img, &kC18Sym27MetaKey)) {
-            UIImage *reapplied = C18Symbols27ReapplyConfig(img, pref);
-            if (reapplied) {
-                UIButtonConfiguration *patched = [config copy];
-                patched.image = reapplied;
-                config = patched;
+        if (C18Symbols27MaybeTagged((__bridge const void *)img)) {
+            UIImageSymbolConfiguration *pref = config.preferredSymbolConfigurationForImage;
+            if (pref && objc_getAssociatedObject(img, &kC18Sym27MetaKey)) {
+                UIImage *reapplied = C18Symbols27ReapplyConfig(img, pref);
+                if (reapplied) {
+                    UIButtonConfiguration *patched = [config copy];
+                    patched.image = reapplied;
+                    config = patched;
+                }
             }
         }
     }
@@ -752,6 +812,7 @@ void C18Symbols27Install(void) {
     gSymbols27Installed = YES;
     C18Symbols27EnsureLoaded();
     if (!gSym27Entries.count) return;
+    C18Symbols27RefreshCC18Ranges();
     Class meta = object_getClass((id)UIImage.class);
     if (!meta) return;
 

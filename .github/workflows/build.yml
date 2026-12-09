@@ -1,4 +1,4 @@
-name: Build iOS27-ControlCenter 2.0.2
+name: Build iOS27-ControlCenter 2.0.3
 on:
   workflow_dispatch:
 permissions:
@@ -108,10 +108,10 @@ jobs:
         run: python3 tools/verify_delivery.py
       - uses: actions/upload-artifact@v4
         with:
-          name: iOS27-ControlCenter-2.0.2-dual
+          name: iOS27-ControlCenter-2.0.3-dual
           path: |
-            dist/com.ning.ios27controlcenter_2.0.2_iphoneos-arm64.deb
-            dist/com.ning.ios27controlcenter_2.0.2_iphoneos-arm64e.deb
+            dist/com.ning.ios27controlcenter_2.0.3_iphoneos-arm64.deb
+            dist/com.ning.ios27controlcenter_2.0.3_iphoneos-arm64e.deb
             build/package-validation.json
             build/retained-seven-validation.json
             build/Glyphs27Out/glyphs27-report.json

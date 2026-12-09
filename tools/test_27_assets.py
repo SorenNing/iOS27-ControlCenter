@@ -100,6 +100,10 @@ def check_runtime_hooks():
     assert "setConfiguration:" in src
     assert "isSymbolImage" in src
     assert "C18Symbols27AddrInCC18" in src
+    assert "gSym27PtrBloom" in src
+    assert "C18Symbols27MaybeTagged" in src
+    assert "C18Symbols27ParseConfig" in src
+    assert "UIGraphicsImageRendererFormatRangeStandard" in src
     assert "HearingAidsModule18.bundle" in src
     assert "C18Symbols27Install();" in tweak
     assert "C18IOS27ExperienceInstall();" in tweak
@@ -110,12 +114,22 @@ def check_runtime_hooks():
     ):
         assert forbidden not in exp, f"Regressive white-border/opaque-pill helper must stay removed: {forbidden}"
     for token in (
-        "kCC27ScrollDamping = 0.52",
-        "kCC27ScrollResponse = 0.52",
-        "kCC27StretchDamping = 0.56",
-        "kCC27MaxModuleStretchScale = 0.11",
-        "kCC27MaxModuleSpreadDistance = 14.0",
+        "kCC27ScrollDamping = 0.70",
+        "kCC27ScrollResponse = 0.40",
+        "kCC27SettlingDamping = 0.80",
+        "kCC27StretchDamping = 0.75",
+        "kCC27MaxPageStretchScale = 0.035",
+        "kCC27MaxModuleSpreadDistance = 5.0",
+        "kCC27VelocityStretchQuantum = 0.01",
         "kCC27EditPulseWidth = 3.0",
+        "C18GlassChrome.L0",
+        "CAFrameRateRangeMake(80.0f, 120.0f, 120.0f)",
+        "C18ExpMakeFluidSpring",
+        "C18ExpFastIvar",
+        "gIvShellPlus",
+        "gIvShellPower",
+        "C18ExpStyleTopHeaderButton",
+        "C18ExpSyncTopHeaderButtons",
         "C18PageControl",
         "C18PageIndicatorView",
         "C18ModuleView",
@@ -126,7 +140,6 @@ def check_runtime_hooks():
         "C18ResizeHandle",
         "C18GalleryTileView",
         "C18MediaRouteButton",
-        "C18ExpTriggerPresentBounce",
         "C18ExpApplySliderOverdrag",
         "C18ExpStyleResizeHandle",
     ):

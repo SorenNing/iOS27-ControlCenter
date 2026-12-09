@@ -1,4 +1,4 @@
-# iOS27控制中心 (`com.ning.ios27controlcenter`) 2.0.4
+# iOS27控制中心 (`com.ning.ios27controlcenter`) 2.0.5
 
 面向 iOS 16–17 的完整 **iOS 27.3 (`24C5058a`) 液态玻璃控制中心**（双架构支持：`iphoneos-arm64` 普通无根版与 `iphoneos-arm64e` RootHide 版）。
 
@@ -11,4 +11,4 @@
   - 彻底移除翻页期对包含 20+ `CABackdropLayer` 的页面容器做 `CATransform3DScale` 缩放（消除每帧纹理重分配引起的卡顿与发热），改用真实 `C18Shell` 回调驱动的 100% 纯平移交错波浪（`14pt` 扩散、`26pt` 越界橡皮筋）、方向过冲欠阻尼落定（`0.62–0.64 / 0.44–0.46`）、下拉弹出落定弹性、模块按压回弹（含 `C18ModuleView`）及纯平移滑杆过拉回弹；
   - 缓存全部类指针与 `Ivar` 句柄（零热路径反射查找）并全链路脏检查，保留通透液态玻璃缩放把手与全部现有视觉效果。
 - **15 套 iOS 27.3 更新版 `.ca` 动态动画 + 27.3 CoreMaterial 样式集**：替换新版录屏 v3、低电量、静音、方向锁、镜像、深色外观、睡眠专注等（其余 44 套 `.ca` 与 27.3 原盘逐字节一致）；零 `backboardd` 液态玻璃引擎，覆盖安装后手动注销桌面即可生效。
-- **包元数据**：`Package: com.ning.ios27controlcenter`，`Name: iOS27控制中心`，`Version: 2.0.4`，`Author: Ning`，`Maintainer: Ning`，与旧版 CC18 互斥自动替换。
+- **包元数据**：`Package: com.ning.ios27controlcenter`，`Name: iOS27控制中心`，`Version: 2.0.5`，`Author: Ning`，`Maintainer: Ning`，与旧版 CC18 互斥自动替换。

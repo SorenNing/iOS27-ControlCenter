@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.4"
+VERSION = "2.0.5"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"

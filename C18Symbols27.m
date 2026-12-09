@@ -17,6 +17,7 @@
 extern void MSHookMessageEx(Class, SEL, IMP, IMP *);
 
 static BOOL gSymbols27Installed = NO;
+static BOOL gBtnGlyphGuardInstalled = NO;
 static _Thread_local BOOL gInSymbols27 = NO;
 static NSString *gSym27Dir = nil;
 static NSDictionary<NSString *, NSDictionary *> *gSym27Entries = nil;
@@ -25,16 +26,19 @@ static NSCache<NSString *, UIImage *> *gSym27RawCache = nil;
 static NSCache<NSString *, UIImage *> *gSym27ScaledCache = nil;
 static NSCache<UIImageConfiguration *, id> *gSym27CfgCache = nil;
 static char kC18Sym27MetaKey;
-static uintptr_t gCC18TextStart = 0;
-static uintptr_t gCC18TextEnd = 0;
-static uintptr_t gCC18ModTextStart = 0;
-static uintptr_t gCC18ModTextEnd = 0;
+static _Atomic uintptr_t gCC18TextStart = 0;
+static _Atomic uintptr_t gCC18TextEnd = 0;
+static _Atomic uintptr_t gCC18ModTextStart = 0;
+static _Atomic uintptr_t gCC18ModTextEnd = 0;
+static _Atomic int gCC18NeedRescan = 1;
 static CFTimeInterval gCC18LastRangeScan = 0.0;
 
-// Lock-free 512-slot exact-pointer 2-way table (4KiB L1-resident).
+// Lock-free 4096-slot exact-pointer 2-way table (32KiB L1/L2-resident).
 // Unlike a monotonic bloom filter, exact pointer slots never saturate into
 // false positives over long uptime; unrelated SpringBoard images exit in ~1ns.
-static _Atomic uintptr_t gSym27PtrTable[512];
+// Cache hits always re-mark their pointer, and ControlCenter18 callers check
+// AddrInCC18 directly so CC glyph sizing can never suffer an eviction miss.
+static _Atomic uintptr_t gSym27PtrTable[4096];
 static NSBundle *gSym27HearingBundle = nil;
 
 @interface C18Sym27Meta : NSObject
@@ -42,6 +46,9 @@ static NSBundle *gSym27HearingBundle = nil;
 @property (nonatomic, copy) NSString *canonical;
 @property (nonatomic, copy) NSString *appliedConfigDesc;
 @property (nonatomic, strong) UIImageConfiguration *appliedConfig;
+@property (nonatomic, strong) UIColor *tintColor;
+@property (nonatomic) UIImageRenderingMode explicitRenderingMode;
+@property (nonatomic) BOOL usedDefaultUnconfiguredMetrics;
 @property (nonatomic) BOOL isPrivate;
 @property (nonatomic) BOOL bold;
 @end
@@ -68,6 +75,8 @@ static id (*oApplySymCfg)(id, SEL, UIImageSymbolConfiguration *);
 static id (*oApplyCfg)(id, SEL, UIImageConfiguration *);
 static id (*oWithCfg)(id, SEL, UIImageConfiguration *);
 static id (*oWithRenderingMode)(id, SEL, UIImageRenderingMode);
+static id (*oWithTintColor)(id, SEL, UIColor *);
+static id (*oWithTintColorMode)(id, SEL, UIColor *, UIImageRenderingMode);
 static BOOL (*oIsSymbolImage)(id, SEL);
 static id (*oSymbolConfig)(id, SEL);
 static id (*oImgViewInitWithImage)(id, SEL, UIImage *);
@@ -76,10 +85,12 @@ static void (*oImgViewSetPrefCfg)(id, SEL, UIImageSymbolConfiguration *);
 static void (*oBtnSetImgForState)(id, SEL, UIImage *, UIControlState);
 static void (*oBtnSetPrefCfgForState)(id, SEL, UIImageSymbolConfiguration *, UIControlState);
 static void (*oBtnSetConfig)(id, SEL, UIButtonConfiguration *);
+static void (*oBtnModSetGlyphImage)(id, SEL, UIImage *);
 
 // Forward declarations for all static helpers (strict C99 rule)
 static void C18Symbols27MarkTagged(const void *ptr);
 static BOOL C18Symbols27MaybeTagged(const void *ptr);
+static void C18Symbols27OnImageAdd(const struct mach_header *mh, intptr_t slide);
 static void C18Symbols27RefreshCC18Ranges(void);
 static BOOL C18Symbols27AddrInCC18(const void *rawAddr);
 static NSString *C18Symbols27ResolveDir(void);
@@ -89,9 +100,9 @@ static C18Sym27ParsedCfg *C18Symbols27ParseConfig(UIImageConfiguration *config);
 static BOOL C18Symbols27ConfigIsBold(UIImageConfiguration *config);
 static UIImage *C18Symbols27RawImage(NSString *filename);
 static UIImage *C18Symbols27RenderFitted(UIImage *raw, CGSize targetSize, UIImage *orig);
-static void C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *canonical,
-                                   BOOL isPrivate, BOOL bold, UIImageConfiguration *cfg, NSString *cfgDesc);
-static void C18Symbols27CopyMeta(UIImage *src, UIImage *dst);
+static C18Sym27Meta *C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *canonical,
+                                           BOOL isPrivate, BOOL bold, UIImageConfiguration *cfg, NSString *cfgDesc);
+static C18Sym27Meta *C18Symbols27CopyMeta(UIImage *src, UIImage *dst);
 static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
                                    UIImage *orig, BOOL isPrivate);
 static UIImage *C18Symbols27ReapplyConfig(UIImage *img, UIImageConfiguration *config);
@@ -104,6 +115,8 @@ static id C18HookApplySymCfg(id self, SEL cmd, UIImageSymbolConfiguration *confi
 static id C18HookApplyCfg(id self, SEL cmd, UIImageConfiguration *config);
 static id C18HookWithCfg(id self, SEL cmd, UIImageConfiguration *config);
 static id C18HookWithRenderingMode(id self, SEL cmd, UIImageRenderingMode mode);
+static id C18HookWithTintColor(id self, SEL cmd, UIColor *color);
+static id C18HookWithTintColorMode(id self, SEL cmd, UIColor *color, UIImageRenderingMode mode);
 static BOOL C18HookIsSymbolImage(id self, SEL cmd);
 static id C18HookSymbolConfig(id self, SEL cmd);
 static id C18HookImgViewInitWithImage(id self, SEL cmd, UIImage *image);
@@ -112,13 +125,14 @@ static void C18HookImgViewSetPrefCfg(id self, SEL cmd, UIImageSymbolConfiguratio
 static void C18HookBtnSetImgForState(id self, SEL cmd, UIImage *image, UIControlState state);
 static void C18HookBtnSetPrefCfgForState(id self, SEL cmd, UIImageSymbolConfiguration *config, UIControlState state);
 static void C18HookBtnSetConfig(id self, SEL cmd, UIButtonConfiguration *config);
+static void C18HookBtnModSetGlyphImage(id self, SEL cmd, UIImage *image);
 
 static void C18Symbols27MarkTagged(const void *ptr) {
     if (!ptr) return;
     uintptr_t p = (uintptr_t)ptr;
     uintptr_t v = p >> 4;
-    uint32_t s1 = (uint32_t)((v ^ (v >> 9)) & 511u);
-    uint32_t s2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 23) & 511u);
+    uint32_t s1 = (uint32_t)((v ^ (v >> 12)) & 4095u);
+    uint32_t s2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 20) & 4095u);
     uintptr_t cur1 = atomic_load_explicit(&gSym27PtrTable[s1], memory_order_relaxed);
     if (cur1 == p) return;
     if (cur1 == 0) {
@@ -132,17 +146,31 @@ static BOOL C18Symbols27MaybeTagged(const void *ptr) {
     if (!ptr) return NO;
     uintptr_t p = (uintptr_t)ptr;
     uintptr_t v = p >> 4;
-    uint32_t s1 = (uint32_t)((v ^ (v >> 9)) & 511u);
+    uint32_t s1 = (uint32_t)((v ^ (v >> 12)) & 4095u);
     if (atomic_load_explicit(&gSym27PtrTable[s1], memory_order_acquire) == p) return YES;
-    uint32_t s2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 23) & 511u);
+    uint32_t s2 = (uint32_t)((((uint32_t)v * 2654435761u) >> 20) & 4095u);
     return atomic_load_explicit(&gSym27PtrTable[s2], memory_order_acquire) == p;
 }
 
+static void C18Symbols27OnImageAdd(const struct mach_header *mh, intptr_t slide) {
+    (void)mh;
+    (void)slide;
+    atomic_store_explicit(&gCC18NeedRescan, 1, memory_order_release);
+}
+
 static void C18Symbols27RefreshCC18Ranges(void) {
-    if (gCC18TextStart && gCC18ModTextStart) return;
-    CFTimeInterval now = CACurrentMediaTime();
-    if (gCC18LastRangeScan > 0.0 && (now - gCC18LastRangeScan) < 2.0) return;
-    gCC18LastRangeScan = now;
+    uintptr_t mainStart = atomic_load_explicit(&gCC18TextStart, memory_order_acquire);
+    uintptr_t modsStart = atomic_load_explicit(&gCC18ModTextStart, memory_order_acquire);
+    if (mainStart && modsStart) return;
+    int need = atomic_exchange_explicit(&gCC18NeedRescan, 0, memory_order_acq_rel);
+    if (!need) {
+        // Only throttle when main ControlCenter18.dylib is already resolved or no new image loaded.
+        CFTimeInterval now = CACurrentMediaTime();
+        if (gCC18LastRangeScan > 0.0 && (now - gCC18LastRangeScan) < 2.0) return;
+        gCC18LastRangeScan = now;
+    } else {
+        gCC18LastRangeScan = CACurrentMediaTime();
+    }
 
     uint32_t count = _dyld_image_count();
     for (uint32_t i = 0; i < count; i++) {
@@ -151,8 +179,8 @@ static void C18Symbols27RefreshCC18Ranges(void) {
         BOOL isMain = (strstr(name, "ControlCenter18.dylib") != NULL);
         BOOL isMods = (!isMain && strstr(name, "ControlCenter18Modules.dylib") != NULL);
         if (!isMain && !isMods) continue;
-        if (isMain && gCC18TextStart) continue;
-        if (isMods && gCC18ModTextStart) continue;
+        if (isMain && mainStart) continue;
+        if (isMods && modsStart) continue;
         const struct mach_header_64 *hdr = (const struct mach_header_64 *)_dyld_get_image_header(i);
         if (!hdr || hdr->magic != MH_MAGIC_64) continue;
         intptr_t slide = _dyld_get_image_vmaddr_slide(i);
@@ -165,11 +193,13 @@ static void C18Symbols27RefreshCC18Ranges(void) {
                     uintptr_t start = (uintptr_t)((intptr_t)seg->vmaddr + slide);
                     uintptr_t end = start + (uintptr_t)seg->vmsize;
                     if (isMain) {
-                        gCC18TextStart = start;
-                        gCC18TextEnd = end;
+                        atomic_store_explicit(&gCC18TextEnd, end, memory_order_release);
+                        atomic_store_explicit(&gCC18TextStart, start, memory_order_release);
+                        mainStart = start;
                     } else {
-                        gCC18ModTextStart = start;
-                        gCC18ModTextEnd = end;
+                        atomic_store_explicit(&gCC18ModTextEnd, end, memory_order_release);
+                        atomic_store_explicit(&gCC18ModTextStart, start, memory_order_release);
+                        modsStart = start;
                     }
                     break;
                 }
@@ -181,8 +211,12 @@ static void C18Symbols27RefreshCC18Ranges(void) {
 
 static BOOL C18Symbols27AddrInCC18(const void *rawAddr) {
     if (!rawAddr) return NO;
-    if (!gCC18TextStart || !gCC18ModTextStart) {
+    uintptr_t mainStart = atomic_load_explicit(&gCC18TextStart, memory_order_acquire);
+    uintptr_t modsStart = atomic_load_explicit(&gCC18ModTextStart, memory_order_acquire);
+    if (!mainStart || (!modsStart && atomic_load_explicit(&gCC18NeedRescan, memory_order_acquire))) {
         C18Symbols27RefreshCC18Ranges();
+        mainStart = atomic_load_explicit(&gCC18TextStart, memory_order_acquire);
+        modsStart = atomic_load_explicit(&gCC18ModTextStart, memory_order_acquire);
     }
 #if defined(__has_feature)
 #if __has_feature(ptrauth_calls)
@@ -193,8 +227,8 @@ static BOOL C18Symbols27AddrInCC18(const void *rawAddr) {
 #else
     uintptr_t pc = (uintptr_t)rawAddr;
 #endif
-    if (gCC18TextStart && pc >= gCC18TextStart && pc < gCC18TextEnd) return YES;
-    if (gCC18ModTextStart && pc >= gCC18ModTextStart && pc < gCC18ModTextEnd) return YES;
+    if (mainStart && pc >= mainStart && pc < atomic_load_explicit(&gCC18TextEnd, memory_order_acquire)) return YES;
+    if (modsStart && pc >= modsStart && pc < atomic_load_explicit(&gCC18ModTextEnd, memory_order_acquire)) return YES;
     return NO;
 }
 
@@ -374,9 +408,9 @@ static UIImage *C18Symbols27RenderFitted(UIImage *raw, CGSize targetSize, UIImag
     return rendered;
 }
 
-static void C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *canonical,
-                                   BOOL isPrivate, BOOL bold, UIImageConfiguration *cfg, NSString *cfgDesc) {
-    if (!img || !canonical.length) return;
+static C18Sym27Meta *C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *canonical,
+                                           BOOL isPrivate, BOOL bold, UIImageConfiguration *cfg, NSString *cfgDesc) {
+    if (!img || !canonical.length) return nil;
     C18Sym27Meta *meta = [C18Sym27Meta new];
     meta.rawName = rawName ?: canonical;
     meta.canonical = canonical;
@@ -384,19 +418,29 @@ static void C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *ca
     meta.bold = bold;
     meta.appliedConfig = cfg;
     meta.appliedConfigDesc = cfgDesc ?: @"";
+    meta.explicitRenderingMode = UIImageRenderingModeAutomatic;
     objc_setAssociatedObject(img, &kC18Sym27MetaKey, meta, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     C18Symbols27MarkTagged((__bridge const void *)img);
+    return meta;
 }
 
-static void C18Symbols27CopyMeta(UIImage *src, UIImage *dst) {
-    if (!src || !dst || src == dst) return;
-    if (!C18Symbols27MaybeTagged((__bridge const void *)src)) return;
+static C18Sym27Meta *C18Symbols27CopyMeta(UIImage *src, UIImage *dst) {
+    if (!src || !dst || src == dst) return nil;
     C18Sym27Meta *meta = objc_getAssociatedObject(src, &kC18Sym27MetaKey);
-    if (!meta || !meta.canonical.length) return;
-    if (!C18Symbols27MaybeTagged((__bridge const void *)dst) || !objc_getAssociatedObject(dst, &kC18Sym27MetaKey)) {
-        C18Symbols27AttachMeta(dst, meta.rawName, meta.canonical, meta.isPrivate, meta.bold,
-                               meta.appliedConfig, meta.appliedConfigDesc);
+    if (!meta || !meta.canonical.length) return nil;
+    C18Sym27Meta *existing = objc_getAssociatedObject(dst, &kC18Sym27MetaKey);
+    if (existing) {
+        C18Symbols27MarkTagged((__bridge const void *)dst);
+        return existing;
     }
+    C18Sym27Meta *copy = C18Symbols27AttachMeta(dst, meta.rawName, meta.canonical, meta.isPrivate, meta.bold,
+                                                meta.appliedConfig, meta.appliedConfigDesc);
+    if (copy) {
+        copy.tintColor = meta.tintColor;
+        copy.explicitRenderingMode = meta.explicitRenderingMode;
+        copy.usedDefaultUnconfiguredMetrics = meta.usedDefaultUnconfiguredMetrics;
+    }
+    return copy;
 }
 
 static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
@@ -439,11 +483,19 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
                           (int)llround(insets.top * 10.0), (int)llround(insets.left * 10.0),
                           (int)llround(insets.bottom * 10.0), (int)llround(insets.right * 10.0),
                           (int)llround(base * 10.0)];
+    BOOL usedDefault17 = (config == nil && hasOrigMetrics);
     UIImage *cached = [gSym27ScaledCache objectForKey:cacheKey];
     if (cached) {
         C18Sym27Meta *existing = objc_getAssociatedObject(cached, &kC18Sym27MetaKey);
         if (!existing || (config && !existing.appliedConfig)) {
-            C18Symbols27AttachMeta(cached, name, canonical, isPrivate, bold, config, cfgKey);
+            C18Sym27Meta *attached = C18Symbols27AttachMeta(cached, name, canonical, isPrivate, bold, config, cfgKey);
+            if (attached) attached.usedDefaultUnconfiguredMetrics = usedDefault17;
+        } else {
+            if (!existing.appliedConfig && usedDefault17) {
+                existing.usedDefaultUnconfiguredMetrics = YES;
+            }
+            // Re-mark pointer in lock-free table so long-lived cached glyphs never suffer eviction misses.
+            C18Symbols27MarkTagged((__bridge const void *)cached);
         }
         return cached;
     }
@@ -452,13 +504,14 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
     if (!raw) return orig;
     UIImage *fitted = C18Symbols27RenderFitted(raw, targetSize, hasOrigMetrics ? orig : nil);
     if (!fitted) return orig;
-    C18Symbols27AttachMeta(fitted, name, canonical, isPrivate, bold, config, cfgKey);
+    C18Sym27Meta *attached = C18Symbols27AttachMeta(fitted, name, canonical, isPrivate, bold, config, cfgKey);
+    if (attached) attached.usedDefaultUnconfiguredMetrics = usedDefault17;
     [gSym27ScaledCache setObject:fitted forKey:cacheKey];
     return fitted;
 }
 
 static UIImage *C18Symbols27ReapplyConfig(UIImage *img, UIImageConfiguration *config) {
-    if (!img || !config || !C18Symbols27MaybeTagged((__bridge const void *)img)) return nil;
+    if (!img || !config) return nil;
     C18Sym27Meta *meta = objc_getAssociatedObject(img, &kC18Sym27MetaKey);
     if (!meta || !meta.canonical.length) return nil;
 
@@ -493,12 +546,44 @@ static UIImage *C18Symbols27ReapplyConfig(UIImage *img, UIImageConfiguration *co
     UIImage *res = C18Symbols27Lookup(meta.rawName, effective,
                                       [nativeRef isKindOfClass:UIImage.class] ? nativeRef : nil,
                                       meta.isPrivate);
-    gInSymbols27 = prev;
     if (res && res != img) {
+        BOOL nextBold = C18Symbols27ConfigIsBold(effective);
+        // Preserve tint color / explicit rendering mode on a derived copy without mutating cached templates.
+        if (meta.tintColor) {
+            UIImage *tinted = nil;
+            if (meta.explicitRenderingMode != UIImageRenderingModeAutomatic && oWithTintColorMode) {
+                tinted = oWithTintColorMode(res, @selector(imageWithTintColor:renderingMode:),
+                                            meta.tintColor, meta.explicitRenderingMode);
+            } else if (oWithTintColor) {
+                tinted = oWithTintColor(res, @selector(imageWithTintColor:), meta.tintColor);
+            }
+            if ([tinted isKindOfClass:UIImage.class] && tinted != res) {
+                C18Sym27Meta *tm = C18Symbols27AttachMeta(tinted, meta.rawName, meta.canonical, meta.isPrivate,
+                                                          nextBold, effective, cfgKey);
+                if (tm) {
+                    tm.tintColor = meta.tintColor;
+                    tm.explicitRenderingMode = meta.explicitRenderingMode;
+                }
+                gInSymbols27 = prev;
+                return tinted;
+            }
+        } else if (meta.explicitRenderingMode != UIImageRenderingModeAutomatic &&
+                   res.renderingMode != meta.explicitRenderingMode && oWithRenderingMode) {
+            UIImage *moded = oWithRenderingMode(res, @selector(imageWithRenderingMode:), meta.explicitRenderingMode);
+            if ([moded isKindOfClass:UIImage.class] && moded != res) {
+                C18Sym27Meta *mm = C18Symbols27AttachMeta(moded, meta.rawName, meta.canonical, meta.isPrivate,
+                                                          nextBold, effective, cfgKey);
+                if (mm) mm.explicitRenderingMode = meta.explicitRenderingMode;
+                gInSymbols27 = prev;
+                return moded;
+            }
+        }
         C18Symbols27AttachMeta(res, meta.rawName, meta.canonical, meta.isPrivate,
-                               C18Symbols27ConfigIsBold(effective), effective, cfgKey);
+                               nextBold, effective, cfgKey);
+        gInSymbols27 = prev;
         return res;
     }
+    gInSymbols27 = prev;
     return nil;
 }
 
@@ -557,36 +642,39 @@ static id C18HookNamedInBundle(id self, SEL cmd, NSString *name, NSBundle *bundl
 }
 
 static id C18HookApplySymCfg(id self, SEL cmd, UIImageSymbolConfiguration *config) {
-    if (!gInSymbols27 && config && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class]) {
+    BOOL tagged = C18Symbols27MaybeTagged((__bridge const void *)self) || C18Symbols27AddrInCC18(__builtin_return_address(0));
+    if (!gInSymbols27 && config && tagged && [self isKindOfClass:UIImage.class]) {
         UIImage *reapplied = C18Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
     id out = oApplySymCfg ? oApplySymCfg(self, cmd, config) : self;
-    if (C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (tagged && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
 }
 
 static id C18HookApplyCfg(id self, SEL cmd, UIImageConfiguration *config) {
-    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
+    BOOL tagged = C18Symbols27MaybeTagged((__bridge const void *)self) || C18Symbols27AddrInCC18(__builtin_return_address(0));
+    if (!gInSymbols27 && tagged && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
         UIImage *reapplied = C18Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
     id out = oApplyCfg ? oApplyCfg(self, cmd, config) : self;
-    if (C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (tagged && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
 }
 
 static id C18HookWithCfg(id self, SEL cmd, UIImageConfiguration *config) {
-    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
+    BOOL tagged = C18Symbols27MaybeTagged((__bridge const void *)self) || C18Symbols27AddrInCC18(__builtin_return_address(0));
+    if (!gInSymbols27 && tagged && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
         UIImage *reapplied = C18Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
     id out = oWithCfg ? oWithCfg(self, cmd, config) : self;
-    if (C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+    if (tagged && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
         C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
     }
     return out;
@@ -595,7 +683,29 @@ static id C18HookWithCfg(id self, SEL cmd, UIImageConfiguration *config) {
 static id C18HookWithRenderingMode(id self, SEL cmd, UIImageRenderingMode mode) {
     id out = oWithRenderingMode ? oWithRenderingMode(self, cmd, mode) : self;
     if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
-        C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
+        C18Sym27Meta *copied = C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
+        if (copied) copied.explicitRenderingMode = mode;
+    }
+    return out;
+}
+
+static id C18HookWithTintColor(id self, SEL cmd, UIColor *color) {
+    id out = oWithTintColor ? oWithTintColor(self, cmd, color) : self;
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+        C18Sym27Meta *copied = C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
+        if (copied && color) copied.tintColor = color;
+    }
+    return out;
+}
+
+static id C18HookWithTintColorMode(id self, SEL cmd, UIColor *color, UIImageRenderingMode mode) {
+    id out = oWithTintColorMode ? oWithTintColorMode(self, cmd, color, mode) : self;
+    if (!gInSymbols27 && C18Symbols27MaybeTagged((__bridge const void *)self) && [self isKindOfClass:UIImage.class] && [out isKindOfClass:UIImage.class]) {
+        C18Sym27Meta *copied = C18Symbols27CopyMeta((UIImage *)self, (UIImage *)out);
+        if (copied) {
+            if (color) copied.tintColor = color;
+            copied.explicitRenderingMode = mode;
+        }
     }
     return out;
 }
@@ -603,20 +713,24 @@ static id C18HookWithRenderingMode(id self, SEL cmd, UIImageRenderingMode mode) 
 static BOOL C18HookIsSymbolImage(id self, SEL cmd) {
     BOOL orig = oIsSymbolImage ? oIsSymbolImage(self, cmd) : NO;
     if (orig || gInSymbols27) return orig;
-    // Fast-path: check lock-free bloom + 2-compare PC range FIRST (~2ns, zero spinlocks).
-    if (!C18Symbols27MaybeTagged((__bridge const void *)self)) return NO;
+    // Fast-path: 2 integer compares for ControlCenter18 callers (~1ns); unrelated callers exit immediately.
     if (!C18Symbols27AddrInCC18(__builtin_return_address(0))) return NO;
-    return ([self isKindOfClass:UIImage.class] && objc_getAssociatedObject(self, &kC18Sym27MetaKey) != nil);
+    if (![self isKindOfClass:UIImage.class]) return NO;
+    if (objc_getAssociatedObject(self, &kC18Sym27MetaKey) != nil) {
+        C18Symbols27MarkTagged((__bridge const void *)self);
+        return YES;
+    }
+    return NO;
 }
 
 static id C18HookSymbolConfig(id self, SEL cmd) {
     id orig = oSymbolConfig ? oSymbolConfig(self, cmd) : nil;
     if (orig || gInSymbols27) return orig;
-    if (!C18Symbols27MaybeTagged((__bridge const void *)self)) return orig;
     if (!C18Symbols27AddrInCC18(__builtin_return_address(0))) return orig;
     if ([self isKindOfClass:UIImage.class]) {
         C18Sym27Meta *meta = objc_getAssociatedObject(self, &kC18Sym27MetaKey);
         if (meta && [meta.appliedConfig isKindOfClass:UIImageSymbolConfiguration.class]) {
+            C18Symbols27MarkTagged((__bridge const void *)self);
             return meta.appliedConfig;
         }
     }
@@ -715,6 +829,36 @@ static void C18HookBtnSetConfig(id self, SEL cmd, UIButtonConfiguration *config)
     if (oBtnSetConfig) oBtnSetConfig(self, cmd, config);
 }
 
+static void C18HookBtnModSetGlyphImage(id self, SEL cmd, UIImage *image) {
+    if (!gInSymbols27 && [image isKindOfClass:UIImage.class]) {
+        C18Sym27Meta *meta = objc_getAssociatedObject(image, &kC18Sym27MetaKey);
+        if (meta && !meta.appliedConfig && meta.usedDefaultUnconfiguredMetrics) {
+            // Standalone connectivity/hearing modules pass unconfigured systemImageNamed: (17pt)
+            // before attachment to C18ButtonModuleView; upgrade once to Control Center's 25pt Semibold Medium.
+            CGFloat screenW = UIScreen.mainScreen.bounds.size.width;
+            CGFloat scaleFactor = (screenW >= 420.0) ? 1.04 : ((screenW > 1.0 && screenW < 385.0) ? 0.94 : 1.0);
+            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:(25.0 * scaleFactor)
+                                                                                              weight:UIImageSymbolWeightSemibold
+                                                                                               scale:UIImageSymbolScaleMedium];
+            if (cfg) {
+                UIImage *sized = C18Symbols27ReapplyConfig(image, cfg);
+                if (sized) image = sized;
+            }
+        }
+    }
+    if (oBtnModSetGlyphImage) oBtnModSetGlyphImage(self, cmd, image);
+}
+
+void C18Symbols27InstallButtonGlyphGuard(void) {
+    if (gBtnGlyphGuardInstalled) return;
+    Class cls = objc_getClass("CCUIButtonModuleView");
+    if (!cls) return;
+    SEL s = sel_registerName("setGlyphImage:");
+    if (!class_getInstanceMethod(cls, s)) return;
+    gBtnGlyphGuardInstalled = YES;
+    MSHookMessageEx(cls, s, (IMP)C18HookBtnModSetGlyphImage, (IMP *)&oBtnModSetGlyphImage);
+}
+
 UIImage *C18Symbol27Image(NSString *name, CGFloat pointSize, BOOL bold) {
     if (!name.length) return nil;
     C18Symbols27EnsureLoaded();
@@ -739,7 +883,9 @@ void C18Symbols27Install(void) {
     gSymbols27Installed = YES;
     C18Symbols27EnsureLoaded();
     if (!gSym27Entries.count) return;
+    _dyld_register_func_for_add_image(C18Symbols27OnImageAdd);
     C18Symbols27RefreshCC18Ranges();
+    C18Symbols27InstallButtonGlyphGuard();
     Class meta = object_getClass((id)UIImage.class);
     if (!meta) return;
 
@@ -778,6 +924,14 @@ void C18Symbols27Install(void) {
     SEL s7a = @selector(imageWithRenderingMode:);
     if (class_getInstanceMethod(UIImage.class, s7a)) {
         MSHookMessageEx(UIImage.class, s7a, (IMP)C18HookWithRenderingMode, (IMP *)&oWithRenderingMode);
+    }
+    SEL s7b = @selector(imageWithTintColor:);
+    if (class_getInstanceMethod(UIImage.class, s7b)) {
+        MSHookMessageEx(UIImage.class, s7b, (IMP)C18HookWithTintColor, (IMP *)&oWithTintColor);
+    }
+    SEL s7c = @selector(imageWithTintColor:renderingMode:);
+    if (class_getInstanceMethod(UIImage.class, s7c)) {
+        MSHookMessageEx(UIImage.class, s7c, (IMP)C18HookWithTintColorMode, (IMP *)&oWithTintColorMode);
     }
     SEL s7g = @selector(isSymbolImage);
     if (class_getInstanceMethod(UIImage.class, s7g)) {

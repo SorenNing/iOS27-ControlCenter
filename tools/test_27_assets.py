@@ -96,17 +96,25 @@ def check_runtime_hooks():
     assert "UIImageRenderingModeAlwaysOriginal" in src
     assert "imageByApplyingSymbolConfiguration:" in src
     assert "imageWithRenderingMode:" in src
+    assert "imageWithTintColor:" in src
+    assert "imageWithTintColor:renderingMode:" in src
     assert "setPreferredSymbolConfiguration:" in src
     assert "setConfiguration:" in src
     assert "isSymbolImage" in src
+    assert "C18Symbols27OnImageAdd" in src
+    assert "_dyld_register_func_for_add_image" in src
     assert "C18Symbols27AddrInCC18" in src
     assert "gSym27PtrTable" in src
     assert "C18Symbols27MaybeTagged" in src
     assert "C18Symbols27ParseConfig" in src
+    assert "usedDefaultUnconfiguredMetrics" in src
+    assert "C18HookBtnModSetGlyphImage" in src
+    assert "C18Symbols27InstallButtonGlyphGuard" in src
     assert "UIGraphicsImageRendererFormatRangeStandard" in src
     assert "HearingAidsModule18.bundle" in src
     assert "C18Symbols27Install();" in tweak
     assert "C18IOS27ExperienceInstall();" in tweak
+    assert "C18Symbols27InstallButtonGlyphGuard();" in exp
     exp_code = re.sub(r"//[^\n]*", "", exp)
     for forbidden in (
         "C18ExpStyleSelectedBackground",

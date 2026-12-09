@@ -1,6 +1,7 @@
 #import "C18IOS27Experience.h"
 #import "C18HookRuntime.h"
 #import "C18Five.h"
+#import "C18Symbols27.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -1297,6 +1298,9 @@ static void C18ExpInstallAllHooks(void) {
 
     CC27_HOOK(gH_ModHighlight, gClsModView, @selector(setHighlighted:), "v", @[@"B"], H_ModHighlight, oModHighlight27);
     CC27_HOOK(gH_CCUIButtonHighlight, gClsCCUIButton, @selector(setHighlighted:), "v", @[@"B"], H_CCUIButtonHighlight, oCCUIButtonHighlight27);
+    if (gClsCCUIButton) {
+        C18Symbols27InstallButtonGlyphGuard();
+    }
     CC27_HOOK(gH_TileHighlight, gClsTile, @selector(setHighlighted:), "v", @[@"B"], H_TileHighlight, oTileHighlight27);
     CC27_HOOK(gH_RoundHighlight, gClsRound, @selector(setHighlighted:), "v", @[@"B"], H_RoundHighlight, oRoundHighlight27);
     CC27_HOOK(gH_FocusBtnHighlight, gClsFocusBtn, @selector(setHighlighted:), "v", @[@"B"], H_FocusBtnHighlight, oFocusBtnHighlight27);

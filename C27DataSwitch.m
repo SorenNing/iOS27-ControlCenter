@@ -250,6 +250,8 @@ static UIImage *C27DSGlyph(void) {
     Dl_info info={0}; NSMutableArray<NSString *> *paths=[NSMutableArray array];
     if (dladdr((const void *)&C27DSGlyph,&info) && info.dli_fname) {
         NSString *directory=[[NSString stringWithUTF8String:info.dli_fname] stringByDeletingLastPathComponent];
+        NSString *libDir=[[directory stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+        [paths addObject:[[libDir stringByAppendingPathComponent:@"Application Support/ControlCenter27"] stringByAppendingPathComponent:@"C27DataSwitchGlyph.png"]];
         [paths addObject:[directory stringByAppendingPathComponent:@"C27DataSwitchGlyph.png"]];
         [paths addObject:[directory stringByAppendingPathComponent:@"Resources/C27DataSwitchGlyph.png"]];
     }

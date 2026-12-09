@@ -1,4 +1,4 @@
-name: Build iOS27-ControlCenter 2.0.8
+name: Build iOS27-ControlCenter 2.0.9
 on:
   workflow_dispatch:
 permissions:
@@ -44,13 +44,13 @@ jobs:
           python3 tools/test_pill_radius.py
           python3 tools/test_fill_mask_clock.py
           python3 tools/test_transition_raster.py
-      - name: Compile and sign single-arch C27 companion and power helper
+      - name: Compile and sign unified single-arch ControlCenter27 and power helper
         shell: bash
         run: |
           set -euo pipefail
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           mkdir -p build dist
-          SRC_OZ=(Tweak.m C27Symbols27.m C27IOS27Experience.m C27GlassHost.m C27FiveConfig.m C27FiveModules.m C27FiveEditor.m C27CarrierNames.m C27DataSwitch.m C27NativeLayoutRestore.m C27PowerMenu.m C27GlyphSources.m C27CellularRate.m C27PressDriver.m C27Localization.m C27UptimeFix.m)
+          SRC_OZ=(Tweak.m C27Symbols27.m C27IOS27Experience.m C27GlassHost.m C27FiveConfig.m C27FiveModules.m C27FiveEditor.m C27CarrierNames.m C27DataSwitch.m C27NativeLayoutRestore.m C27PowerMenu.m C27GlyphSources.m C27CellularRate.m C27PressDriver.m C27Localization.m C27UptimeFix.m Settings/C27EnableControl.m Settings/C27SettingsBridge.m)
           for ARCH in arm64 arm64e; do
             xcrun --sdk iphoneos clang -fobjc-arc -fblocks -O2 \
               -Werror=implicit-function-declaration -Werror=objc-method-access \
@@ -64,11 +64,11 @@ jobs:
               -framework Foundation -framework UIKit -framework CoreGraphics \
               -framework QuartzCore -framework CoreFoundation \
               -Wl,-dead_strip -Wl,-undefined,dynamic_lookup \
-              -Wl,-install_name,@loader_path/C27ConnectivityFive.dylib \
-              "build/C27GlassView-${ARCH}.o" "${SRC_OZ[@]}" -o "build/C27ConnectivityFive-${ARCH}.dylib"
-            xcrun strip -x "build/C27ConnectivityFive-${ARCH}.dylib"
-            codesign --force --sign - --timestamp=none --identifier C27ConnectivityFive.dylib "build/C27ConnectivityFive-${ARCH}.dylib"
-            codesign --verify --strict "build/C27ConnectivityFive-${ARCH}.dylib"
+              -Wl,-install_name,@loader_path/ControlCenter27.dylib \
+              "build/C27GlassView-${ARCH}.o" "${SRC_OZ[@]}" -o "build/ControlCenter27-${ARCH}.dylib"
+            xcrun strip -x "build/ControlCenter27-${ARCH}.dylib"
+            codesign --force --sign - --timestamp=none --identifier ControlCenter27.dylib "build/ControlCenter27-${ARCH}.dylib"
+            codesign --verify --strict "build/ControlCenter27-${ARCH}.dylib"
 
             xcrun --sdk iphoneos clang -std=c11 -Oz -Wall -Wextra -Werror \
               -isysroot "$SDK" -target "${ARCH}-apple-ios15.0" -Wl,-dead_strip \
@@ -76,22 +76,6 @@ jobs:
             xcrun strip -x "build/C27PowerHelper-${ARCH}"
             codesign --force --sign - --timestamp=none --identifier C27PowerHelper --entitlements Resources/C27PowerHelper.entitlements "build/C27PowerHelper-${ARCH}"
             codesign --verify --strict "build/C27PowerHelper-${ARCH}"
-          done
-      - name: Compile and sign single-arch C27 native Settings adapter
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-          for ARCH in arm64 arm64e; do
-            xcrun --sdk iphoneos clang -fobjc-arc -fblocks -Oz -Wall -Wextra -Werror \
-              -isysroot "$SDK" -target "${ARCH}-apple-ios15.0" -dynamiclib -I. \
-              -framework Foundation -framework UIKit -framework CoreFoundation \
-              -Wl,-dead_strip -Wl,-undefined,dynamic_lookup \
-              -Wl,-install_name,@loader_path/C27FourSettings.dylib \
-              Settings/C27EnableControl.m Settings/C27SettingsBridge.m -o "build/C27FourSettings-${ARCH}.dylib"
-            xcrun strip -x "build/C27FourSettings-${ARCH}.dylib"
-            codesign --force --sign - --timestamp=none --identifier C27FourSettings.dylib "build/C27FourSettings-${ARCH}.dylib"
-            codesign --verify --strict "build/C27FourSettings-${ARCH}.dylib"
           done
       - name: Render iOS 27.3 SF Symbols 8 into 4-bit compact atlas
         shell: bash
@@ -111,10 +95,10 @@ jobs:
         run: python3 tools/verify_delivery.py
       - uses: actions/upload-artifact@v4
         with:
-          name: iOS27-ControlCenter-2.0.8-dual
+          name: iOS27-ControlCenter-2.0.9-dual
           path: |
-            dist/com.ning.ios27controlcenter_2.0.8_iphoneos-arm64.deb
-            dist/com.ning.ios27controlcenter_2.0.8_iphoneos-arm64e.deb
+            dist/com.ning.ios27controlcenter_2.0.9_iphoneos-arm64.deb
+            dist/com.ning.ios27controlcenter_2.0.9_iphoneos-arm64e.deb
             build/package-validation.json
             build/retained-seven-validation.json
             build/Glyphs27Out/glyphs27-report.json

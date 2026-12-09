@@ -21,7 +21,13 @@ static char c27OptionColorKey, c27OptionRegistryKey;
 static BOOL C27OptionRound(UIView *v) {
     if (!C27GlassFiniteRect(v.bounds) || !isfinite(v.layer.cornerRadius)) return NO;
     CGFloat w=v.bounds.size.width,h=v.bounds.size.height;
-    return fabs(w-h)<=1 && v.layer.cornerRadius>=MIN(w,h)*0.5-1;
+    return fabs(w-h)<=2 && w>=28 && w<=110 && v.layer.cornerRadius>=MIN(w,h)*0.45-1;
+}
+static BOOL C27OptionCapsuleSlider(UIView *v) {
+    if (!C27GlassFiniteRect(v.bounds) || !isfinite(v.layer.cornerRadius)) return NO;
+    CGFloat w=v.bounds.size.width,h=v.bounds.size.height;
+    return w>=36 && w<=140 && h>=80 && h>w*1.4 &&
+        (v.layer.cornerRadius>=w*0.35 || v.clipsToBounds || v.layer.masksToBounds);
 }
 static BOOL C27OptionAvailable(UIView *v,UIView *root,UIView *scope) {
     if (!root || !scope || ![v isDescendantOfView:root] ||
@@ -34,19 +40,23 @@ static BOOL C27OptionAvailable(UIView *v,UIView *root,UIView *scope) {
 }
 static BOOL C27OptionEligible(C27OptionColorLease *lease) {
     UIView *v=lease.surface;
+    BOOL isRound=C27OptionRound(v), isCapsule=!isRound && C27OptionCapsuleSlider(v);
     if (!lease.owner || ![lease.root isDescendantOfView:lease.owner] ||
-        !C27OptionAvailable(v,lease.root,lease.scope) || !C27OptionRound(v)) return NO;
+        !C27OptionAvailable(v,lease.root,lease.scope) || (!isRound && !isCapsule)) return NO;
     if (lease.material) {
         C27GlassBinding *b=lease.binding;
         return C27GlassDedicatedMaterial(v) && (!v.layer.mask ||
             (b.ownsMask && v.layer.mask==b.blank));
     }
-    // An explicit background child must remain paint-only. A control itself
-    // may keep its native glyphs, labels, gestures and accessibility intact.
-    if (![v isKindOfClass:UIControl.class]) {
-        if (v.class!=UIView.class || v.gestureRecognizers.count || v.interactions.count ||
-            v.isAccessibilityElement) return NO;
-        for (UIView *child in v.subviews) if (child!=lease.binding.glass) return NO;
+    // An explicit background child must remain paint-only. A control or
+    // custom capsule slider may keep its native glyphs, labels, fill and gestures intact.
+    if (![v isKindOfClass:UIControl.class] && !isCapsule) {
+        if ((v.class!=UIView.class && !C27GlassIs(v,"MTMaterialView")) ||
+            v.gestureRecognizers.count || v.interactions.count || v.isAccessibilityElement) return NO;
+        for (UIView *child in v.subviews) {
+            if (child==lease.binding.glass) continue;
+            if (![child isKindOfClass:UIImageView.class]) return NO;
+        }
     }
     BOOL owned=lease.saved && [v.backgroundColor isEqual:UIColor.clearColor];
     return (C27SliderDarkBase(v) || owned) && !v.layer.mask && !v.layer.contents &&
@@ -138,18 +148,40 @@ static void C27GlassWalkOptions(UIView *root,UIView *owner,UIView *scope,NSMutab
         }
         C27OptionColorLease *lease=objc_getAssociatedObject(v,&c27OptionColorKey);
         if (C27GlassIsMaterial(v)) {
-            if (lease || C27OptionRound(v)) {
+            if (lease || C27OptionRound(v) || C27OptionCapsuleSlider(v)) {
                 C27OptionPlate(v,owner,root,scope,YES,seen,current);
                 if ([current containsObject:v]) continue;
             }
+        } else if (C27OptionCapsuleSlider(v) && (C27SliderDarkBase(v) || (lease && lease.saved))) {
+            C27OptionPlate(v,owner,root,scope,NO,seen,current);
+            if ([current containsObject:v]) continue;
         } else if ([v isKindOfClass:UIControl.class]) {
             C27OptionPlate(v,owner,root,scope,NO,seen,current);
             if ([current containsObject:v]) continue;
-            id background=C27FiveObject(v,sel_registerName("backgroundView"));
-            if (![background isKindOfClass:UIView.class]) background=C27GlassIvar(v,"_backgroundView");
-            if ([background isKindOfClass:UIView.class] && [background class]==UIView.class &&
-                [background isDescendantOfView:v])
-                C27OptionPlate(background,owner,root,scope,NO,seen,current);
+            const char *bgNames[]={
+                "_backgroundView", "_normalStateBackgroundView",
+                "_normalBackground", "_backgroundMaterialView"
+            };
+            SEL bgSels[]={
+                sel_registerName("backgroundView"),
+                sel_registerName("normalStateBackgroundView")
+            };
+            BOOL boundChild=NO;
+            for (NSUInteger i=0;i<2 && !boundChild;i++) {
+                id bg=C27FiveObject(v,bgSels[i]);
+                if ([bg isKindOfClass:UIView.class] && [bg isDescendantOfView:v]) {
+                    C27OptionPlate(bg,owner,root,scope,C27GlassIsMaterial(bg),seen,current);
+                    boundChild=[current containsObject:bg];
+                }
+            }
+            for (NSUInteger i=0;i<4 && !boundChild;i++) {
+                id bg=C27GlassIvar(v,bgNames[i]);
+                if ([bg isKindOfClass:UIView.class] && [bg isDescendantOfView:v]) {
+                    C27OptionPlate(bg,owner,root,scope,C27GlassIsMaterial(bg),seen,current);
+                    boundChild=[current containsObject:bg];
+                }
+            }
+            if (boundChild) continue;
         }
         NSArray<UIView *> *subs=v.subviews;
         if (subs.count) for (UIView *child in [subs copy]) [todo addObject:child];

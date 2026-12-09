@@ -6,7 +6,7 @@
 // dladdr supplies this loaded image's physical installation path. RootHide
 // changes the prefix; ordinary rootless uses /var/jb and rootful uses "".
 static inline int C27PowerInstallRoot(const char *image,char *root,size_t capacity) {
-    static const char suffix[]="/Library/MobileSubstrate/DynamicLibraries/C27ConnectivityFive.dylib";
+    static const char suffix[]="/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib";
     if (!image || image[0]!='/' || !root || !capacity) return 0;
     size_t length=strlen(image),tail=sizeof(suffix)-1;
     if (length<tail || strcmp(image+length-tail,suffix)) return 0;

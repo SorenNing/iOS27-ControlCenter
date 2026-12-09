@@ -10,7 +10,7 @@ code = r'''
 #include "C27PowerPaths.h"
 int main(void) {
     char root[512], path[512];
-    const char *suffix = "/Library/MobileSubstrate/DynamicLibraries/C27ConnectivityFive.dylib";
+    const char *suffix = "/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib";
     const char *roots[] = {"", "/var/jb", "/var/containers/Bundle/Application/.jbroot-ABC"};
     for (unsigned i = 0; i < sizeof(roots) / sizeof(*roots); ++i) {
         char image[512];
@@ -22,7 +22,7 @@ int main(void) {
         snprintf(expected, sizeof(expected), "%s/usr/libexec/C27PowerHelper", roots[i]);
         assert(!strcmp(path, expected));
     }
-    assert(!C27PowerInstallRoot("relative/Library/MobileSubstrate/DynamicLibraries/C27ConnectivityFive.dylib", root, sizeof(root)));
+    assert(!C27PowerInstallRoot("relative/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib", root, sizeof(root)));
     assert(!C27PowerInstallRoot("/var/jb/Library/MobileSubstrate/DynamicLibraries/Other.dylib", root, sizeof(root)));
     assert(!C27PowerResolveHelper("/var/jb/", path, sizeof(path)));
     assert(!C27PowerResolveHelper("/var/jb", path, strlen("/var/jb/usr/libexec/C27PowerHelper")));

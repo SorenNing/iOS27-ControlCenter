@@ -594,7 +594,16 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     const BOOL old = self.hidden;
     [super setHidden:hidden];
     if (old != hidden) {
-        C27SetGaussianBackdropEnabled(_gaussianLayer, !hidden && !_gaussianLayer.hidden);
+        C27SetGaussianBackdropEnabled(_gaussianLayer, !hidden && self.alpha > 0.01 && self.window != nil && !_gaussianLayer.hidden);
+    }
+}
+
+- (void)setAlpha:(CGFloat)alpha {
+    const BOOL wasVisible = !self.hidden && self.alpha > 0.01;
+    [super setAlpha:alpha];
+    const BOOL nowVisible = !self.hidden && self.alpha > 0.01;
+    if (wasVisible != nowVisible) {
+        C27SetGaussianBackdropEnabled(_gaussianLayer, nowVisible && self.window != nil && !_gaussianLayer.hidden);
     }
 }
 
@@ -679,11 +688,15 @@ static NSString *C27SpecKey(C27GlassSpec s) {
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     if (!self.window) {
+        C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
         // UIKit may temporarily detach a module during expand/collapse or edit
         // transitions. Keep the last complete Light/rim/shadow composite.
         if (_activeRequest)
             atomic_store_explicit(&_activeRequest->cancelled, true, memory_order_relaxed);
         return;
+    }
+    if (!self.hidden && self.alpha > 0.01 && !_gaussianLayer.hidden) {
+        C27SetGaussianBackdropEnabled(_gaussianLayer, YES);
     }
     if (![_installedKey isEqualToString:_desiredKey]) _attemptedKey = nil;
     [self c27RefreshGeometry];

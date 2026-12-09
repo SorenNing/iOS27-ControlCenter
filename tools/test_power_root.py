@@ -24,7 +24,7 @@ assert 'getuid() != 0 || geteuid() != 0' in helper
 assert entitlements['com.apple.private.xpc.launchd.userspace-reboot'] is True
 package=(ROOT/'tools/package.py').read_text()
 assert 'install_power_helper' in package and '0o4755' in package
-assert 'target not in data and not old_power.intersection(data)' in package
+assert 'assert not old_power.intersection(data)' in package
 assert '.roothidepatch' in package
 runpy.run_path(str(ROOT/'tools/test_power_paths.py'),run_name='__main__')
 print('POWER_ROOT_SOURCE_OK: native shutdown/reboot, direct respring, checked userspace helper; old popup and command table absent')

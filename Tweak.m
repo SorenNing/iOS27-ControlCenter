@@ -7,6 +7,7 @@
 #import "C27Symbols27.h"
 #import "C27IOS27Experience.h"
 #import <QuartzCore/QuartzCore.h>
+#import <dlfcn.h>
 #import <mach-o/dyld.h>
 #import <string.h>
 
@@ -538,7 +539,35 @@ static void C27InstallViewHooks(void) {
     notify_register_dispatch(C27FiveReload,&gReloadToken,dispatch_get_main_queue(),^(int t){ (void)t;gConfigLoaded=NO;if (C27FiveIsPresented()) {C27ReloadConfig();C27ApplyAll();} });
     // Deliberately no +shared, state reload, discovery or module construction here.
 }
+FOUNDATION_EXPORT void C27NativeSettingsInitialize(void);
+static void C27LoadPlugIn(NSString *pluginsDir, NSString *name) {
+    if (!pluginsDir.length || !name.length) return;
+    NSString *path = [pluginsDir stringByAppendingPathComponent:name];
+    if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
+        dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
+    }
+}
 __attribute__((constructor)) static void C27FiveInit(void) {
-    C27Symbols27Install();
-    dispatch_async(dispatch_get_main_queue(),^{ C27InstallViewHooks(); });
+    @autoreleasepool {
+        NSString *bid = NSBundle.mainBundle.bundleIdentifier;
+        Dl_info info = {0};
+        NSString *pluginsDir = nil;
+        if (dladdr((const void *)&C27FiveInit, &info) && info.dli_fname) {
+            NSString *dynDir = [@(info.dli_fname) stringByDeletingLastPathComponent];
+            NSString *libDir = [[dynDir stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+            pluginsDir = [libDir stringByAppendingPathComponent:@"Application Support/ControlCenter27/PlugIns"];
+        }
+        if ([bid isEqualToString:@"com.apple.springboard"]) {
+            C27LoadPlugIn(pluginsDir, @"ControlCenter27Core.dylib");
+            C27LoadPlugIn(pluginsDir, @"ControlCenter27Modules.dylib");
+            C27Symbols27Install();
+            dispatch_async(dispatch_get_main_queue(),^{ C27InstallViewHooks(); });
+        } else if ([bid isEqualToString:@"com.apple.Preferences"]) {
+            C27LoadPlugIn(pluginsDir, @"ControlCenter27Settings.dylib");
+            C27LoadPlugIn(pluginsDir, @"ControlCenter27Modules.dylib");
+            C27NativeSettingsInitialize();
+        } else if ([bid isEqualToString:@"ru.yandex.mobile.music"]) {
+            C27LoadPlugIn(pluginsDir, @"ControlCenter27Favorite.dylib");
+        }
+    }
 }

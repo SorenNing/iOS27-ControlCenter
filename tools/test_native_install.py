@@ -43,5 +43,5 @@ checks+=3
 assert 'C27NativeAdopt(host);gOriginalLoad(host,cmd)' in s
 assert 'result=gOriginalInit(host,cmd);C27NativeAdopt(result)' in s
 assert 'state.published=result;' in s and 'object_setIvar(host,ivar,result);' in s
-assert 'if(!hasGroup){[result addObject:state.group];[result addObject:state.toggle];}' in s
+assert '[result insertObject:state.toggle atIndex:0];' in s and '[result insertObject:state.group atIndex:0];' in s
 print('DEVICE_ABI_INSTALL_GATES_OK',json.dumps({'checks':checks,'device_fixture':f['image_uuid'],'unsigned_section_Q_accepted':True,'previous_signed_q_rejected':True,'bootstrap_gates_tested':True,'iOS_runtime_tested':False}))

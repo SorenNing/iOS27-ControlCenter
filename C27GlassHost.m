@@ -553,12 +553,26 @@ static CGFloat C27GlassNativeRadius(UIView *view) {
     if (view.layer.cornerRadius>0) return view.layer.cornerRadius;
     SEL selector=sel_registerName("_cornerRadius");
     for (UIView *owner=view.superview; owner; owner=owner.superview) {
-        if (!C27GlassIs(owner,"C27ModuleView")) continue;
+        if (owner.layer.cornerRadius>0 &&
+            (owner.layer.masksToBounds || CGSizeEqualToSize(owner.bounds.size, view.bounds.size))) {
+            return owner.layer.cornerRadius;
+        }
+        if (!C27GlassIs(owner,"C27ModuleView")) {
+            if (C27HookCanInstall(object_getClass(owner),selector,"d",@[])) {
+                CGFloat r=((CGFloat(*)(id,SEL))objc_msgSend)(owner,selector);
+                if (isfinite(r) && r>0) return r;
+            }
+            continue;
+        }
         if (C27HookCanInstall(object_getClass(owner),selector,"d",@[])) {
             CGFloat radius=((CGFloat(*)(id,SEL))objc_msgSend)(owner,selector);
-            if (isfinite(radius) && radius>=0) return radius;
+            if (isfinite(radius) && radius>0) return radius;
         }
         break;
+    }
+    CGFloat w=view.bounds.size.width, h=view.bounds.size.height;
+    if (w>=40 && h>=40 && !C27GlassIs(view.superview,"C27Shell") && !C27GlassIs(view.superview,"C27ScaledHostView")) {
+        return MIN(MIN(w,h)*0.5, 22.0);
     }
     return 0;
 }
@@ -616,9 +630,18 @@ static void C27GlassWalk(UIView *view, UIView *scope, BOOL slider,
     if (C27GlassVisitSlider(view,scope,seen)) {
         // The slider visitor owns its rail and intentionally stops normal
         // traversal. Brightness's expanded options are siblings in its
-        // background controller; visit only their dedicated material plates.
-        if (C27GlassIs(view,"C27BrightnessView") || C27GlassIs(view,"C27VolumeView"))
+        // background controller or direct sibling sliders; visit them too.
+        if (C27GlassIs(view,"C27BrightnessView") || C27GlassIs(view,"C27VolumeView")) {
             C27GlassVisitBrightnessOptions(view,scope,seen);
+            if (C27GlassIs(view,"C27BrightnessView")) {
+                UIView *primary=C27GlassIvar(view,"_slider");
+                NSMutableSet<UIView *> *extra=[NSMutableSet set];
+                for (UIView *sub in [view.subviews copy]) {
+                    if (sub==primary || [sub isKindOfClass:C27GlassView.class]) continue;
+                    C27GlassWalkOptions(sub,view,scope,seen,extra);
+                }
+            }
+        }
         return;
     }
     if (C27GlassIs(view,"C27ButtonModuleView")) C27GlassVisitBrightnessOptions(view,scope,seen);
@@ -918,7 +941,7 @@ static void C27GlassQueueCoalescedRefresh(void) {
     pendingCoalesced=YES;
     const NSUInteger generation=C27FivePresentationGeneration();
     const NSUInteger coalesceGen=c27RefreshCoalesceGen;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 65 * NSEC_PER_MSEC),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC),
                    dispatch_get_main_queue(), ^{
         if (coalesceGen!=c27RefreshCoalesceGen) return;
         pendingCoalesced=NO;

@@ -103,7 +103,12 @@ def verify():
                     assert any(pack_bytes[off:off + nbytes]), (sym, field, "empty alpha")
 
             folder = prefix + "Library/MobileSubstrate/DynamicLibraries/"
-            companion = data[folder + "C27ConnectivityFive.dylib"][1]
+            dyn_files = sorted(n[len(folder):] for n, (i, _) in data.items() if n.startswith(folder) and i.isfile())
+            assert dyn_files == ["ControlCenter27.dylib", "ControlCenter27.plist"], f"Expected single switch only, got {dyn_files}"
+            plugins_dir = app_sup + "PlugIns/"
+            for p_dylib in ("ControlCenter27Core.dylib", "ControlCenter27Settings.dylib", "ControlCenter27Modules.dylib", "ControlCenter27Favorite.dylib"):
+                assert plugins_dir + p_dylib in data, f"Missing relocated {p_dylib}"
+            companion = data[folder + "ControlCenter27.dylib"][1]
             for filename in ("GlassPlatter-LICENSE", "GlassPlatter-NOTICE"):
                 assert data[prefix + "usr/share/doc/" + PACKAGE_ID + "/" + filename][1] == (ROOT / filename).read_bytes()
             for recipe_name in ("c27LightBackdrop.materialrecipe", "c27DarkBackdrop.materialrecipe"):
@@ -139,22 +144,22 @@ def verify():
                 b"C27ExpHeaderState",
                 b"C27ExpPillState",
                 b"C27ExpResizeState",
+                b"C27NativeSettingsInitialize",
+                b"C27EnableNativeListController",
+                b"_identifierAtIndexPath:",
             ):
-                assert required in companion, f"Required token {required!r} missing from C27ConnectivityFive.dylib"
+                assert required in companion, f"Required token {required!r} missing from ControlCenter27.dylib"
 
-            adapter = data[folder + "C27FourSettings.dylib"][1]
             for token in (b"C27PRootListController", b"C27PHeaderView", b"openDeveloper:", b"savePreset:", b"importPreset:", b"showLogs:"):
-                assert token not in adapter
-            for token in (b"C27EnableNativeListController", b"_identifierAtIndexPath:", b"preferenceSpecifierNamed:target:set:get:detail:cell:edit:"):
-                assert token in adapter
+                assert token not in companion
 
             helper = prefix + "usr/libexec/C27PowerHelper"
             want_sub = 0x80000002 if arch == "arm64e" else 0
             core_names = [
                 folder + "ControlCenter27.dylib",
-                folder + "ControlCenter27Modules.dylib",
-                folder + "C27ConnectivityFive.dylib",
-                folder + "C27FourSettings.dylib",
+                plugins_dir + "ControlCenter27Core.dylib",
+                plugins_dir + "ControlCenter27Modules.dylib",
+                plugins_dir + "ControlCenter27Settings.dylib",
                 helper,
             ]
             # Verify ALL Mach-O files in the deb are thin, valid, strictly codesigned, and zero-C18

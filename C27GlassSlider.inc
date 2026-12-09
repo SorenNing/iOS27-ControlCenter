@@ -35,7 +35,7 @@ static BOOL C27SliderDarkBase(UIView *v) {
     CGFloat r,g,b,a;
     UIColor *color=[v.backgroundColor resolvedColorWithTraitCollection:v.traitCollection];
     return [color getRed:&r green:&g blue:&b alpha:&a] && a>0.01 &&
-        MAX(MAX(r,g),b)<=0.35 && MAX(MAX(r,g),b)-MIN(MIN(r,g),b)<=0.05;
+        MAX(MAX(r,g),b)<=0.42 && MAX(MAX(r,g),b)-MIN(MIN(r,g),b)<=0.12;
 }
 static BOOL C27SliderWithin(id v, UIView *root) {
     return [v isKindOfClass:UIView.class] && (v==root || [v isDescendantOfView:root]);

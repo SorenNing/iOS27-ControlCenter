@@ -23,15 +23,14 @@ from patch_macho_c27 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.8"
+VERSION = "2.0.9"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
-    "极简流畅版 iOS 27.3 液态玻璃控制中心：全包重命名为 C27/ControlCenter27（零 C18 残留）、"
-    "单架构精简瘦身与纯中文语言包、彻底移除卡顿流体弹簧与冗余刷新、集成 27.3 固件全量 368 个 SF Symbols 8 图标"
-    "（4-bit 紧凑单文件 Alpha 图集、4096 槽无锁指针表）、iOS 27.3 G2 连续曲率液态玻璃圆角、"
-    "中性灰无白边顶栏按钮与侧边分页胶囊、原位通透缩放把手与 15 套 27.3 .ca 动态动画。"
+    "极简流畅版 iOS 27.3 液态玻璃控制中心：单开关合一（DynamicLibraries 仅保留唯一总开关 ControlCenter27）、"
+    "启用开关置顶与纯中文语言包、补齐录屏麦克风与亮度扩展滑块/圆钮液态玻璃、修复听力展开圆角与过渡帧、"
+    "优化 GPU 抓屏位深与刷新节流降发热提流畅度、清理未引用冗余素材极限瘦身，集成 27.3 全量 368 个 SF Symbols 8 图标与 15 套 .ca 动画。"
 )
 CONFLICT_PACKAGE_IDS = ("com.dao.ccless", "com.evgeniy558.controlcenter18", "com.ning.controlcenter18")
 BASELINES = (
@@ -66,7 +65,12 @@ def should_drop_baseline_entry(name: str) -> bool:
     if is_non_chinese_lproj(name):
         return True
     low = name.lower()
-    if "/packages/" in ("/" + low) and (low.endswith(".eps") or low.endswith(".ai")):
+    if "/packages/" in ("/" + low) and (
+        low.endswith(".eps") or low.endswith(".ai") or
+        low.endswith("/spokennotifications_fill.pdf") or
+        low.endswith("/spokennotifications_fill 1.pdf") or
+        low.endswith("/spokennotifications_fill 2.pdf")
+    ):
         return True
     return False
 
@@ -388,34 +392,62 @@ def main():
         data = transform_baseline_to_c27_zh(raw_data, prepared_by_new_name)
 
         folder = prefix + "Library/MobileSubstrate/DynamicLibraries/"
-        companion_bytes = (ROOT / f"build/C27ConnectivityFive-{arch}.dylib").read_bytes()
-        assert companion_bytes, f"Missing signed C27ConnectivityFive-{arch}.dylib"
-        target = folder + "C27ConnectivityFive.dylib"
-        old_power = {folder + "C27PowerMenu.dylib", folder + "C27PowerMenu.plist"}
+        app_sup = prefix + "Library/Application Support/ControlCenter27/"
+        plugins_dir = app_sup + "PlugIns/"
+        ensure_dir(data, plugins_dir.rstrip("/"))
+
+        # Relocate prebuilt closed-source dylibs into PlugIns/ and remove their DynamicLibraries plists
+        relocate_dylibs = (
+            ("ControlCenter27.dylib", "ControlCenter27Core.dylib"),
+            ("ControlCenter27Settings.dylib", "ControlCenter27Settings.dylib"),
+            ("ControlCenter27Modules.dylib", "ControlCenter27Modules.dylib"),
+            ("ControlCenter27Favorite.dylib", "ControlCenter27Favorite.dylib"),
+        )
+        for src_name, dst_name in relocate_dylibs:
+            src_key = folder + src_name
+            assert src_key in data, f"Missing prebuilt {src_key}"
+            info, content = data.pop(src_key)
+            dst_info = copy.copy(info)
+            dst_info.name = plugins_dir + dst_name
+            data[dst_info.name] = (dst_info, content)
+            plist_key = folder + src_name.replace(".dylib", ".plist")
+            data.pop(plist_key, None)
+
+        # Move non-dylib helper resources out of DynamicLibraries/ into Application Support/ControlCenter27/
+        for helper_res in ("C27ChineseDisplay.plist", "C27DataSwitchGlyph.png"):
+            src_key = folder + helper_res
+            if src_key in data:
+                info, content = data.pop(src_key)
+                if helper_res.endswith(".plist") and not content.startswith(b"bplist00"):
+                    content = plistlib.dumps(plistlib.loads(content), fmt=plistlib.FMT_BINARY)
+                dst_info = copy.copy(info)
+                dst_info.name = app_sup + helper_res
+                dst_info.size = len(content)
+                data[dst_info.name] = (dst_info, content)
+
+        # Install unified ControlCenter27.dylib + ControlCenter27.plist as the ONLY switch in DynamicLibraries/
+        unified_bytes = (ROOT / f"build/ControlCenter27-{arch}.dylib").read_bytes()
+        assert unified_bytes, f"Missing signed ControlCenter27-{arch}.dylib"
+        old_power = {folder + "C27PowerMenu.dylib", folder + "C27PowerMenu.plist",
+                     folder + "C27ConnectivityFive.dylib", folder + "C27ConnectivityFive.plist",
+                     folder + "C27FourSettings.dylib", folder + "C27FourSettings.plist"}
         if arch == "arm64e":
             old_power.add(folder + "C27PowerMenu.dylib.roothidepatch")
-        assert target not in data and not old_power.intersection(data), "Sanitized inputs contain obsolete providers"
-        cinfo = tarfile.TarInfo(target)
-        cinfo.mode = 0o755
-        cinfo.uid = cinfo.gid = 0
-        cinfo.uname, cinfo.gname = "root", "wheel"
-        cinfo.size = len(companion_bytes)
-        data[target] = (cinfo, companion_bytes)
+        assert not old_power.intersection(data), "Sanitized inputs contain obsolete providers"
 
-        install_power_helper(data, prefix, (ROOT / f"build/C27PowerHelper-{arch}").read_bytes())
-
-        for filename, source, mode in (
-            ("C27FourSettings.dylib", ROOT / f"build/C27FourSettings-{arch}.dylib", 0o755),
-            ("C27FourSettings.plist", ROOT / "Settings/C27FourSettings.plist", 0o644),
+        for filename, content, mode in (
+            ("ControlCenter27.dylib", unified_bytes, 0o755),
+            ("ControlCenter27.plist", (ROOT / "Resources/ControlCenter27.plist").read_bytes(), 0o644),
         ):
             name = folder + filename
-            assert name not in data
-            content = source.read_bytes()
+            assert name not in data, name
             info = tarfile.TarInfo(name)
             info.uid = info.gid = 0
             info.uname, info.gname = "root", "wheel"
             info.mode, info.size = mode, len(content)
             data[name] = (info, content)
+
+        install_power_helper(data, prefix, (ROOT / f"build/C27PowerHelper-{arch}").read_bytes())
 
         for directory in (prefix + "usr/share/doc", prefix + "usr/share/doc/" + PACKAGE_ID):
             if directory in data:

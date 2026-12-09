@@ -139,7 +139,10 @@ static id C27NativeSpecifiers(id host,SEL command) {
         BOOL hasGroup=[result indexOfObjectIdenticalTo:state.group]!=NSNotFound;
         BOOL hasToggle=[result indexOfObjectIdenticalTo:state.toggle]!=NSNotFound;
         if(hasGroup!=hasToggle){[result removeObjectIdenticalTo:state.group];[result removeObjectIdenticalTo:state.toggle];hasGroup=hasToggle=NO;}
-        if(!hasGroup){[result addObject:state.group];[result addObject:state.toggle];}
+        if(!hasGroup){
+            [result insertObject:state.toggle atIndex:0];
+            [result insertObject:state.group atIndex:0];
+        }
         Ivar ivar=class_getInstanceVariable(gHostClass,"_specifiers");
         // Preserve the original mutable array and its native bridge cache marker.
         // Strong state ownership also covers hosts returning an immutable array.
@@ -276,7 +279,7 @@ static void C27NativeInstall(void) {
     C27NativeRecoverPage();
 }
 static void C27NativeImageAdded(const struct mach_header *header,intptr_t slide){(void)header;(void)slide;C27NativeInstall();}
-__attribute__((constructor)) static void C27NativeInitialize(void) {
+void C27NativeSettingsInitialize(void) {
     @autoreleasepool {
         if(![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.Preferences"])return;
         _dyld_register_func_for_add_image(C27NativeImageAdded);C27NativeInstall();

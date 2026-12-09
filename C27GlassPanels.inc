@@ -52,6 +52,25 @@ static void C27GlassVisitPanels(id shell, UIView *root, NSMutableSet<UIView *> *
         C27GlassBinding *binding=objc_getAssociatedObject(leaf,&bindingKey);
         binding.panelHost=host;
     }
+    // Also bind footer/accessory round buttons inside expanded menu panels (e.g. Screen Recording Mic toggle).
+    NSMutableSet<UIView *> *panelButtons=[NSMutableSet set];
+    for (UIView *sub in [host.subviews copy]) {
+        if (sub==card) {
+            UIView *footer=C27FiveObject(vc,sel_registerName("footerView"));
+            if ([footer isKindOfClass:UIView.class] && [footer isDescendantOfView:card]) {
+                C27GlassWalkOptions(footer,card,card,seen,panelButtons);
+            }
+            for (UIView *csub in [card.subviews copy]) {
+                if (csub==leaf || [csub isKindOfClass:C27GlassView.class]) continue;
+                if ([csub isKindOfClass:UIControl.class] || C27GlassIs(csub,"CCUILabeledRoundButton") ||
+                    C27GlassIs(csub,"CCUIRoundButton")) {
+                    C27GlassWalkOptions(csub,card,card,seen,panelButtons);
+                }
+            }
+        } else if (![sub isKindOfClass:C27GlassView.class]) {
+            C27GlassWalkOptions(sub,host,host,seen,panelButtons);
+        }
+    }
 }
 
 // The native controller pointer can clear before its exit animation ends.

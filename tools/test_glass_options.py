@@ -83,10 +83,10 @@ class SourceContracts(unittest.TestCase):
         self.assertIn('NSUInteger budget=1024;', SOURCE)
 
     def test_background_is_type_checked_and_paint_only(self):
-        self.assertIn('if (![background isKindOfClass:UIView.class])', SOURCE)
-        self.assertIn('[background class]==UIView.class', SOURCE)
+        self.assertIn('if ([bg isKindOfClass:UIView.class] && [bg isDescendantOfView:v])', SOURCE)
+        self.assertIn('v.class!=UIView.class && !C27GlassIs(v,"MTMaterialView")', SOURCE)
         self.assertIn('v.interactions.count', SOURCE)
-        self.assertIn('for (UIView *child in v.subviews) if (child!=lease.binding.glass) return NO;', SOURCE)
+        self.assertIn('if (child==lease.binding.glass) continue;', SOURCE)
 
     def test_slider_subtree_is_leased_without_walking_glyphs(self):
         self.assertIn('C27SliderTrack(v,scope,seen); continue;', SOURCE)

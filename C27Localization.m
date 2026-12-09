@@ -15,8 +15,13 @@ NSString *C27LocalizeDisplayString(NSString *value) {
     dispatch_once(&once,^{
         Dl_info info={0};
         if (dladdr((const void *)&C27LocalizeDisplayString,&info) && info.dli_fname) {
-            NSString *path=[[@(info.dli_fname) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"C27ChineseDisplay.plist"];
-            id loaded=[NSDictionary dictionaryWithContentsOfFile:path];
+            NSString *dir=[@(info.dli_fname) stringByDeletingLastPathComponent];
+            NSString *libDir=[[dir stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+            NSString *appSupPath=[[libDir stringByAppendingPathComponent:@"Application Support/ControlCenter27"] stringByAppendingPathComponent:@"C27ChineseDisplay.plist"];
+            id loaded=[NSDictionary dictionaryWithContentsOfFile:appSupPath];
+            if (![loaded isKindOfClass:NSDictionary.class]) {
+                loaded=[NSDictionary dictionaryWithContentsOfFile:[dir stringByAppendingPathComponent:@"C27ChineseDisplay.plist"]];
+            }
             if ([loaded isKindOfClass:NSDictionary.class]) map=loaded;
         }
         if (!map) map=@{@"On":@"打开",@"Off":@"关闭",@"Locked":@"已锁定",@"Unlocked":@"未锁定"};
@@ -76,7 +81,7 @@ static id C27LAirDrop(id self,SEL cmd) {
 static BOOL C27LCaller(const void *address) {
     Dl_info info={0};if (!address || !dladdr(address,&info) || !info.dli_fname) return NO;
     const char *p=info.dli_fname;
-    return strstr(p,"/ControlCenter/") || strstr(p,"/ControlCenter27/") || strstr(p,"/ControlCenter27.dylib") || strstr(p,"/C27ConnectivityFive.dylib");
+    return strstr(p,"/ControlCenter/") || strstr(p,"/ControlCenter27/") || strstr(p,"/ControlCenter27Core.dylib") || strstr(p,"/ControlCenter27.dylib") || strstr(p,"/C27ConnectivityFive.dylib");
 }
 static id C27LActionFactory(id cls,SEL cmd,id title,id image,id identifier,id handler) {
     if (gMenuScope || C27LCaller(__builtin_return_address(0))) title=C27LocalizeDisplayString(title);

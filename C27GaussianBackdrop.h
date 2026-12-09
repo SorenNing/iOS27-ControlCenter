@@ -37,6 +37,12 @@ static inline CALayer *C27CreateGaussianBackdrop(void) {
         // Nyquist error <1e-170 for a 12pt Gaussian blur over Light material.
         [layer setValue:@0.25 forKey:@"scale"];
         [layer setValue:@YES forKey:@"windowServerAware"];
+        if ([layer respondsToSelector:NSSelectorFromString(@"setReducesCaptureBitDepth:")])
+            [layer setValue:@YES forKey:@"reducesCaptureBitDepth"];
+        if ([layer respondsToSelector:NSSelectorFromString(@"setMarginWidth:")])
+            [layer setValue:@0.0 forKey:@"marginWidth"];
+        if ([layer respondsToSelector:NSSelectorFromString(@"setIgnoresScreenClip:")])
+            [layer setValue:@NO forKey:@"ignoresScreenClip"];
         layer.filters=@[filter];
         if (layer.filters.count!=1 || layer.filters.firstObject!=filter) return nil;
         layer.opaque=NO;

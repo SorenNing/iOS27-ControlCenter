@@ -178,7 +178,7 @@ static void C27Symbols27RefreshCC27Ranges(void) {
     for (uint32_t i = 0; i < count; i++) {
         const char *name = _dyld_get_image_name(i);
         if (!name) continue;
-        BOOL isMain = (strstr(name, "ControlCenter27.dylib") != NULL);
+        BOOL isMain = (strstr(name, "ControlCenter27Core.dylib") != NULL);
         BOOL isMods = (!isMain && strstr(name, "ControlCenter27Modules.dylib") != NULL);
         if (!isMain && !isMods) continue;
         if (isMain && mainStart) continue;

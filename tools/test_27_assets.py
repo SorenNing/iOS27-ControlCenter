@@ -163,11 +163,170 @@ def check_runtime_hooks():
     return len(defs) + len(edefs)
 
 
+def check_continuous_corners27():
+    """Compile and run real C99 continuous-corner SDF, raster cache parity, and shadow checks."""
+    import os
+    import subprocess
+    import tempfile
+
+    view_src = (ROOT / "C18GlassView.m").read_text(encoding="utf-8")
+    host_src = (ROOT / "C18GlassHost.m").read_text(encoding="utf-8")
+    for token in (
+        "C18GlassShouldUseContinuous",
+        "C18GlassContinuousRectSDF",
+        "C18GlassContinuousCornerInset",
+        "C18GlassContinuousCapRadius",
+        "kCACornerCurveContinuous",
+        "bezierPathWithRoundedRect:contour cornerRadius:outerR",
+    ):
+        assert token in view_src, f"Missing continuous corner token in C18GlassView.m: {token}"
+    assert "C18GlassShouldUseContinuous(anchor.bounds.size.width,anchor.bounds.size.height,nativeRadius)" in host_src
+
+    prod_slice = view_src[
+        view_src.index("static double C18GlowProfile"):
+        view_src.index("static dispatch_queue_t C18RasterQueue")
+    ].replace("request.spec", "request->spec")
+
+    harness = r'''
+#include "C18GlassMath.h"
+#include <assert.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef int BOOL;
+#define YES 1
+#define NO 0
+static const double C18BodyInset = 2.0 / 3.0, C18EdgeMargin = 2.0, C18ShadowMargin = 17.0;
+typedef struct {
+    double width, height, radius, scale, shadowScale;
+    size_t edgeWidth, edgeHeight, shadowWidth, shadowHeight;
+    BOOL dark, continuous;
+} C18GlassSpec;
+typedef struct { C18GlassSpec spec; } C18GlassRequest;
+typedef struct { uint8_t *shade, *glow, *shadow; } C18GlassRaster;
+static BOOL C18Cancelled(C18GlassRequest *r) { (void)r; return NO; }
+static uint8_t *C18CreateRGBA(uint8_t *b, size_t w, size_t h) { (void)w; (void)h; return b; }
+''' + prod_slice + r'''
+static C18GlassSpec makeSpec(double w, double h, double r, double sc, BOOL dark, BOOL cont) {
+    C18GlassSpec s = {0};
+    s.width = w; s.height = h; s.radius = fmin(fmax(r, 0.0), fmin(w, h) * 0.5);
+    s.dark = dark; s.continuous = cont;
+    s.scale = C18GlassRasterScale(w, h, C18EdgeMargin, sc, 2048, 1024 * 1024);
+    s.shadowScale = C18GlassRasterScale(w, h, C18ShadowMargin, 2.0, 2048, 1024 * 1024);
+    s.edgeWidth = (size_t)ceil((w + 2.0 * C18EdgeMargin) * s.scale);
+    s.edgeHeight = (size_t)ceil((h + 2.0 * C18EdgeMargin) * s.scale);
+    s.shadowWidth = (size_t)ceil((w + 2.0 * C18ShadowMargin) * s.shadowScale);
+    s.shadowHeight = (size_t)ceil((h + 2.0 * C18ShadowMargin) * s.shadowScale);
+    return s;
+}
+
+int main(void) {
+    /* 1. iOS 27.3 shape classification: circles/capsules -> circular; 2x2/4x2/expanded -> continuous */
+    assert(!C18GlassShouldUseContinuous(70.0, 70.0, 35.0));    /* 1x1 circle */
+    assert(!C18GlassShouldUseContinuous(158.0, 70.0, 35.0));   /* 2x1 pill */
+    assert(!C18GlassShouldUseContinuous(70.0, 158.0, 35.0));   /* 1x2 slider */
+    assert(!C18GlassShouldUseContinuous(334.0, 70.0, 35.0));   /* 4x1 strip */
+    assert(!C18GlassShouldUseContinuous(146.0, 370.0, 73.0));  /* expanded slider */
+    assert(C18GlassShouldUseContinuous(158.0, 158.0, 31.6));   /* 2x2 card (0.2*158) */
+    assert(C18GlassShouldUseContinuous(334.0, 158.0, 31.6));   /* 4x2 media card */
+    assert(C18GlassShouldUseContinuous(147.0, 147.0, 29.4));   /* 2x2 on 393pt Pro */
+    assert(C18GlassShouldUseContinuous(320.0, 420.0, 34.0));   /* expanded compact */
+    assert(C18GlassShouldUseContinuous(320.0, 420.0, 38.0));   /* expanded standard */
+    assert(C18GlassShouldUseContinuous(320.0, 420.0, 40.0));   /* expanded Pro */
+    assert(C18GlassShouldUseContinuous(320.0, 420.0, 42.0));   /* expanded Pro Max */
+
+    /* 2. Exact boundary zero-distance & unit normal checks on Apple G2 key points */
+    const double hw = 79.0, hh = 79.0, r = 31.6;
+    const double pts[][2] = {
+        { hw - 0.0,              hh - 1.52866483 * r },
+        { hw - 0.06549600 * r,   hh - 0.66993427 * r },
+        { hw - 0.29589088 * r,   hh - 0.29589088 * r },
+        { hw - 0.66993427 * r,   hh - 0.06549600 * r },
+        { hw - 1.52866483 * r,   hh - 0.0 },
+    };
+    for (size_t i = 0; i < sizeof(pts) / sizeof(pts[0]); ++i) {
+        C18GlassSDF g = C18GlassContinuousRectSDF(pts[i][0], pts[i][1], hw, hh, r);
+        assert(isfinite(g.distance) && fabs(g.distance) < 1e-4);
+        assert(fabs(hypot(g.normalX, g.normalY) - 1.0) < 1e-7);
+        /* 8-way square symmetry check */
+        C18GlassSDF gm = C18GlassContinuousRectSDF(-pts[i][1], pts[i][0], hw, hh, r);
+        assert(fabs(g.distance - gm.distance) < 1e-7);
+    }
+
+    /* 3. Production C18RenderEdges cached vs uncached byte-exact parity + circular diff */
+    const double cases[][3] = {
+        {158.0, 158.0, 31.6},
+        {334.0, 158.0, 31.6},
+        {320.0, 420.0, 42.0},
+    };
+    size_t totalChecked = 0;
+    for (size_t c = 0; c < 3; ++c) {
+        for (int dark = 0; dark < 2; ++dark) {
+            C18GlassSpec s = makeSpec(cases[c][0], cases[c][1], cases[c][2], 3.0, dark, YES);
+            C18GlassRequest req = {s};
+            C18GlassRaster rast = {0};
+            assert(C18RenderEdges(&req, &rast));
+            assert(C18RenderShadow(&req, &rast));
+
+            /* Brute-force uncached reference over every pixel */
+            const double phw = (s.width - 2.0 * C18BodyInset) * s.scale * 0.5;
+            const double phh = (s.height - 2.0 * C18BodyInset) * s.scale * 0.5;
+            const double pr = fmax(s.radius - C18BodyInset, 0.0) * s.scale;
+            const double cx = (C18EdgeMargin + s.width * 0.5) * s.scale;
+            const double cy = (C18EdgeMargin + s.height * 0.5) * s.scale;
+            for (size_t y = 0; y < s.edgeHeight; ++y) {
+                for (size_t x = 0; x < s.edgeWidth; ++x) {
+                    C18GlassSDF g = C18GlassContinuousRectSDF(x + 0.5 - cx, y + 0.5 - cy, phw, phh, pr);
+                    assert(isfinite(g.distance) && isfinite(g.normalX) && isfinite(g.normalY));
+                    C18EdgePixel px = C18EvaluateEdge(g, s.dark);
+                    const size_t idx = (y * s.edgeWidth + x) * 4;
+                    assert(rast.shade[idx + 3] == px.shade);
+                    assert(rast.glow[idx + 3] == px.glow);
+                }
+            }
+            totalChecked += s.edgeWidth * s.edgeHeight;
+
+            /* Negative control: continuous must genuinely differ from circular at corners */
+            C18GlassSpec sc = makeSpec(cases[c][0], cases[c][1], cases[c][2], 3.0, dark, NO);
+            C18GlassRequest reqc = {sc};
+            C18GlassRaster rastc = {0};
+            assert(C18RenderEdges(&reqc, &rastc));
+            assert(C18RenderShadow(&reqc, &rastc));
+            size_t diffGlow = 0, diffShadow = 0;
+            for (size_t i = 0; i < s.edgeWidth * s.edgeHeight; ++i)
+                if (rast.glow[i * 4 + 3] != rastc.glow[i * 4 + 3]) ++diffGlow;
+            for (size_t i = 0; i < s.shadowWidth * s.shadowHeight; ++i)
+                if (rast.shadow[i * 4 + 3] != rastc.shadow[i * 4 + 3]) ++diffShadow;
+            assert(diffGlow > 200 && diffShadow > 100);
+
+            free(rast.shade); free(rast.glow); free(rast.shadow);
+            free(rastc.shade); free(rastc.glow); free(rastc.shadow);
+        }
+    }
+    printf("CONTINUOUS_27_CORNERS_OK pixels=%zu\n", totalChecked);
+    return 0;
+}
+'''
+    with tempfile.TemporaryDirectory(prefix="cc27-continuous-") as td:
+        cpath = Path(td) / "test_cont.c"
+        exe = Path(td) / "test_cont"
+        cpath.write_text(harness, encoding="utf-8")
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-O2", "-std=c99", "-Wall", "-Wextra", "-Werror",
+             "-I", str(ROOT), str(cpath), "-lm", "-o", str(exe)],
+            check=True,
+        )
+        subprocess.run([str(exe)], check=True)
+
+
 def main():
     n_pkg = check_packages27()
     n_mat = check_materials27()
     n_sym, n_spec = check_glyphs27()
     n_fn = check_runtime_hooks()
+    check_continuous_corners27()
     print(f"IOS27_ASSETS_OK packages={n_pkg} materials={n_mat} symbols={n_sym} baseline_specs={n_spec} runtime_fns={n_fn}")
 
 

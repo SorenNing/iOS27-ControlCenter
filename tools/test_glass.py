@@ -133,7 +133,8 @@ assert 'C18SliderSyncGeometry' in slider and 'C18SliderStopObserving' in host
 assert '_handleFluidSliderInteractionUpdate:' in slider and 'layoutElasticContentViews' in slider
 assert 'primarySlider' in slider and 'b.sliderTrack' in host
 assert 'C18GlassRefreshRound(view)' in host and 'C18MediaClosing==content && C18MediaLink' in host
-assert 'spec.continuous=NO;' in renderer
+assert 'C18GlassShouldUseContinuous(spec.width,spec.height,spec.radius)' in renderer
+assert 'kCACornerCurveContinuous' in renderer and 'C18GlassContinuousRectSDF' in renderer
 print('SLIDER_AND_FOUR_FIX_GUARDS_OK')
 
 # Native expansion can reparent the track backdrop independently of the

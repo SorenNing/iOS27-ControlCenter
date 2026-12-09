@@ -153,15 +153,17 @@ static BOOL C18RenderEdges(C18GlassRequest *request, C18GlassRaster *raster) {
      * On allocation failure use the original uncached per-pixel evaluation. */
     C18EdgeColumn *columns = s.edgeWidth <= (64 * 1024) / sizeof(C18EdgeColumn)
                           ? calloc(s.edgeWidth, sizeof(C18EdgeColumn)) : NULL;
+    const BOOL useCont = s.continuous && C18GlassShouldUseContinuous(halfW * 2.0, halfH * 2.0, r);
     const double clampedR = C18GlassClamp(r, 0.0, fmin(halfW, halfH));
+    const double axisExtent = useCont ? clampedR * C18GlassContinuousExtentRatio : clampedR;
     const BOOL exactMirrorX = columns != NULL && (2.0 * cx == (double)s.edgeWidth);
     if (columns) {
         for (size_t x = 0; x < s.edgeWidth; ++x)
-            columns[x].qx = fabs(x + 0.5 - cx) - (halfW - clampedR);
+            columns[x].qx = fabs(x + 0.5 - cx) - (halfW - axisExtent);
     }
     for (size_t y = 0; y < s.edgeHeight; ++y) {
         if (C18Cancelled(request)) { free(columns); free(shade); free(glow); return NO; }
-        const double qy = fabs(y + 0.5 - cy) - (halfH - clampedR);
+        const double qy = fabs(y + 0.5 - cy) - (halfH - axisExtent);
         C18EdgePixel rowPixel = {0, 0};
         BOOL rowReady = NO;
         for (size_t x = 0; x < s.edgeWidth; ++x) {
@@ -179,8 +181,10 @@ static BOOL C18RenderEdges(C18GlassRequest *request, C18GlassRaster *raster) {
                 if (axis == 1) { columns[x].pixel = pixel; columns[x].ready = 1; }
                 if (axis == 2) { rowPixel = pixel; rowReady = YES; }
             } else {
-                pixel = C18EvaluateEdge(C18GlassRoundedRectSDF(x + 0.5 - cx,
-                                         y + 0.5 - cy, halfW, halfH, r), s.dark);
+                const C18GlassSDF g = useCont
+                    ? C18GlassContinuousRectSDF(x + 0.5 - cx, y + 0.5 - cy, halfW, halfH, r)
+                    : C18GlassRoundedRectSDF(x + 0.5 - cx, y + 0.5 - cy, halfW, halfH, r);
+                pixel = C18EvaluateEdge(g, s.dark);
                 if (axis == 1) { columns[x].pixel = pixel; columns[x].ready = 1; }
                 if (axis == 2) { rowPixel = pixel; rowReady = YES; }
             }
@@ -205,6 +209,8 @@ static BOOL C18RenderShadow(C18GlassRequest *request, C18GlassRaster *raster) {
     const double spread = sigma * sqrt(2.0), left = C18ShadowMargin * scale;
     const double top = C18ShadowMargin * scale + offset;
     const double r = s.radius * scale, shapeH = s.height * scale;
+    const BOOL useCont = s.continuous && C18GlassShouldUseContinuous(s.width * scale, shapeH, r);
+    const double cornerExtent = useCont ? r * C18GlassContinuousExtentRatio : r;
     const size_t rows = (size_t)ceil(shapeH);
     const size_t width = s.shadowWidth, height = s.shadowHeight;
     float *horizontal = calloc(rows * width, sizeof(float));
@@ -222,7 +228,7 @@ static BOOL C18RenderShadow(C18GlassRequest *request, C18GlassRaster *raster) {
             if (canTrackSym) rowValid[row] = 0;
             continue;
         }
-        const double dy = fmax(fabs(py - shapeH / 2) - (shapeH / 2 - r), 0);
+        const double dy = fmax(fabs(py - shapeH / 2) - (shapeH / 2 - cornerExtent), 0);
         if (canTrackSym) { rowDy[row] = dy; rowValid[row] = 1; }
         if (dy == 0.0) {
             lastFlat = row;
@@ -241,9 +247,16 @@ static BOOL C18RenderShadow(C18GlassRequest *request, C18GlassRaster *raster) {
                 continue;
             }
         }
-        const double half = sqrt(fmax(r * r - dy * dy, 0));
-        const double start = left + r - half;
-        const double end = left + s.width * scale - r + half;
+        double start, end;
+        if (useCont) {
+            const double inset = C18GlassContinuousCornerInset(cornerExtent - dy, r);
+            start = left + inset;
+            end = left + s.width * scale - inset;
+        } else {
+            const double half = sqrt(fmax(r * r - dy * dy, 0));
+            start = left + r - half;
+            end = left + s.width * scale - r + half;
+        }
         for (size_t x = 0; x < width; ++x) {
             const double px = x + 0.5;
             horizontal[row * width + x] = (float)(0.5 *
@@ -582,7 +595,7 @@ static NSString *C18SpecKey(C18GlassSpec s) {
     CGFloat scale=MAX(self.window.screen.scale,1);
     BOOL dark=self.traitCollection.userInterfaceStyle==UIUserInterfaceStyleDark;
     if (!self.window || !C18MakeSpec(bounds.size,radius,scale,dark,&spec)) return;
-    spec.continuous=NO;
+    spec.continuous=_glassContinuousCorners && C18GlassShouldUseContinuous(spec.width,spec.height,spec.radius);
     if (!_followingTransition) {
         _followingTransition=YES;
         if (_activeRequest) {
@@ -607,7 +620,8 @@ static NSString *C18SpecKey(C18GlassSpec s) {
     if (cached) { [self c18Install:cached spec:spec key:key]; return; }
     // When radius/scale/theme match the active raster (e.g. bounds-only resize
     // or spring tail), pure GPU 9-slice retarget avoids all CPU raster work.
-    if (_installedRaster && _installedSpec.dark==spec.dark && _installedSpec.scale==spec.scale &&
+    if (_installedRaster && _installedSpec.dark==spec.dark && _installedSpec.continuous==spec.continuous &&
+        _installedSpec.scale==spec.scale &&
         _installedSpec.shadowScale==spec.shadowScale && fabs(_installedSpec.radius-spec.radius)<0.5) {
         [self c18RetargetRaster:spec];
         [self c18SetReady:YES];
@@ -722,7 +736,8 @@ static NSString *C18SpecKey(C18GlassSpec s) {
         if (self.window || !_ready) [self c18Revoke];
         return;
     }
-    spec.continuous = NO;
+    spec.continuous = _glassContinuousCorners &&
+                      C18GlassShouldUseContinuous(spec.width, spec.height, spec.radius);
     // Fast steady-state return: avoid NSString formatting, CATransaction, and
     // redundant CALayer writes when exact geometry, scale and theme match.
     if (_installedRaster && !_installedCompact && _ready &&
@@ -730,6 +745,7 @@ static NSString *C18SpecKey(C18GlassSpec s) {
         _installedSpec.width == spec.width && _installedSpec.height == spec.height &&
         _installedSpec.radius == spec.radius && _installedSpec.scale == spec.scale &&
         _installedSpec.shadowScale == spec.shadowScale && _installedSpec.dark == spec.dark &&
+        _installedSpec.continuous == spec.continuous &&
         _material.superview == self && !_material.hidden && !_shadeLayer.hidden &&
         !_activeRequest) {
         return;
@@ -758,6 +774,7 @@ static NSString *C18SpecKey(C18GlassSpec s) {
         fabs(_installedSpec.width - spec.width) < 0.01 &&
         fabs(_installedSpec.height - spec.height) < 0.01 &&
         fabs(_installedSpec.radius - spec.radius) < 0.01 &&
+        _installedSpec.continuous == spec.continuous &&
         _installedSpec.scale == spec.scale;
     if (_installedRaster) [self c18RetargetRaster:spec];
     else [self c18Preview:spec];
@@ -770,8 +787,9 @@ static NSString *C18SpecKey(C18GlassSpec s) {
 // already on screen. No lower sampling scale or weaker vector glow/shadow is substituted.
 - (BOOL)c18InstallCompact:(C18GlassSpec)target key:(NSString *)key {
     C18GlassSpec source=target;
-    source.width=C18GlassCompactExtent(target.width,target.radius,target.scale,target.shadowScale);
-    source.height=C18GlassCompactExtent(target.height,target.radius,target.scale,target.shadowScale);
+    const double capR=C18GlassContinuousCapRadius(target.radius,target.continuous);
+    source.width=C18GlassCompactExtent(target.width,capR,target.scale,target.shadowScale);
+    source.height=C18GlassCompactExtent(target.height,capR,target.scale,target.shadowScale);
     source.edgeWidth=(size_t)ceil((source.width+2*C18EdgeMargin)*source.scale);
     source.edgeHeight=(size_t)ceil((source.height+2*C18EdgeMargin)*source.scale);
     source.shadowWidth=(size_t)ceil((source.width+2*C18ShadowMargin)*source.shadowScale);
@@ -823,13 +841,15 @@ static NSString *C18SpecKey(C18GlassSpec s) {
 }
 
 - (void)c18LayoutTints:(CGRect)body radius:(CGFloat)radius {
+    const CALayerCornerCurve curve = _desiredSpec.continuous ? kCACornerCurveContinuous : kCACornerCurveCircular;
     C18LayoutGaussianBackdrop(_gaussianLayer,body,radius);
+    if (_gaussianLayer && _gaussianLayer.cornerCurve!=curve) _gaussianLayer.cornerCurve=curve;
     CALayer *tints[2]={_neutralTintLayer,_warmTintLayer};
     for (NSUInteger i=0;i<2;i++) {
         CALayer *layer=tints[i];
         if (!CGRectEqualToRect(layer.frame,body)) layer.frame=body;
         if (layer.cornerRadius!=radius) layer.cornerRadius=radius;
-        if (layer.cornerCurve!=kCACornerCurveCircular) layer.cornerCurve=kCACornerCurveCircular;
+        if (layer.cornerCurve!=curve) layer.cornerCurve=curve;
         if (!layer.masksToBounds) layer.masksToBounds=YES;
         if (layer.hidden) layer.hidden=NO;
     }
@@ -844,15 +864,17 @@ static NSString *C18SpecKey(C18GlassSpec s) {
     CGRect body=CGRectMake(origin.x+C18BodyInset,origin.y+C18BodyInset,
                           s.width-2*C18BodyInset,s.height-2*C18BodyInset);
     const CGFloat innerRadius=MAX(s.radius-C18BodyInset,0);
+    const CALayerCornerCurve curve=s.continuous ? kCACornerCurveContinuous : kCACornerCurveCircular;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     if (!CGRectEqualToRect(_material.frame,body)) _material.frame=body;
     if (fabs(_material.layer.cornerRadius-innerRadius)>1e-4) _material.layer.cornerRadius=innerRadius;
-    if (_material.layer.cornerCurve!=kCACornerCurveCircular) _material.layer.cornerCurve=kCACornerCurveCircular;
+    if (_material.layer.cornerCurve!=curve) _material.layer.cornerCurve=curve;
     if (_material.hidden) _material.hidden=NO;
     [self c18LayoutTints:body radius:_material.layer.cornerRadius];
-    double x=C18GlassStretchInset(old.width,old.radius,C18EdgeMargin,old.scale);
-    double y=C18GlassStretchInset(old.height,old.radius,C18EdgeMargin,old.scale);
+    const double capRadius=C18GlassContinuousCapRadius(old.radius,old.continuous);
+    double x=C18GlassStretchInset(old.width,capRadius,C18EdgeMargin,old.scale);
+    double y=C18GlassStretchInset(old.height,capRadius,C18EdgeMargin,old.scale);
     CGRect edgeCenter=CGRectMake(x,y,1-2*x,1-2*y);
     if (!CGRectEqualToRect(_shadeLayer.contentsCenter,edgeCenter)) _shadeLayer.contentsCenter=edgeCenter;
     if (!CGRectEqualToRect(_glowLayer.contentsCenter,edgeCenter)) _glowLayer.contentsCenter=edgeCenter;
@@ -860,9 +882,9 @@ static NSString *C18SpecKey(C18GlassSpec s) {
                            s.width+2*C18EdgeMargin,s.height+2*C18EdgeMargin);
     if (!CGRectEqualToRect(_shadeLayer.frame,edges)) _shadeLayer.frame=edges;
     if (!CGRectEqualToRect(_glowLayer.frame,edges)) _glowLayer.frame=edges;
-    x=MIN((old.radius+12+C18ShadowMargin)/(old.width+2*C18ShadowMargin),
+    x=MIN((capRadius+12+C18ShadowMargin)/(old.width+2*C18ShadowMargin),
           0.5-0.5/MAX(old.shadowWidth,1));
-    y=MIN((old.radius+12+C18ShadowMargin)/(old.height+2*C18ShadowMargin),
+    y=MIN((capRadius+12+C18ShadowMargin)/(old.height+2*C18ShadowMargin),
           0.5-0.5/MAX(old.shadowHeight,1));
     CGRect shadowCenter=CGRectMake(x,y,1-2*x,1-2*y);
     if (!CGRectEqualToRect(_shadowLayer.contentsCenter,shadowCenter)) _shadowLayer.contentsCenter=shadowCenter;
@@ -881,11 +903,12 @@ static NSString *C18SpecKey(C18GlassSpec s) {
     const CGRect body=CGRectMake(outer.origin.x+C18BodyInset,outer.origin.y+C18BodyInset,
                               s.width-2*C18BodyInset,s.height-2*C18BodyInset);
     const CGFloat innerRadius=MAX(s.radius-C18BodyInset,0);
+    const CALayerCornerCurve curve=s.continuous ? kCACornerCurveContinuous : kCACornerCurveCircular;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _material.frame=body;
     _material.layer.cornerRadius=innerRadius;
-    _material.layer.cornerCurve=kCACornerCurveCircular;
+    _material.layer.cornerCurve=curve;
     _material.hidden=NO;
     [self c18LayoutTints:body radius:innerRadius];
     _shadowLayer.hidden=_shadeLayer.hidden=_glowLayer.hidden=YES;
@@ -895,13 +918,21 @@ static NSString *C18SpecKey(C18GlassSpec s) {
     CGFloat outerR=MIN(s.radius, MIN(contour.size.width, contour.size.height) * 0.5);
     CGRect innerRect=CGRectInset(contour,C18BodyInset,C18BodyInset);
     CGFloat innerR=MIN(innerRadius, MIN(innerRect.size.width, innerRect.size.height) * 0.5);
-    CGPathRef outerPath=CGPathCreateWithRoundedRect(contour, outerR, outerR, NULL);
-    CGPathRef innerPath=CGPathCreateWithRoundedRect(innerRect, innerR, innerR, NULL);
-    _resizeShadow.path=outerPath;
-    _resizeShadow.shadowPath=outerPath;
-    _resizeRim.path=innerPath;
-    CGPathRelease(outerPath);
-    CGPathRelease(innerPath);
+    if (s.continuous) {
+        UIBezierPath *outerBezier=[UIBezierPath bezierPathWithRoundedRect:contour cornerRadius:outerR];
+        UIBezierPath *innerBezier=[UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:innerR];
+        _resizeShadow.path=outerBezier.CGPath;
+        _resizeShadow.shadowPath=outerBezier.CGPath;
+        _resizeRim.path=innerBezier.CGPath;
+    } else {
+        CGPathRef outerPath=CGPathCreateWithRoundedRect(contour, outerR, outerR, NULL);
+        CGPathRef innerPath=CGPathCreateWithRoundedRect(innerRect, innerR, innerR, NULL);
+        _resizeShadow.path=outerPath;
+        _resizeShadow.shadowPath=outerPath;
+        _resizeRim.path=innerPath;
+        CGPathRelease(outerPath);
+        CGPathRelease(innerPath);
+    }
     _resizeRim.strokeColor=[UIColor colorWithWhite:1 alpha:s.dark ? 0.27 : 0.21].CGColor;
     _resizeRim.hidden=_resizeShadow.hidden=NO;
     [CATransaction commit];
@@ -985,11 +1016,12 @@ static NSString *C18SpecKey(C18GlassSpec s) {
     const CGRect body = CGRectMake(origin.x + C18BodyInset, origin.y + C18BodyInset,
                      s.width - 2 * C18BodyInset, s.height - 2 * C18BodyInset);
     const CGFloat innerRadius = MAX(s.radius - C18BodyInset, 0);
+    const CALayerCornerCurve curve = s.continuous ? kCACornerCurveContinuous : kCACornerCurveCircular;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     if (!CGRectEqualToRect(_material.frame, body)) _material.frame = body;
     if (fabs(_material.layer.cornerRadius - innerRadius) > 1e-4) _material.layer.cornerRadius = innerRadius;
-    if (_material.layer.cornerCurve != kCACornerCurveCircular) _material.layer.cornerCurve = kCACornerCurveCircular;
+    if (_material.layer.cornerCurve != curve) _material.layer.cornerCurve = curve;
     [self c18LayoutTints:body radius:_material.layer.cornerRadius];
     /* No stretching: frames are the exact raster pixel dimensions / scale. */
     const CGRect edges = CGRectMake(origin.x - C18EdgeMargin, origin.y - C18EdgeMargin,

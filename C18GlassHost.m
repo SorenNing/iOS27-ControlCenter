@@ -516,9 +516,9 @@ static void C18GlassBind(UIView *anchor, UIView *module, BOOL replace, BOOL insi
         if (!CGPointEqualToPoint(b.glass.layer.position,anchor.layer.position)) b.glass.layer.position=anchor.layer.position;
         if (b.glass.layer.zPosition!=anchor.layer.zPosition) b.glass.layer.zPosition=anchor.layer.zPosition;
     }
-    BOOL continuous=[anchor.layer.cornerCurve isEqualToString:kCACornerCurveContinuous];
     CGFloat nativeRadius=corner;
     if (nativeRadius<=0) nativeRadius=C18GlassNativeRadius(anchor);
+    BOOL isCapsule=NO;
     if (b.sliderOwner || b.sliderTrack) {
         UIView *sliderOwner=b.sliderOwner;
         if (!sliderOwner) {
@@ -529,9 +529,11 @@ static void C18GlassBind(UIView *anchor, UIView *module, BOOL replace, BOOL insi
         }
         if (sliderOwner && C18PillSliderShouldBeCapsule(sliderOwner)) {
             nativeRadius=C18PillSliderCapsuleRadius(sliderOwner,anchor.bounds,nativeRadius);
-            continuous=NO;
+            isCapsule=YES;
         }
     }
+    BOOL continuous=!isCapsule &&
+        C18GlassShouldUseContinuous(anchor.bounds.size.width,anchor.bounds.size.height,nativeRadius);
     if (b.glass.glassContinuousCorners!=continuous) b.glass.glassContinuousCorners=continuous;
     b.glass.glassCornerRadius=nativeRadius;
     C18GlassApplyVisibility(b);

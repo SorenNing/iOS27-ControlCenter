@@ -4,6 +4,7 @@
 /* Pure C99 geometry; distances and coordinates must use the same units.
  * All static functions are defined before their first call. */
 #include <math.h>
+#include <stddef.h>
 
 typedef struct {
     double distance;                 /* negative inside */
@@ -111,6 +112,209 @@ static inline double C18GlassStretchInset(double extent, double radius,
     double total=extent+2*margin;
     double cap=fmax(fmax(radius,0),152/scale)+margin;
     return C18GlassClamp(fmin(cap,(total-1/scale)*0.5)/total,0,0.5);
+}
+
+/* Apple iOS kCACornerCurveContinuous (UIKit/QuartzCore G2 continuous corner)
+ * exact normalized contour in the corner quadrant (box vertex at (0,0),
+ * interior in +u, +v, nominal radius r=1):
+ *   Straight edge -> Cubic Bezier 1 (P0..P3) -> Circular Arc (ARC_C, ARC_R)
+ *   -> Mirrored Cubic Bezier 2 -> Straight edge.
+ * G2 curvature matches at P3 to 5 decimals (Arc R = 0.949998 vs Bezier 0.950007). */
+static const double C18GlassContinuousExtentRatio = 1.52866483;
+
+static inline int C18GlassShouldUseContinuous(double width, double height,
+                                              double radius) {
+    if (!isfinite(width) || !isfinite(height) || !isfinite(radius)) return 0;
+    if (width <= 2.0 || height <= 2.0 || radius <= 0.5) return 0;
+    return (radius * C18GlassContinuousExtentRatio <= fmin(width, height) * 0.5 + 1e-6) ? 1 : 0;
+}
+
+static inline double C18GlassContinuousCapRadius(double radius, int continuous) {
+    if (!isfinite(radius) || radius <= 0.0) return 0.0;
+    return continuous ? radius * C18GlassContinuousExtentRatio : radius;
+}
+
+static inline void C18GlassContBezierEval(double t, double *bx, double *by,
+                                          double *dx, double *dy,
+                                          double *ddx, double *ddy) {
+    static const double p0y = 1.52866483, p1y = 1.08849323;
+    static const double p2y = 0.86840689, p3x = 0.06549600, p3y = 0.66993427;
+    const double u = 1.0 - t;
+    const double u2 = u * u, t2 = t * t;
+    if (bx) *bx = t2 * t * p3x;
+    if (by) *by = u2 * u * p0y + 3.0 * u2 * t * p1y + 3.0 * u * t2 * p2y + t2 * t * p3y;
+    if (dx) *dx = 3.0 * t2 * p3x;
+    if (dy) *dy = 3.0 * (u2 * (p1y - p0y) + 2.0 * u * t * (p2y - p1y) + t2 * (p3y - p2y));
+    if (ddx) *ddx = 6.0 * t * p3x;
+    if (ddy) *ddy = 6.0 * (u * (p2y - 2.0 * p1y + p0y) + t * (p3y - 2.0 * p2y + p1y));
+}
+
+/* Exact horizontal inset u(v) from the box edge at distance v from top/bottom
+ * edge for Apple's kCACornerCurveContinuous corner (0 <= v <= 1.52866483*r). */
+static inline double C18GlassContinuousCornerInset(double distFromEdge,
+                                                   double radius) {
+    static const double p0y = 1.52866483, p3x = 0.06549600, p3y = 0.66993427;
+    static const double arcC = 0.967642447206024, arcR = 0.949997952246017;
+    if (!isfinite(distFromEdge) || !isfinite(radius) || radius <= 0.0) return 0.0;
+    const double vn = distFromEdge / radius;
+    if (vn >= p0y) return 0.0;
+    if (vn <= 0.0) return p0y * radius;
+    if (vn >= p3y) {
+        double t = C18GlassClamp((p0y - vn) / (p0y - p3y), 0.0, 1.0);
+        for (int it = 0; it < 5; ++it) {
+            double y = 0.0, dy = 0.0;
+            C18GlassContBezierEval(t, NULL, &y, NULL, &dy, NULL, NULL);
+            if (fabs(dy) < 1e-12) break;
+            t = C18GlassClamp(t - (y - vn) / dy, 0.0, 1.0);
+        }
+        double x = 0.0;
+        C18GlassContBezierEval(t, &x, NULL, NULL, NULL, NULL, NULL);
+        return x * radius;
+    }
+    if (vn >= p3x) {
+        const double d = arcC - vn;
+        return (arcC - sqrt(fmax(arcR * arcR - d * d, 0.0))) * radius;
+    }
+    const double t = cbrt(fmax(vn, 0.0) / p3x);
+    double y = 0.0;
+    C18GlassContBezierEval(t, NULL, &y, NULL, NULL, NULL, NULL);
+    return y * radius;
+}
+
+/* Exact SDF for Apple's kCACornerCurveContinuous rounded rectangle.
+ * Falls back cleanly to C18GlassRoundedRectSDF when radius approaches a
+ * half-side capsule/circle (r * 1.528665 > min(halfW, halfH)). */
+static inline C18GlassSDF C18GlassContinuousRectSDF(double x, double y,
+                                                    double halfWidth,
+                                                    double halfHeight,
+                                                    double radius) {
+    static const double p0y = 1.52866483, p3x = 0.06549600, p3y = 0.66993427;
+    static const double arcC = 0.967642447206024, arcR = 0.949997952246017;
+    static const double diagXY = 0.295890878541357; /* arcC - arcR / sqrt(2) */
+    if (!isfinite(x) || !isfinite(y) || !isfinite(halfWidth) ||
+        !isfinite(halfHeight) || !isfinite(radius) ||
+        halfWidth <= 0.0 || halfHeight <= 0.0) {
+        C18GlassSDF bad = { INFINITY, 0.0, 0.0 };
+        return bad;
+    }
+    if (!C18GlassShouldUseContinuous(halfWidth * 2.0, halfHeight * 2.0, radius)) {
+        return C18GlassRoundedRectSDF(x, y, halfWidth, halfHeight, radius);
+    }
+    const double sx = x < 0.0 ? -1.0 : 1.0;
+    const double sy = y < 0.0 ? -1.0 : 1.0;
+    const double u = halfWidth - fabs(x);
+    const double v = halfHeight - fabs(y);
+    const double extent = radius * p0y;
+    const double qx = extent - u; /* >0 inside corner band along x */
+    const double qy = extent - v; /* >0 inside corner band along y */
+    /* Straight edge regions: exact match to C18GlassRoundedRectAxis(qx, qy). */
+    if (qy <= 0.0 && qx > qy) {
+        C18GlassSDF r = { -u, sx, 0.0 };
+        return r;
+    }
+    if (qx <= 0.0 && qy >= qx) {
+        C18GlassSDF r = { -v, 0.0, sy };
+        return r;
+    }
+    /* Fold symmetrically across the 45-degree corner diagonal so a <= b. */
+    const int swapped = (u > v) ? 1 : 0;
+    const double a = (swapped ? v : u) / radius;
+    const double b = (swapped ? u : v) / radius;
+    const double insideInset = (b >= p0y) ? 0.0 : C18GlassContinuousCornerInset(b * radius, radius) / radius;
+    const int inside = (a > insideInset) ? 1 : 0;
+
+    /* Candidate 1: straight segment (0, [p0y, inf)). */
+    const double lineY = fmax(b, p0y);
+    double bestPx = 0.0, bestPy = lineY;
+    double bestNx = -1.0, bestNy = 0.0; /* outward normal in (a, b) space */
+    double bestD2 = a * a + (b - lineY) * (b - lineY);
+
+    /* Candidate 2: middle circular arc between P3 and (diagXY, diagXY). */
+    {
+        const double vx = a - arcC, vy = b - arcC;
+        /* Normal ray from arcC through P3 is (p3x - arcC, p3y - arcC). */
+        const double p3vx = p3x - arcC, p3vy = p3y - arcC;
+        const double crossP3 = vx * p3vy - vy * p3vx;
+        double ax, ay, anx, any;
+        if (crossP3 <= 0.0 && vx + vy < 0.0) {
+            const double len = hypot(vx, vy);
+            if (len > 1e-12) {
+                anx = vx / len;
+                any = vy / len;
+            } else {
+                anx = -0.7071067811865475;
+                any = -0.7071067811865475;
+            }
+            ax = arcC + arcR * anx;
+            ay = arcC + arcR * any;
+        } else if (crossP3 > 0.0) {
+            ax = p3x; ay = p3y;
+            const double len = hypot(p3vx, p3vy);
+            anx = p3vx / len; any = p3vy / len;
+        } else {
+            ax = diagXY; ay = diagXY;
+            anx = -0.7071067811865475; any = -0.7071067811865475;
+        }
+        const double d2 = (a - ax) * (a - ax) + (b - ay) * (b - ay);
+        if (d2 < bestD2) {
+            bestD2 = d2; bestPx = ax; bestPy = ay; bestNx = anx; bestNy = any;
+        }
+    }
+
+    /* Candidate 3: Cubic Bezier 1 (t in [0, 1] from P0 to P3). */
+    {
+        double bestT = 0.0, minT2 = INFINITY;
+        for (int s = 0; s <= 6; ++s) {
+            const double ts = (double)s / 6.0;
+            double bx = 0.0, by = 0.0;
+            C18GlassContBezierEval(ts, &bx, &by, NULL, NULL, NULL, NULL);
+            const double d2 = (bx - a) * (bx - a) + (by - b) * (by - b);
+            if (d2 < minT2) { minT2 = d2; bestT = ts; }
+        }
+        double t = bestT;
+        for (int it = 0; it < 4; ++it) {
+            double bx = 0.0, by = 0.0, dx = 0.0, dy = 0.0, ddx = 0.0, ddy = 0.0;
+            C18GlassContBezierEval(t, &bx, &by, &dx, &dy, &ddx, &ddy);
+            const double rx = bx - a, ry = by - b;
+            const double f = rx * dx + ry * dy;
+            const double fp = dx * dx + dy * dy + rx * ddx + ry * ddy;
+            if (fp > 1e-12) {
+                const double nt = C18GlassClamp(t - f / fp, 0.0, 1.0);
+                if (fabs(nt - t) < 1e-11) { t = nt; break; }
+                t = nt;
+            } else {
+                break;
+            }
+        }
+        double bx = 0.0, by = 0.0, dx = 0.0, dy = 0.0;
+        C18GlassContBezierEval(t, &bx, &by, &dx, &dy, NULL, NULL);
+        const double d2 = (bx - a) * (bx - a) + (by - b) * (by - b);
+        if (d2 < bestD2) {
+            const double tlen = hypot(dx, dy);
+            bestD2 = d2; bestPx = bx; bestPy = by;
+            if (tlen > 1e-12) {
+                /* Curve runs downward-right (dx >= 0, dy < 0), outward normal is (dy, -dx)/tlen. */
+                bestNx = dy / tlen;
+                bestNy = -dx / tlen;
+            }
+        }
+    }
+
+    const double dist = sqrt(bestD2);
+    double na = bestNx, nb = bestNy;
+    if (dist > 1e-9) {
+        const double inv = (inside ? -1.0 : 1.0) / dist;
+        na = (a - bestPx) * inv;
+        nb = (b - bestPy) * inv;
+    }
+    const double nu = swapped ? nb : na;
+    const double nv = swapped ? na : nb;
+    /* Map outward normal from corner-inward (u, v) back to centered (x, y). */
+    C18GlassSDF out;
+    out.distance = (inside ? -dist : dist) * radius;
+    out.normalX = -sx * nu;
+    out.normalY = -sy * nv;
+    return out;
 }
 
 #endif

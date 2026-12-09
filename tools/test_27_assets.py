@@ -123,44 +123,33 @@ def check_runtime_hooks():
         "UIVisualEffectView",
         "UIBlurEffect",
         "CATransform3DScale",
+        "CASpringAnimation",
+        "C18ExpApplyScrollWave",
+        "C18ExpSettleScrollWave",
+        "C18ExpTriggerPresentBounce",
+        "C18ExpAnimateSpringPress",
+        "C18ExpApplySliderOverdrag",
+        "scrollViewDidScroll:",
     ):
-        assert forbidden not in exp_code, f"Regressive white-border/opaque-pill/backdrop-scaling helper must stay removed: {forbidden}"
+        assert forbidden not in exp_code, f"Removed elasticity/white-border/blur helper must stay absent: {forbidden}"
     for token in (
-        "kCC27ScrollDamping = 0.64",
-        "kCC27ScrollResponse = 0.44",
-        "kCC27SettlingDamping = 0.62",
-        "kCC27StretchDamping = 0.68",
-        "kCC27MaxModuleSpreadDistance = 14.0",
-        "kCC27MaxOverscrollShift = 26.0",
-        "kCC27SettleOvershootMax = 11.0",
-        "kCC27VelocityStretchQuantum = 0.01",
         "kCC27EditPulseWidth = 3.0",
-        "CAFrameRateRangeMake(80.0f, 120.0f, 120.0f)",
-        "C18ExpMakeFluidSpring",
         "C18ExpFastIvar",
         "gIvShellPlus",
         "gIvShellPower",
         "C18ExpStyleTopHeaderButton",
         "C18ExpSyncTopHeaderButtons",
         "C18ExpUpdatePageControlPill",
-        "C18ExpApplyScrollWave",
-        "C18ExpSettleScrollWave",
-        "C18ExpTriggerPresentBounce",
         "borderWidth = 0.0",
         "C18PageControl",
         "C18PageIndicatorView",
-        "C18ModuleView",
         "CCUIButtonModuleView",
-        "C18AccessoryButton",
         "C18ProminentButton",
         "C18EditBorderView",
         "C18ResizeHandle",
-        "C18GalleryTileView",
-        "C18MediaRouteButton",
-        "C18ExpApplySliderOverdrag",
         "C18ExpStyleResizeHandle",
     ):
-        assert token in exp, f"Missing 27.3 experience feature token: {token}"
+        assert token in exp, f"Missing 27.3 visual experience token: {token}"
     # Check C99 forward declarations in C18Symbols27.m, C18IOS27Experience.m, and render_27_glyphs.m
     decls = set(re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*;", src, re.M))
     defs = re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", src, re.M)

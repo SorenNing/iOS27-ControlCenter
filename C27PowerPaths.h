@@ -6,13 +6,21 @@
 // dladdr supplies this loaded image's physical installation path. RootHide
 // changes the prefix; ordinary rootless uses /var/jb and rootful uses "".
 static inline int C27PowerInstallRoot(const char *image,char *root,size_t capacity) {
-    static const char suffix[]="/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib";
+    static const char *const suffixes[]={
+        "/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib",
+        "/usr/lib/TweakInject/ControlCenter27.dylib"
+    };
     if (!image || image[0]!='/' || !root || !capacity) return 0;
-    size_t length=strlen(image),tail=sizeof(suffix)-1;
-    if (length<tail || strcmp(image+length-tail,suffix)) return 0;
-    size_t count=length-tail;
-    if (count>=capacity) return 0;
-    memcpy(root,image,count);root[count]='\0';return 1;
+    size_t length=strlen(image);
+    for (size_t i=0;i<sizeof(suffixes)/sizeof(*suffixes);i++) {
+        size_t tail=strlen(suffixes[i]);
+        if (length>=tail && !strcmp(image+length-tail,suffixes[i])) {
+            size_t count=length-tail;
+            if (count>=capacity) return 0;
+            memcpy(root,image,count);root[count]='\0';return 1;
+        }
+    }
+    return 0;
 }
 static inline int C27PowerResolveHelper(const char *root,char *path,size_t capacity) {
     static const char logical[]="/usr/libexec/C27PowerHelper";

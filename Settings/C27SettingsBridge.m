@@ -136,14 +136,16 @@ static id C27NativeSpecifiers(id host,SEL command) {
         for(id existing in original)if(C27NativeCellType(existing)==NSNotFound)return original;
         NSMutableArray *result=[original isKindOfClass:NSMutableArray.class]?original:[original mutableCopy];
         C27NativeRestoreAccess(result,host);
+        BOOL isC27Page=NO;
+        for(C27NativeSpecifier *row in result)if([[row identifier] isEqualToString:@"C27_TIP_GROUP"]){isC27Page=YES;break;}
         BOOL hasGroup=[result indexOfObjectIdenticalTo:state.group]!=NSNotFound;
         BOOL hasToggle=[result indexOfObjectIdenticalTo:state.toggle]!=NSNotFound;
-        if(hasGroup!=hasToggle){[result removeObjectIdenticalTo:state.group];[result removeObjectIdenticalTo:state.toggle];hasGroup=hasToggle=NO;}
-        if(!hasToggle){
-            if(result.count>0 && C27NativeCellType(result[0])==0){
-                if(hasGroup)[result removeObjectIdenticalTo:state.group];
-                [result insertObject:state.toggle atIndex:1];
-            }else if(!hasGroup){
+        if(!isC27Page && result.count>0 && C27NativeCellType(result[0])==0){
+            if(hasGroup)[result removeObjectIdenticalTo:state.group];
+            if(!hasToggle)[result insertObject:state.toggle atIndex:1];
+        }else{
+            if(hasGroup!=hasToggle){[result removeObjectIdenticalTo:state.group];[result removeObjectIdenticalTo:state.toggle];hasGroup=hasToggle=NO;}
+            if(!hasToggle){
                 [result insertObject:state.toggle atIndex:0];
                 [result insertObject:state.group atIndex:0];
             }
@@ -173,9 +175,13 @@ static BOOL C27NativeTableBool(id host,SEL cmd,id table,NSIndexPath *path) {
     if(C27NativeOwnedSection(host,path))return NO;
     if(C27NativeSafeIdentifier(host,path))
         return ((BOOL(*)(id,SEL,id,id))C27NativeOriginal(cmd))(host,cmd,table,path);
+    // Native non-module rows (App Access, Show Home Controls, Tip, Reset) must
+    // never enter UITableView editing mode; PSListController defaults canEdit
+    // to YES, which breaks PSSwitchTableCell accessory layout while table.editing=YES.
+    if(!sel_isEqual(cmd,sel_registerName("tableView:shouldHighlightRowAtIndexPath:")))return NO;
     Method base=class_getInstanceMethod(gPSListClass,cmd);
     if(base)return ((BOOL(*)(id,SEL,id,id))method_getImplementation(base))(host,cmd,table,path);
-    return sel_isEqual(cmd,sel_registerName("tableView:shouldHighlightRowAtIndexPath:"));
+    return YES;
 }
 static NSInteger C27NativeEditingStyle(id host,SEL cmd,id table,NSIndexPath *path) {
     if(!C27NativeSafeIdentifier(host,path))return UITableViewCellEditingStyleNone;

@@ -10,17 +10,22 @@ code = r'''
 #include "C27PowerPaths.h"
 int main(void) {
     char root[512], path[512];
-    const char *suffix = "/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib";
+    const char *suffixes[] = {
+        "/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib",
+        "/usr/lib/TweakInject/ControlCenter27.dylib"
+    };
     const char *roots[] = {"", "/var/jb", "/var/containers/Bundle/Application/.jbroot-ABC"};
-    for (unsigned i = 0; i < sizeof(roots) / sizeof(*roots); ++i) {
-        char image[512];
-        snprintf(image, sizeof(image), "%s%s", roots[i], suffix);
-        assert(C27PowerInstallRoot(image, root, sizeof(root)));
-        assert(!strcmp(root, roots[i]));
-        assert(C27PowerResolveHelper(root, path, sizeof(path)));
-        char expected[512];
-        snprintf(expected, sizeof(expected), "%s/usr/libexec/C27PowerHelper", roots[i]);
-        assert(!strcmp(path, expected));
+    for (unsigned s = 0; s < sizeof(suffixes) / sizeof(*suffixes); ++s) {
+        for (unsigned i = 0; i < sizeof(roots) / sizeof(*roots); ++i) {
+            char image[512];
+            snprintf(image, sizeof(image), "%s%s", roots[i], suffixes[s]);
+            assert(C27PowerInstallRoot(image, root, sizeof(root)));
+            assert(!strcmp(root, roots[i]));
+            assert(C27PowerResolveHelper(root, path, sizeof(path)));
+            char expected[512];
+            snprintf(expected, sizeof(expected), "%s/usr/libexec/C27PowerHelper", roots[i]);
+            assert(!strcmp(path, expected));
+        }
     }
     assert(!C27PowerInstallRoot("relative/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib", root, sizeof(root)));
     assert(!C27PowerInstallRoot("/var/jb/Library/MobileSubstrate/DynamicLibraries/Other.dylib", root, sizeof(root)));

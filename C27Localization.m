@@ -14,15 +14,27 @@ NSString *C27LocalizeDisplayString(NSString *value) {
     static dispatch_once_t once;
     dispatch_once(&once,^{
         Dl_info info={0};
+        NSMutableArray<NSString *> *paths=[NSMutableArray array];
         if (dladdr((const void *)&C27LocalizeDisplayString,&info) && info.dli_fname) {
-            NSString *dir=[@(info.dli_fname) stringByDeletingLastPathComponent];
-            NSString *libDir=[[dir stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
-            NSString *appSupPath=[[libDir stringByAppendingPathComponent:@"Application Support/ControlCenter27"] stringByAppendingPathComponent:@"C27ChineseDisplay.plist"];
-            id loaded=[NSDictionary dictionaryWithContentsOfFile:appSupPath];
-            if (![loaded isKindOfClass:NSDictionary.class]) {
-                loaded=[NSDictionary dictionaryWithContentsOfFile:[dir stringByAppendingPathComponent:@"C27ChineseDisplay.plist"]];
+            NSString *imgPath=@(info.dli_fname);
+            for (NSString *marker in @[@"/usr/lib/TweakInject/",@"/Library/MobileSubstrate/DynamicLibraries/"]) {
+                NSRange r=[imgPath rangeOfString:marker options:NSBackwardsSearch];
+                if (r.location!=NSNotFound) {
+                    [paths addObject:[[imgPath substringToIndex:r.location] stringByAppendingString:@"/Library/Application Support/ControlCenter27/C27ChineseDisplay.plist"]];
+                }
             }
-            if ([loaded isKindOfClass:NSDictionary.class]) map=loaded;
+            NSString *dir=[imgPath stringByDeletingLastPathComponent];
+            NSString *jbRoot=[[[dir stringByDeletingLastPathComponent] stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+            if (jbRoot.length) {
+                [paths addObject:[jbRoot stringByAppendingPathComponent:@"Library/Application Support/ControlCenter27/C27ChineseDisplay.plist"]];
+            }
+            [paths addObject:[dir stringByAppendingPathComponent:@"C27ChineseDisplay.plist"]];
+        }
+        [paths addObject:@"/var/jb/Library/Application Support/ControlCenter27/C27ChineseDisplay.plist"];
+        [paths addObject:@"/Library/Application Support/ControlCenter27/C27ChineseDisplay.plist"];
+        for (NSString *p in paths) {
+            id loaded=[NSDictionary dictionaryWithContentsOfFile:p];
+            if ([loaded isKindOfClass:NSDictionary.class]) { map=loaded; break; }
         }
         if (!map) map=@{@"On":@"打开",@"Off":@"关闭",@"Locked":@"已锁定",@"Unlocked":@"未锁定"};
     });

@@ -249,12 +249,23 @@ static UIImage *C27DSGlyph(void) {
     static UIImage *image; if (image) return image;
     Dl_info info={0}; NSMutableArray<NSString *> *paths=[NSMutableArray array];
     if (dladdr((const void *)&C27DSGlyph,&info) && info.dli_fname) {
-        NSString *directory=[[NSString stringWithUTF8String:info.dli_fname] stringByDeletingLastPathComponent];
-        NSString *libDir=[[directory stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
-        [paths addObject:[[libDir stringByAppendingPathComponent:@"Application Support/ControlCenter27"] stringByAppendingPathComponent:@"C27DataSwitchGlyph.png"]];
+        NSString *imgPath=[NSString stringWithUTF8String:info.dli_fname];
+        for (NSString *marker in @[@"/usr/lib/TweakInject/",@"/Library/MobileSubstrate/DynamicLibraries/"]) {
+            NSRange r=[imgPath rangeOfString:marker options:NSBackwardsSearch];
+            if (r.location!=NSNotFound) {
+                [paths addObject:[[imgPath substringToIndex:r.location] stringByAppendingString:@"/Library/Application Support/ControlCenter27/C27DataSwitchGlyph.png"]];
+            }
+        }
+        NSString *directory=[imgPath stringByDeletingLastPathComponent];
+        NSString *jbRoot=[[[directory stringByDeletingLastPathComponent] stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+        if (jbRoot.length) {
+            [paths addObject:[jbRoot stringByAppendingPathComponent:@"Library/Application Support/ControlCenter27/C27DataSwitchGlyph.png"]];
+        }
         [paths addObject:[directory stringByAppendingPathComponent:@"C27DataSwitchGlyph.png"]];
         [paths addObject:[directory stringByAppendingPathComponent:@"Resources/C27DataSwitchGlyph.png"]];
     }
+    [paths addObject:@"/var/jb/Library/Application Support/ControlCenter27/C27DataSwitchGlyph.png"];
+    [paths addObject:@"/Library/Application Support/ControlCenter27/C27DataSwitchGlyph.png"];
     [paths addObject:@"/Library/MobileSubstrate/DynamicLibraries/C27DataSwitchGlyph.png"];
     for (NSString *path in paths) { image=[UIImage imageWithContentsOfFile:path]; if (image) break; }
     // Retry a missing resource on the next appearance; never cache the fallback.

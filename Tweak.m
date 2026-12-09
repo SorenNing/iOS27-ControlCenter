@@ -9,6 +9,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <mach-o/dyld.h>
+#include <limits.h>
+#include <stdlib.h>
 #import <string.h>
 
 extern void MSHookMessageEx(Class,SEL,IMP,IMP *);
@@ -540,23 +542,72 @@ static void C27InstallViewHooks(void) {
     // Deliberately no +shared, state reload, discovery or module construction here.
 }
 FOUNDATION_EXPORT void C27NativeSettingsInitialize(void);
+static NSString *C27ResolveAppSupportDir(const void *symbol) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    Dl_info info = {0};
+    if (symbol && dladdr(symbol, &info) && info.dli_fname) {
+        char realBuf[PATH_MAX];
+        const char *resolved = realpath(info.dli_fname, realBuf);
+        NSMutableArray<NSString *> *imgPaths = [NSMutableArray arrayWithCapacity:2];
+        [imgPaths addObject:@(info.dli_fname)];
+        if (resolved && strcmp(resolved, info.dli_fname) != 0) {
+            [imgPaths addObject:@(resolved)];
+        }
+        NSArray<NSString *> *markers = @[
+            @"/usr/lib/TweakInject/",
+            @"/Library/MobileSubstrate/DynamicLibraries/",
+            @"/Library/Application Support/ControlCenter27/"
+        ];
+        for (NSString *path in imgPaths) {
+            for (NSString *marker in markers) {
+                NSRange r = [path rangeOfString:marker options:NSBackwardsSearch];
+                if (r.location != NSNotFound) {
+                    NSString *cand = [[path substringToIndex:r.location] stringByAppendingString:@"/Library/Application Support/ControlCenter27"];
+                    if ([fm fileExistsAtPath:cand]) return cand;
+                }
+            }
+            NSString *dynDir = [path stringByDeletingLastPathComponent];
+            NSString *jbLink = [dynDir stringByAppendingPathComponent:@".jbroot/Library/Application Support/ControlCenter27"];
+            if ([fm fileExistsAtPath:jbLink]) return jbLink;
+            NSString *jbRoot = [[[dynDir stringByDeletingLastPathComponent] stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+            if (jbRoot.length) {
+                NSString *cand = [jbRoot stringByAppendingPathComponent:@"Library/Application Support/ControlCenter27"];
+                if ([fm fileExistsAtPath:cand]) return cand;
+            }
+        }
+    }
+    typedef const char *(*C27JBRootFn)(const char *);
+    C27JBRootFn jbrootFn = (C27JBRootFn)dlsym(RTLD_DEFAULT, "jbroot");
+    if (jbrootFn) {
+        const char *p = jbrootFn("/Library/Application Support/ControlCenter27");
+        if (p && p[0] == '/') {
+            NSString *cand = @(p);
+            if ([fm fileExistsAtPath:cand]) return cand;
+        }
+    }
+    for (NSString *fallback in @[
+        @"/var/jb/Library/Application Support/ControlCenter27",
+        @"/Library/Application Support/ControlCenter27"
+    ]) {
+        if ([fm fileExistsAtPath:fallback]) return fallback;
+    }
+    return nil;
+}
 static void C27LoadPlugIn(NSString *pluginsDir, NSString *name) {
     if (!pluginsDir.length || !name.length) return;
     NSString *path = [pluginsDir stringByAppendingPathComponent:name];
     if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
-        dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
+        if (!dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL)) {
+            const char *err = dlerror();
+            NSLog(@"[ControlCenter27] dlopen failed for %@: %s", path, err ? err : "unknown");
+        }
     }
 }
 __attribute__((constructor)) static void C27FiveInit(void) {
     @autoreleasepool {
         NSString *bid = NSBundle.mainBundle.bundleIdentifier;
-        Dl_info info = {0};
-        NSString *pluginsDir = nil;
-        if (dladdr((const void *)&C27FiveInit, &info) && info.dli_fname) {
-            NSString *dynDir = [@(info.dli_fname) stringByDeletingLastPathComponent];
-            NSString *libDir = [[dynDir stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
-            pluginsDir = [libDir stringByAppendingPathComponent:@"Application Support/ControlCenter27/PlugIns"];
-        }
+        NSString *appSup = C27ResolveAppSupportDir((const void *)&C27FiveInit);
+        NSString *pluginsDir = appSup ? [appSup stringByAppendingPathComponent:@"PlugIns"] : nil;
         if ([bid isEqualToString:@"com.apple.springboard"]) {
             C27LoadPlugIn(pluginsDir, @"ControlCenter27Core.dylib");
             C27LoadPlugIn(pluginsDir, @"ControlCenter27Modules.dylib");

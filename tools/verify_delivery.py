@@ -112,13 +112,16 @@ def verify():
                 assert raw_recipe.startswith(b"bplist00"), recipe_name
                 assert plistlib.loads(raw_recipe) == plistlib.loads((ROOT / "Resources" / recipe_name).read_bytes())
 
-            # Verify zero fluid spring / stretch symbols in C27ConnectivityFive.dylib
+            # Verify zero custom fluid spring / stretch classes or Apple fluid behavior symbols in C27ConnectivityFive.dylib
+            # (Do NOT forbid UIKit protocol selectors like scrollViewDidScroll: which UICollectionViewDelegateFlowLayout emits in protocol metadata.)
             for forbidden in (
                 b"C27Exp27StretchState",
                 b"C27ExpEvalStretch27",
                 b"SBFFluidBehaviorSettings",
-                b"scrollViewDidScroll:",
-                b"scrollViewDidEndDecelerating:",
+                b"C27ExpScrollState",
+                b"C27ExpPressState",
+                b"C27ExpSliderState",
+                b"cc27.fluidSettle",
                 b"C27PowerRequest",
                 b"C27PowerPresenterHook",
                 b"C27PowerSafe",

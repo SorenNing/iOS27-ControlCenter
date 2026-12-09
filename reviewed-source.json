@@ -172,6 +172,6 @@
     "tools/test_slider_ownership.py": "36fa45b50895b675b77bf84eb96cb2b1d04bc51aac63a5a134d9637631511df5",
     "tools/test_slider_transition.py": "ab32fe8a8feeef9588808c51a17a0ac80abe6d8ad5e2f8111c1443f078feccdf",
     "tools/test_transition_raster.py": "f09c23352c6657674a95cecb59ccedfff315e821b68f402cf91568f91d56d29c",
-    "tools/verify_delivery.py": "ed78d9c510d3fd2c7ba3288198e7e58929d0ae28d3a341ed7650f10bb95cc366"
+    "tools/verify_delivery.py": "83cd9641ace85e6302b03dcd88b482d5e153dc2bade286f752978c292435e8f4"
   }
 }

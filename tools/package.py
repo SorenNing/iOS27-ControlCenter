@@ -12,14 +12,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.6"
+VERSION = "2.0.7"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
     "完整 iOS 27.3 液态玻璃控制中心：基于稳定原生多页内核，集成 27.3 固件全量 368 个 SF Symbols 8 图标"
-    "（4096 槽无锁精确指针表、启动即感知 dyld 镜像与 8-bit 模板纹理）、iOS 27.3 G2 连续曲率液态玻璃圆角、"
-    "中性灰无白边顶栏按钮与侧边分页胶囊、通透缩放把手、15 套 27.3 .ca 动态动画与中文原生设置集成。"
+    "（单文件 8-bit Alpha 图集零解码直读、4096 槽无锁精确指针表）、iOS 27.3 原盘流体弹性物理"
+    "（CCUIInvokeSettings/CCUIFluidPagingSettings/CCUIStretchApplier 120Hz SBFFluidBehaviorSettings）、"
+    "iOS 27.3 G2 连续曲率液态玻璃圆角、中性灰无白边顶栏按钮与侧边分页胶囊、原位通透缩放把手与 15 套 27.3 .ca 动态动画。"
 )
 LEGACY_PACKAGE_ID = "com.evgeniy558.controlcenter18"
 CONFLICT_PACKAGE_IDS = ("com.dao.ccless", "com.evgeniy558.controlcenter18", "com.ning.controlcenter18")
@@ -106,22 +107,61 @@ def install_power_helper(entries, prefix, content):
 
 
 def serialize(entries, compressed=False):
-    """Keep original TarInfo; write directories before files and symlinks."""
+    """Keep original TarInfo; group regular files by (ext, basename) for max LZMA2 compression."""
     assert not any(info.islnk() for info, _ in entries.values()), "Unexpected hardlink"
-    names = sorted(entries, key=lambda name: (
-        not entries[name][0].isdir(),
-        name.count("/") if entries[name][0].isdir() else 0,
-        name,
-    ))
+    def sort_key(name):
+        info = entries[name][0]
+        if info.isdir():
+            return (0, name.count("/"), "", "", name)
+        base = name.rsplit("/", 1)[-1]
+        ext = ("." + base.rsplit(".", 1)[-1].lower()) if "." in base else ""
+        return (1, 0, ext, base, name)
+    names = sorted(entries, key=sort_key)
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         for name in names:
             info, content = entries[name]
             info = copy.copy(info)
             info.pax_headers = {}
+            info.mtime = 0
             tar.addfile(info, io.BytesIO(content) if info.isfile() else None)
     raw = buf.getvalue()
     return gzip.compress(raw, compresslevel=9, mtime=0) if compressed else raw
+
+
+def optimize_unpinned_pngs(entries, protected_keys):
+    """Losslessly re-encode unpinned baseline PNGs using native C/zlib helper (verified bit-exact)."""
+    helper = ROOT / "build/render_27_glyphs"
+    if not helper.is_file():
+        return set()
+    import subprocess, tempfile
+    targets = sorted(
+        k for k, (info, content) in entries.items()
+        if info.isfile() and content and k.lower().endswith(".png")
+        and k not in protected_keys
+        and "/usr/share/icons/" not in ("/" + k)
+    )
+    if not targets:
+        return set()
+    updated = set()
+    with tempfile.TemporaryDirectory(prefix="cc27-optpng-") as td:
+        tdp = Path(td)
+        paths = []
+        mapping = []
+        for idx, key in enumerate(targets):
+            fp = tdp / f"{idx}.png"
+            fp.write_bytes(entries[key][1])
+            paths.append(str(fp))
+            mapping.append((key, fp))
+        # Process in chunks to keep argv well below ARG_MAX
+        for start in range(0, len(paths), 200):
+            subprocess.run([str(helper), "--opt-png", *paths[start:start + 200]], check=True)
+        for key, fp in mapping:
+            opt = fp.read_bytes()
+            if opt[:8] == b"\x89PNG\r\n\x1a\n" and len(opt) < len(entries[key][1]):
+                replace_content(entries, key, opt)
+                updated.add(key)
+    return updated
 
 
 def serialize_release_control(entries):
@@ -350,7 +390,8 @@ def main():
             data[backdrop_recipe] = (backdrop_info, backdrop_bytes)
             recipes_added.add(backdrop_recipe)
         ios27_touched, ios27_removed = overlay_ios27_assets(data, prefix)
-        allowed_changes = {target} | cores | settings_added | helper_added | sileo_added | docs | recipes_added | ios27_touched
+        png_optimized = optimize_unpinned_pngs(data, ios27_touched | sileo_added)
+        allowed_changes = {target} | cores | settings_added | helper_added | sileo_added | docs | recipes_added | ios27_touched | png_optimized
         assert data.keys() == ((original.keys() - slim_removed - ios27_removed) | helper_added | {target} | settings_added | sileo_added | docs | recipes_added | ios27_touched)
         from retained_modules import verify_retained_entries
         verify_retained_entries(data, prefix)

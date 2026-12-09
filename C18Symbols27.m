@@ -20,6 +20,7 @@ static BOOL gSymbols27Installed = NO;
 static BOOL gBtnGlyphGuardInstalled = NO;
 static _Thread_local BOOL gInSymbols27 = NO;
 static NSString *gSym27Dir = nil;
+static NSData *gSym27AlphaPack = nil;
 static NSDictionary<NSString *, NSDictionary *> *gSym27Entries = nil;
 static NSDictionary<NSString *, NSString *> *gSym27Aliases = nil;
 static NSCache<NSString *, UIImage *> *gSym27RawCache = nil;
@@ -98,7 +99,7 @@ static void C18Symbols27EnsureLoaded(void);
 static NSString *C18Symbols27Canonical(NSString *name);
 static C18Sym27ParsedCfg *C18Symbols27ParseConfig(UIImageConfiguration *config);
 static BOOL C18Symbols27ConfigIsBold(UIImageConfiguration *config);
-static UIImage *C18Symbols27RawImage(NSString *filename);
+static UIImage *C18Symbols27RawImage(NSString *canonical, NSDictionary *entry, BOOL bold);
 static UIImage *C18Symbols27RenderFitted(UIImage *raw, CGSize targetSize, UIImage *orig);
 static C18Sym27Meta *C18Symbols27AttachMeta(UIImage *img, NSString *rawName, NSString *canonical,
                                            BOOL isPrivate, BOOL bold, UIImageConfiguration *cfg, NSString *cfgDesc);
@@ -278,6 +279,13 @@ static void C18Symbols27EnsureLoaded(void) {
             gSym27Dir = [dir copy];
             gSym27Entries = [syms copy];
             gSym27Aliases = [aliases isKindOfClass:NSDictionary.class] ? [aliases copy] : @{};
+            NSString *packName = obj[@"pack"];
+            if ([packName isKindOfClass:NSString.class] && packName.length) {
+                NSString *packPath = [dir stringByAppendingPathComponent:packName];
+                gSym27AlphaPack = [NSData dataWithContentsOfFile:packPath
+                                                         options:NSDataReadingMappedIfSafe
+                                                           error:nil];
+            }
         }
     });
 }
@@ -350,17 +358,58 @@ static BOOL C18Symbols27ConfigIsBold(UIImageConfiguration *config) {
     return UIAccessibilityIsBoldTextEnabled();
 }
 
-static UIImage *C18Symbols27RawImage(NSString *filename) {
-    if (!filename.length || !gSym27Dir.length) return nil;
-    UIImage *cached = [gSym27RawCache objectForKey:filename];
+static UIImage *C18Symbols27RawImage(NSString *canonical, NSDictionary *entry, BOOL bold) {
+    if (!canonical.length || ![entry isKindOfClass:NSDictionary.class] || !gSym27Dir.length) return nil;
+    NSString *key = bold ? [canonical stringByAppendingString:@"#B"] : [canonical stringByAppendingString:@"#R"];
+    UIImage *cached = [gSym27RawCache objectForKey:key];
     if (cached) return cached;
-    NSString *full = [gSym27Dir stringByAppendingPathComponent:filename];
-    NSData *data = [NSData dataWithContentsOfFile:full];
-    if (!data.length) return nil;
-    UIImage *img = [UIImage imageWithData:data scale:3.0];
+
+    UIImage *img = nil;
+    NSArray *rec = bold ? (entry[@"bold"] ?: entry[@"reg"]) : entry[@"reg"];
+    if (gSym27AlphaPack.length && [rec isKindOfClass:NSArray.class] && rec.count == 3) {
+        NSUInteger off = [rec[0] unsignedIntegerValue];
+        NSUInteger w = [rec[1] unsignedIntegerValue];
+        NSUInteger h = [rec[2] unsignedIntegerValue];
+        NSUInteger npix = (w <= 1024 && h <= 1024) ? (w * h) : 0;
+        if (npix > 0 && off <= gSym27AlphaPack.length && npix <= gSym27AlphaPack.length - off) {
+            const uint8_t *alpha = (const uint8_t *)gSym27AlphaPack.bytes + off;
+            uint8_t *rgba = (uint8_t *)malloc(npix * 4);
+            if (rgba) {
+                for (NSUInteger i = 0; i < npix; i++) {
+                    uint8_t a = alpha[i];
+                    rgba[i * 4 + 0] = a;
+                    rgba[i * 4 + 1] = a;
+                    rgba[i * 4 + 2] = a;
+                    rgba[i * 4 + 3] = a;
+                }
+                CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+                CGContextRef ctx = CGBitmapContextCreate(rgba, w, h, 8, w * 4, cs,
+                                                         kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast);
+                CGColorSpaceRelease(cs);
+                if (ctx) {
+                    CGImageRef cgImg = CGBitmapContextCreateImage(ctx);
+                    CGContextRelease(ctx);
+                    if (cgImg) {
+                        img = [UIImage imageWithCGImage:cgImg scale:3.0 orientation:UIImageOrientationUp];
+                        CGImageRelease(cgImg);
+                    }
+                }
+                free(rgba);
+            }
+        }
+    }
+
+    if (!img) {
+        NSString *fname = bold ? (entry[@"boldFile"] ?: entry[@"file"]) : entry[@"file"];
+        if ([fname isKindOfClass:NSString.class] && fname.length) {
+            NSString *full = [gSym27Dir stringByAppendingPathComponent:fname];
+            NSData *data = [NSData dataWithContentsOfFile:full];
+            if (data.length) img = [UIImage imageWithData:data scale:3.0];
+        }
+    }
     if (!img) return nil;
     img = [img imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-    [gSym27RawCache setObject:img forKey:filename];
+    [gSym27RawCache setObject:img forKey:key];
     return img;
 }
 
@@ -454,8 +503,10 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
     NSDictionary *entry = gSym27Entries[canonical];
     C18Sym27ParsedCfg *parsed = C18Symbols27ParseConfig(config);
     BOOL bold = (parsed && parsed.weightHint >= 0) ? (parsed.weightHint == 1) : UIAccessibilityIsBoldTextEnabled();
+    NSArray *rec = bold ? (entry[@"bold"] ?: entry[@"reg"]) : entry[@"reg"];
+    BOOL hasPackRec = ([rec isKindOfClass:NSArray.class] && rec.count == 3);
     NSString *fname = bold ? (entry[@"boldFile"] ?: entry[@"file"]) : entry[@"file"];
-    if (![fname isKindOfClass:NSString.class] || !fname.length) return orig;
+    if (!hasPackRec && (![fname isKindOfClass:NSString.class] || !fname.length)) return orig;
 
     CGSize targetSize;
     BOOL hasOrigMetrics = (orig && orig.size.width > 1.0 && orig.size.height > 1.0);
@@ -463,8 +514,8 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
         targetSize = orig.size;
     } else {
         CGFloat pt = (parsed ? parsed.pointSize : 24.0) * (parsed ? parsed.scaleFactor : 1.0);
-        CGFloat rawW = [entry[@"width"] doubleValue] / 3.0;
-        CGFloat rawH = [entry[@"height"] doubleValue] / 3.0;
+        CGFloat rawW = (hasPackRec ? [rec[1] doubleValue] : [entry[@"width"] doubleValue]) / 3.0;
+        CGFloat rawH = (hasPackRec ? [rec[2] doubleValue] : [entry[@"height"] doubleValue]) / 3.0;
         if (rawW > 0.1 && rawH > 0.1) {
             CGFloat maxSide = MAX(rawW, rawH);
             CGFloat scale = (pt * 1.15) / maxSide;
@@ -500,7 +551,7 @@ static UIImage *C18Symbols27Lookup(NSString *name, UIImageConfiguration *config,
         return cached;
     }
 
-    UIImage *raw = C18Symbols27RawImage(fname);
+    UIImage *raw = C18Symbols27RawImage(canonical, entry, bold);
     if (!raw) return orig;
     UIImage *fitted = C18Symbols27RenderFitted(raw, targetSize, hasOrigMetrics ? orig : nil);
     if (!fitted) return orig;
@@ -865,8 +916,7 @@ UIImage *C18Symbol27Image(NSString *name, CGFloat pointSize, BOOL bold) {
     NSString *canonical = C18Symbols27Canonical(name);
     if (!canonical) return nil;
     NSDictionary *entry = gSym27Entries[canonical];
-    NSString *fname = bold ? (entry[@"boldFile"] ?: entry[@"file"]) : entry[@"file"];
-    UIImage *raw = C18Symbols27RawImage(fname);
+    UIImage *raw = C18Symbols27RawImage(canonical, entry, bold);
     if (!raw) return nil;
     CGFloat pt = (isfinite(pointSize) && pointSize > 1.0) ? pointSize : 24.0;
     CGSize src = raw.size;

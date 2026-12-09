@@ -112,6 +112,8 @@ def check_runtime_hooks():
     assert "C18Symbols27InstallButtonGlyphGuard" in src
     assert "UIGraphicsImageRendererFormatRangeStandard" in src
     assert "HearingAidsModule18.bundle" in src
+    assert "gSym27AlphaPack" in src
+    assert "NSDataReadingMappedIfSafe" in src
     assert "C18Symbols27Install();" in tweak
     assert "C18IOS27ExperienceInstall();" in tweak
     assert "C18Symbols27InstallButtonGlyphGuard();" in exp
@@ -129,10 +131,41 @@ def check_runtime_hooks():
         "C18ExpTriggerPresentBounce",
         "C18ExpAnimateSpringPress",
         "C18ExpApplySliderOverdrag",
-        "scrollViewDidScroll:",
+        "cc27.fluidSettle",
+        "cc27.press",
     ):
-        assert forbidden not in exp_code, f"Removed elasticity/white-border/blur helper must stay absent: {forbidden}"
+        assert forbidden not in exp_code, f"Removed fake-elasticity/white-border/blur helper must stay absent: {forbidden}"
     for token in (
+        "kCC27ScrollDamping = 0.70",
+        "kCC27ScrollResponse = 0.40",
+        "kCC27ScrollTrackDamping = 1.00",
+        "kCC27ScrollTrackResponse = 0.10",
+        "kCC27SettlingDamping = 0.80",
+        "kCC27SettlingResponse = 0.50",
+        "kCC27SettlingRetargetImpulse = 0.04",
+        "kCC27StretchDamping = 0.75",
+        "kCC27StretchResponse = 0.35",
+        "kCC27SpreadDamping = 0.80",
+        "kCC27SpreadResponse = 0.35",
+        "kCC27OverscrollRubberDamping = 0.50",
+        "kCC27OverscrollRubberResponse = 0.44",
+        "kCC27OverscrollSettleDamping = 0.80",
+        "kCC27OverscrollSettleResponse = 0.55",
+        "kCC27OverscrollRubberDistPortrait = 184.0",
+        "kCC27OverscrollRubberDistLandscape = 24.0",
+        "kCC27VelocityForMaxStretch = 1000.0",
+        "kCC27MaxOverscrollScaleModules = 0.05",
+        "kCC27MaxVelScaleScalarModules = 0.05",
+        "kCC27VelocityQuantum = 0.01",
+        "kCC27MaxVelSpreadDist = 5.0",
+        "kCC27MaxOverscrollSpreadDist = 15.0",
+        "kCC27HighFrameRateReason = 0x1f0001u",
+        "SBFFluidBehaviorSettings",
+        "_animateUsingSpringBehavior:tracking:animations:completion:",
+        "addAnimationsToBatch:forState:",
+        "C18Exp27StretchState",
+        "C18ExpEvalStretch27",
+        'sel_registerName("highlighted")',
         "kCC27EditPulseWidth = 3.0",
         "C18ExpFastIvar",
         "gIvShellPlus",
@@ -149,7 +182,10 @@ def check_runtime_hooks():
         "C18ResizeHandle",
         "C18ExpStyleResizeHandle",
     ):
-        assert token in exp, f"Missing 27.3 visual experience token: {token}"
+        assert token in exp, f"Missing 27.3 experience/physics token: {token}"
+    rsrc = (ROOT / "tools/render_27_glyphs.m").read_text(encoding="utf-8")
+    for rtok in ("glyphs27.a8", "EncodeOptimalLosslessPNG", "VerifyPNGExactMatch", "--opt-png"):
+        assert rtok in rsrc, f"Missing lossless packing token in render_27_glyphs.m: {rtok}"
     # Check C99 forward declarations in C18Symbols27.m, C18IOS27Experience.m, and render_27_glyphs.m
     decls = set(re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*;", src, re.M))
     defs = re.findall(r"^static\s+[^=;{}\n]*?\b(C18[A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", src, re.M)
@@ -161,7 +197,6 @@ def check_runtime_hooks():
     emissing = [fn for fn in edefs if fn not in edecls]
     assert not emissing, f"Missing C99 forward declarations in C18IOS27Experience.m: {emissing}"
 
-    rsrc = (ROOT / "tools/render_27_glyphs.m").read_text(encoding="utf-8")
     rdecls = set(re.findall(r"^static\s+[^=;{}\n]*?\b([A-Z][A-Za-z0-9_]+)\s*\([^)]*\)\s*;", rsrc, re.M))
     rdefs = re.findall(r"^static\s+[^=;{}\n]*?\b([A-Z][A-Za-z0-9_]+)\s*\([^)]*\)\s*\{", rsrc, re.M)
     rmissing = [fn for fn in rdefs if fn not in rdecls]
@@ -327,12 +362,99 @@ int main(void) {
         subprocess.run([str(exe)], check=True)
 
 
+def check_elasticity27_math():
+    """Compile and run real C99 unit tests on production 27.3 CCUIStretchApplier math."""
+    import os
+    import subprocess
+    import tempfile
+
+    exp = (ROOT / "C18IOS27Experience.m").read_text(encoding="utf-8")
+    const_slice = exp[
+        exp.index("static const CGFloat kCC27OverscrollRubberDistPortrait"):
+        exp.index("static const uint32_t kCC27HighFrameRateReason")
+    ]
+    struct_slice = exp[
+        exp.index("typedef struct {\n    CGFloat scaleX;"):
+        exp.index("@interface C18ExpHeaderState")
+    ]
+    math_slice = exp[
+        exp.index("static CGFloat C18ExpClamp(CGFloat v, CGFloat lo, CGFloat hi) {"):
+        exp.index("#pragma mark - Real Apple SBFFluidBehaviorSettings")
+    ]
+    harness = r'''
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+typedef double CGFloat;
+''' + const_slice + "\n" + struct_slice + "\n" + math_slice + r'''
+int main(void) {
+    (void)kCC27OverscrollRubberDistLandscape;
+    (void)kCC27VelocityForMaxStretch;
+    (void)kCC27VelocityForMaxSpread;
+    /* 1. Quantization */
+    assert(fabs(C18ExpQuantize(0.014, kCC27VelocityQuantum) - 0.01) < 1e-12);
+    assert(fabs(C18ExpQuantize(-0.256, kCC27VelocityQuantum) - (-0.26)) < 1e-12);
+    assert(fabs(C18ExpQuantize(0.0, kCC27VelocityQuantum)) < 1e-12);
+
+    /* 2. Apple rubberband normalization */
+    assert(fabs(C18ExpRubberbandNorm(0.0, kCC27OverscrollRubberDistPortrait)) < 1e-12);
+    double r50 = C18ExpRubberbandNorm(50.0, kCC27OverscrollRubberDistPortrait);
+    double r184 = C18ExpRubberbandNorm(184.0, kCC27OverscrollRubberDistPortrait);
+    double rNeg = C18ExpRubberbandNorm(-184.0, kCC27OverscrollRubberDistPortrait);
+    assert(r50 > 0.0 && r184 > r50 && r184 < 1.0);
+    assert(fabs(r184 + rNeg) < 1e-12);
+    assert(fabs(r184 - (1.0 - 1.0 / 1.55)) < 1e-12);
+
+    /* 3. CCUIStretchApplier exact area-preserving scale + clamped spread */
+    C18Exp27StretchResult id0 = C18ExpEvalStretch27(0.0, 0.0, 0.0, 0.0, 0.5);
+    assert(fabs(id0.scaleX - 1.0) < 1e-12 && fabs(id0.scaleY - 1.0) < 1e-12 && fabs(id0.transY) < 1e-12);
+
+    /* Pure max velocity stretch (velStretch=1.0, velSpread=1.0) */
+    C18Exp27StretchResult velMax = C18ExpEvalStretch27(1.0, 1.0, 0.0, 0.0, 1.0);
+    assert(fabs(velMax.scaleX - 0.95) < 1e-12);
+    assert(fabs(velMax.scaleY - 1.05) < 1e-12);
+    assert(fabs(velMax.transY - 5.0) < 1e-12);
+
+    /* Combined max overscroll + velocity stretch clamped to exact 27.3 limits */
+    C18Exp27StretchResult bothMax = C18ExpEvalStretch27(5.0, 5.0, 5.0, 5.0, 1.0);
+    assert(fabs(bothMax.scaleX - (0.95 * 0.95)) < 1e-12);
+    assert(fabs(bothMax.scaleY - (1.05 * 1.05)) < 1e-12);
+    assert(fabs(bothMax.transY - 15.0) < 1e-12);
+
+    /* Negative compression symmetry */
+    C18Exp27StretchResult negMax = C18ExpEvalStretch27(-5.0, -5.0, -5.0, -5.0, 1.0);
+    assert(fabs(negMax.scaleX - (1.05 * 1.05)) < 1e-12);
+    assert(fabs(negMax.scaleY - (0.95 * 0.95)) < 1e-12);
+    assert(fabs(negMax.transY - (-15.0)) < 1e-12);
+
+    /* Module relative position scaling */
+    C18Exp27StretchResult mid = C18ExpEvalStretch27(0.5, 0.5, 0.4, 0.4, -0.5);
+    double expectedSpread = 0.5 * 5.0 + 0.4 * 15.0; /* 8.5 */
+    assert(fabs(mid.transY - (expectedSpread * -0.5)) < 1e-12);
+    printf("ELASTICITY_27_MATH_OK max_sy=%.4f max_sx=%.4f max_spread=%.1f\n",
+           bothMax.scaleY, bothMax.scaleX, bothMax.transY);
+    return 0;
+}
+'''
+    with tempfile.TemporaryDirectory(prefix="cc27-elastic-") as td:
+        cpath = Path(td) / "test_elastic.c"
+        exe = Path(td) / "test_elastic"
+        cpath.write_text(harness, encoding="utf-8")
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-O2", "-std=c99", "-Wall", "-Wextra", "-Werror",
+             str(cpath), "-lm", "-o", str(exe)],
+            check=True,
+        )
+        subprocess.run([str(exe)], check=True)
+
+
 def main():
     n_pkg = check_packages27()
     n_mat = check_materials27()
     n_sym, n_spec = check_glyphs27()
     n_fn = check_runtime_hooks()
     check_continuous_corners27()
+    check_elasticity27_math()
     print(f"IOS27_ASSETS_OK packages={n_pkg} materials={n_mat} symbols={n_sym} baseline_specs={n_spec} runtime_fns={n_fn}")
 
 

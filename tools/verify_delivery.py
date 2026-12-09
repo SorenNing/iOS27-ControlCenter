@@ -52,9 +52,24 @@ def verify():
             assert sym27_idx_key in data
             sym27_idx=json.loads(data[sym27_idx_key][1].decode('utf-8'))
             assert sym27_idx['count']>=360
-            for sym,meta in sym27_idx['symbols'].items():
-                assert (app_sup+'Symbols27/'+meta['file']) in data, sym
-                assert (app_sup+'Symbols27/'+meta['boldFile']) in data, sym
+            pack_name=sym27_idx.get('pack')
+            if pack_name:
+                assert pack_name=='glyphs27.a8', pack_name
+                pack_key=app_sup+'Symbols27/'+pack_name
+                assert pack_key in data, pack_key
+                pack_bytes=data[pack_key][1]
+                assert len(pack_bytes)==sym27_idx.get('packSize'), (len(pack_bytes), sym27_idx.get('packSize'))
+                for sym,meta in sym27_idx['symbols'].items():
+                    for field in ('reg','bold'):
+                        rec=meta.get(field)
+                        assert isinstance(rec,list) and len(rec)==3, (sym,field,rec)
+                        off,w,h=rec
+                        assert w>0 and h>0 and off>=0 and off+w*h<=len(pack_bytes), (sym,field,rec)
+                        assert any(pack_bytes[off:off+w*h]), (sym,field,'empty alpha')
+            else:
+                for sym,meta in sym27_idx['symbols'].items():
+                    assert (app_sup+'Symbols27/'+meta['file']) in data, sym
+                    assert (app_sup+'Symbols27/'+meta['boldFile']) in data, sym
             folder=prefix+'Library/MobileSubstrate/DynamicLibraries/'
             assert not any(folder+n in data for n in ('C18PowerMenu.dylib','C18PowerMenu.plist','C18PowerMenu.dylib.roothidepatch'))
             companion=data[folder+'C18ConnectivityFive.dylib'][1]
@@ -90,7 +105,7 @@ def verify():
                     assert struct.unpack_from('<3I',content,offset)==(0xfeedfacf,cpu,sub)
                     if name==folder+"C18ConnectivityFive.dylib":
                         part=content[offset:offset+size]
-                        for token in (b"C18GlassView", b"C18GlassRefreshModules", b"ControlCenterModuleBackground", b"C18SliderColorLease", b"_finishSourceMenu", b"previewForHighlightingMenuWithConfiguration:", b"previewForDismissingMenuWithConfiguration:", b"followTransitionBounds:radius:", b"C18Symbols27Install", b"Symbols27", b"imageByApplyingSymbolConfiguration:", b"isSymbolImage", b"C18IOS27ExperienceInstall", b"C18PageControl"):
+                        for token in (b"C18GlassView", b"C18GlassRefreshModules", b"ControlCenterModuleBackground", b"C18SliderColorLease", b"_finishSourceMenu", b"previewForHighlightingMenuWithConfiguration:", b"previewForDismissingMenuWithConfiguration:", b"followTransitionBounds:radius:", b"C18Symbols27Install", b"Symbols27", b"dataWithContentsOfFile:options:", b"imageByApplyingSymbolConfiguration:", b"isSymbolImage", b"C18IOS27ExperienceInstall", b"C18PageControl", b"SBFFluidBehaviorSettings", b"C18Exp27StretchState", b"addAnimationsToBatch:forState:"):
                             assert token in part, (name, sub, token)
                     subtypes.append(sub)
                 assert set(subtypes)=={0,0x80000002}, name

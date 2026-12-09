@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 # Frozen production code, not a second mathematical/image implementation.
 REFERENCE = r'''
-static double C18GlowProfile(double depth, BOOL dark) {
+static double C27GlowProfile(double depth, BOOL dark) {
     static const double darkValues[] = {53,38,25,10,8,7,6,5,4,4,3,3,2,2,2,1,1};
     static const double lightValues[] = {43,30,17,6,4,3,2,2,1,1};
     const double *values = dark ? darkValues : lightValues;
@@ -26,34 +26,34 @@ static double C18GlowProfile(double depth, BOOL dark) {
     return values[i] + (values[i + 1] - values[i]) * (p - i);
 }
 
-static BOOL C18RenderEdges(C18GlassRequest *request, C18GlassRaster *raster) {
-    const C18GlassSpec s = request.spec;
+static BOOL C27RenderEdges(C27GlassRequest *request, C27GlassRaster *raster) {
+    const C27GlassSpec s = request.spec;
     const size_t count = s.edgeWidth * s.edgeHeight;
     uint8_t *shade = calloc(count, 4), *glow = calloc(count, 4);
     if (!shade || !glow) { free(shade); free(glow); return NO; }
-    const double halfW = (s.width - 2 * C18BodyInset) * s.scale / 2;
-    const double halfH = (s.height - 2 * C18BodyInset) * s.scale / 2;
-    const double r = fmax(s.radius - C18BodyInset, 0) * s.scale;
-    const double cx = (C18EdgeMargin + s.width / 2) * s.scale;
-    const double cy = (C18EdgeMargin + s.height / 2) * s.scale;
+    const double halfW = (s.width - 2 * C27BodyInset) * s.scale / 2;
+    const double halfH = (s.height - 2 * C27BodyInset) * s.scale / 2;
+    const double r = fmax(s.radius - C27BodyInset, 0) * s.scale;
+    const double cx = (C27EdgeMargin + s.width / 2) * s.scale;
+    const double cy = (C27EdgeMargin + s.height / 2) * s.scale;
     for (size_t y = 0; y < s.edgeHeight; ++y) {
-        if (C18Cancelled(request)) { free(shade); free(glow); return NO; }
+        if (C27Cancelled(request)) { free(shade); free(glow); return NO; }
         for (size_t x = 0; x < s.edgeWidth; ++x) {
-            const C18GlassSDF g = C18GlassRoundedRectSDF(x + 0.5 - cx,
+            const C27GlassSDF g = C27GlassRoundedRectSDF(x + 0.5 - cx,
                                        y + 0.5 - cy, halfW, halfH, r);
             const double d = g.distance, nx = g.normalX, ny = g.normalY;
             if (d > 4 || d < -150) continue;
             const double nx2 = nx * nx, ny2 = ny * ny;
             const double side = nx2 * nx2 * nx2;
-            const double inside = C18GlassRimCoverage(d, nx, ny);
-            const double near = C18GlassRimCoverage(d - 1.4, nx, ny);
-            const double far = C18GlassRimCoverage(d - 2.8, nx, ny);
+            const double inside = C27GlassRimCoverage(d, nx, ny);
+            const double near = C27GlassRimCoverage(d - 1.4, nx, ny);
+            const double far = C27GlassRimCoverage(d - 2.8, nx, ny);
             double a = (near - inside) * (s.dark ? 0.70 * side : 0.12 + 0.23 * side)
                      + (far - near) * (s.dark ? 0.34 * side : 0.06 + 0.11 * side);
             double level = 0;
             if (inside > 0) {
                 const double depth = fmax(-d, 0);
-                level = C18GlowProfile(depth / 1.35, s.dark) * (1.30 * 1.40 * 1.50) * pow(ny2, 0.8) * inside;
+                level = C27GlowProfile(depth / 1.35, s.dark) * (1.30 * 1.40 * 1.50) * pow(ny2, 0.8) * inside;
                 if (ny < 0) {
                     const double t = (depth - 33) / 23.5;
                     a += 0.016 * exp(-t * t) * ny2 * inside;
@@ -62,13 +62,13 @@ static BOOL C18RenderEdges(C18GlassRequest *request, C18GlassRaster *raster) {
                 a += 0.021 * exp(-t * t) * nx2 * inside;
             }
             const size_t i = (y * s.edgeWidth + x) * 4;
-            shade[i + 3] = (uint8_t)(C18GlassClamp(a * 1.50, 0, 1) * 255);
-            const uint8_t b = (uint8_t)C18GlassClamp(level, 0, 255);
+            shade[i + 3] = (uint8_t)(C27GlassClamp(a * 1.50, 0, 1) * 255);
+            const uint8_t b = (uint8_t)C27GlassClamp(level, 0, 255);
             glow[i] = glow[i + 1] = glow[i + 2] = glow[i + 3] = b;
         }
     }
-    raster->shade = C18CreateRGBA(shade, s.edgeWidth, s.edgeHeight);
-    raster->glow = C18CreateRGBA(glow, s.edgeWidth, s.edgeHeight);
+    raster->shade = C27CreateRGBA(shade, s.edgeWidth, s.edgeHeight);
+    raster->glow = C27CreateRGBA(glow, s.edgeWidth, s.edgeHeight);
     return raster->shade && raster->glow;
 }
 
@@ -76,11 +76,11 @@ static BOOL C18RenderEdges(C18GlassRequest *request, C18GlassRaster *raster) {
  * followed by a bounded vertical Gaussian convolution. No height^2 matrices.
  * Shadow geometry is the OUTER contour, at 2x just like the reference.
  * sigma=2.8pt, downward offset=8.03pt, peak opacity=0.012. */
-static BOOL C18RenderShadow(C18GlassRequest *request, C18GlassRaster *raster) {
-    const C18GlassSpec s = request.spec;
+static BOOL C27RenderShadow(C27GlassRequest *request, C27GlassRaster *raster) {
+    const C27GlassSpec s = request.spec;
     const double scale = s.shadowScale, sigma = 3.6 * scale, offset = 8.03 * scale;
-    const double spread = sigma * sqrt(2.0), left = C18ShadowMargin * scale;
-    const double top = C18ShadowMargin * scale + offset;
+    const double spread = sigma * sqrt(2.0), left = C27ShadowMargin * scale;
+    const double top = C27ShadowMargin * scale + offset;
     const double r = s.radius * scale, shapeH = s.height * scale;
     const size_t rows = (size_t)ceil(shapeH);
     const size_t width = s.shadowWidth, height = s.shadowHeight;
@@ -88,7 +88,7 @@ static BOOL C18RenderShadow(C18GlassRequest *request, C18GlassRaster *raster) {
     uint8_t *bytes = calloc(width * height, 4);
     if (!horizontal || !bytes) { free(horizontal); free(bytes); return NO; }
     for (size_t row = 0; row < rows; ++row) {
-        if (C18Cancelled(request)) { free(horizontal); free(bytes); return NO; }
+        if (C27Cancelled(request)) { free(horizontal); free(bytes); return NO; }
         const double py = row + 0.5;
         if (py >= shapeH) continue;
         const double dy = fmax(fabs(py - shapeH / 2) - (shapeH / 2 - r), 0);
@@ -113,7 +113,7 @@ static BOOL C18RenderShadow(C18GlassRequest *request, C18GlassRaster *raster) {
         weights[k + reach] = exp(-0.5 * t * t) / (sigma * sqrt(2 * acos(-1.0)));
     }
     for (size_t y = 0; y < height; ++y) {
-        if (C18Cancelled(request)) { free(horizontal); free(bytes); return NO; }
+        if (C27Cancelled(request)) { free(horizontal); free(bytes); return NO; }
         const int middle = (int)y - topInteger;
         for (size_t x = 0; x < width; ++x) {
             double coverage = 0;
@@ -123,19 +123,19 @@ static BOOL C18RenderShadow(C18GlassRequest *request, C18GlassRaster *raster) {
                     coverage += horizontal[(size_t)row * width + x] * weights[k + reach];
             }
             bytes[(y * width + x) * 4 + 3] = (uint8_t)
-                       (C18GlassClamp(coverage * (0.012 * 1.50), 0, 1) * 255 + 0.5);
+                       (C27GlassClamp(coverage * (0.012 * 1.50), 0, 1) * 255 + 0.5);
         }
     }
     free(horizontal);
-    raster->shadow = C18CreateRGBA(bytes, width, height);
+    raster->shadow = C27CreateRGBA(bytes, width, height);
     return raster->shadow != NULL;
 }
 
 '''
-REFERENCE_SHA256 = '741e0d24986af499aae38e0cfb00de6f588a4ba26cee74a388bc112bb5d07f12'
+REFERENCE_SHA256 = 'bfa99e1ae2beccfa09b75efd571db10ac8ff35f8db2d6b85db05120e86e54840'
 
 HEADER = r'''
-#include "C18GlassMath.h"
+#include "C27GlassMath.h"
 #include <assert.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -144,10 +144,10 @@ HEADER = r'''
 typedef int BOOL;
 #define YES 1
 #define NO 0
-static const double C18BodyInset=2.0/3.0,C18EdgeMargin=2,C18ShadowMargin=17;
-typedef struct { double width,height,radius,scale,shadowScale; size_t edgeWidth,edgeHeight,shadowWidth,shadowHeight; BOOL dark,continuous; } C18GlassSpec;
-typedef struct { C18GlassSpec spec; } C18GlassRequest;
-typedef struct { uint8_t *shade,*glow,*shadow; } C18GlassRaster;
+static const double C27BodyInset=2.0/3.0,C27EdgeMargin=2,C27ShadowMargin=17;
+typedef struct { double width,height,radius,scale,shadowScale; size_t edgeWidth,edgeHeight,shadowWidth,shadowHeight; BOOL dark,continuous; } C27GlassSpec;
+typedef struct { C27GlassSpec spec; } C27GlassRequest;
+typedef struct { uint8_t *shade,*glow,*shadow; } C27GlassRaster;
 static size_t allocations,failAllocation,liveAllocations,cancelAt,cancelCalls;
 static size_t sdfCalls,erfcCalls,expCalls,powCalls,maxScratch;
 static void *testCalloc(size_t n,size_t size) {
@@ -157,17 +157,17 @@ static void *testCalloc(size_t n,size_t size) {
     return p;
 }
 static void testFree(void *p) { if(p) { assert(liveAllocations); --liveAllocations; free(p); } }
-static C18GlassSDF countSDF(double x,double y,double w,double h,double r) {
-    ++sdfCalls;return C18GlassRoundedRectSDF(x,y,w,h,r);
+static C27GlassSDF countSDF(double x,double y,double w,double h,double r) {
+    ++sdfCalls;return C27GlassRoundedRectSDF(x,y,w,h,r);
 }
 static double countErfc(double x) { ++erfcCalls;return erfc(x); }
 static double countExp(double x) { ++expCalls;return exp(x); }
 static double countPow(double x,double y) { ++powCalls;return pow(x,y); }
-static BOOL C18Cancelled(C18GlassRequest *r) { (void)r;return ++cancelCalls==cancelAt; }
-static uint8_t *C18CreateRGBA(uint8_t *b,size_t w,size_t h) { (void)w;(void)h;return b; }
+static BOOL C27Cancelled(C27GlassRequest *r) { (void)r;return ++cancelCalls==cancelAt; }
+static uint8_t *C27CreateRGBA(uint8_t *b,size_t w,size_t h) { (void)w;(void)h;return b; }
 #define calloc testCalloc
 #define free testFree
-#define C18GlassRoundedRectSDF countSDF
+#define C27GlassRoundedRectSDF countSDF
 #define erfc countErfc
 #define exp countExp
 #define pow countPow
@@ -181,19 +181,19 @@ static void reset(void) {
     allocations=failAllocation=cancelAt=cancelCalls=0;
     sdfCalls=erfcCalls=expCalls=powCalls=0;
 }
-static C18GlassSpec makeSpec(double w,double h,double radius,double scale,int dark) {
-    C18GlassSpec s={0};
+static C27GlassSpec makeSpec(double w,double h,double radius,double scale,int dark) {
+    C27GlassSpec s={0};
     s.width=w;s.height=h;s.radius=fmin(fmax(radius,0),fmin(w,h)/2);s.dark=dark;
-    s.scale=C18GlassRasterScale(w,h,2,scale,2048,1024*1024);
-    s.shadowScale=C18GlassRasterScale(w,h,17,2,2048,1024*1024);
+    s.scale=C27GlassRasterScale(w,h,2,scale,2048,1024*1024);
+    s.shadowScale=C27GlassRasterScale(w,h,17,2,2048,1024*1024);
     s.edgeWidth=ceil((w+4)*s.scale);s.edgeHeight=ceil((h+4)*s.scale);
     s.shadowWidth=ceil((w+34)*s.shadowScale);s.shadowHeight=ceil((h+34)*s.shadowScale);
     assert(s.edgeWidth<=2048&&s.edgeHeight<=2048);
     assert(s.shadowWidth<=2048&&s.shadowHeight<=2048);
     return s;
 }
-static void release(C18GlassRaster r) { free(r.shade);free(r.glow);free(r.shadow); }
-static void equalBuffer(const uint8_t *a,const uint8_t *b,size_t size,const char *kind,C18GlassSpec s) {
+static void release(C27GlassRaster r) { free(r.shade);free(r.glow);free(r.shadow); }
+static void equalBuffer(const uint8_t *a,const uint8_t *b,size_t size,const char *kind,C27GlassSpec s) {
     if(memcmp(a,b,size)) {
         for(size_t i=0;i<size;++i) if(a[i]!=b[i]) {
             fprintf(stderr,"%s byte %zu: %u != %u geometry %.17g/%.17g/r%.17g/sc%.17g/ss%.17g/d%d\n",
@@ -203,13 +203,13 @@ static void equalBuffer(const uint8_t *a,const uint8_t *b,size_t size,const char
     }
     comparedBytes+=size;
 }
-static void compare(C18GlassSpec s,int failScratch) {
-    C18GlassRequest q={s};C18GlassRaster a={0},b={0};reset();
-    assert(RefC18RenderEdges(&q,&a));assert(RefC18RenderShadow(&q,&a));
+static void compare(C27GlassSpec s,int failScratch) {
+    C27GlassRequest q={s};C27GlassRaster a={0},b={0};reset();
+    assert(RefC27RenderEdges(&q,&a));assert(RefC27RenderShadow(&q,&a));
     oldSDF+=sdfCalls;oldErfc+=erfcCalls;oldExp+=expCalls;oldPow+=powCalls;
     sdfCalls=erfcCalls=expCalls=powCalls=0;allocations=0;
     failAllocation=failScratch?3:0;
-    assert(C18RenderEdges(&q,&b));assert(C18RenderShadow(&q,&b));
+    assert(C27RenderEdges(&q,&b));assert(C27RenderShadow(&q,&b));
     if(!failScratch) {
         newSDF+=sdfCalls;newErfc+=erfcCalls;newExp+=expCalls;newPow+=powCalls;
     } else {
@@ -220,25 +220,25 @@ static void compare(C18GlassSpec s,int failScratch) {
     equalBuffer(a.glow,b.glow,s.edgeWidth*s.edgeHeight*4,"glow",s);
     equalBuffer(a.shadow,b.shadow,s.shadowWidth*s.shadowHeight*4,"shadow",s);
     release(a);release(b);assert(!liveAllocations);++cases;
-    size_t scratch=s.edgeWidth*sizeof(C18EdgeColumn);
+    size_t scratch=s.edgeWidth*sizeof(C27EdgeColumn);
     assert(scratch<=64*1024);if(scratch>maxScratch)maxScratch=scratch;
 }
-static void allocationFailures(C18GlassSpec s) {
+static void allocationFailures(C27GlassSpec s) {
     for(size_t n=1;n<=5;++n) {
-        reset();failAllocation=n;C18GlassRequest q={s};C18GlassRaster r={0};
-        BOOL ok=C18RenderEdges(&q,&r);
-        if(ok)ok=C18RenderShadow(&q,&r);
+        reset();failAllocation=n;C27GlassRequest q={s};C27GlassRaster r={0};
+        BOOL ok=C27RenderEdges(&q,&r);
+        if(ok)ok=C27RenderShadow(&q,&r);
         assert(ok==(n==3));release(r);assert(!liveAllocations);
     }
 }
-static void cancellations(C18GlassSpec s) {
+static void cancellations(C27GlassSpec s) {
     size_t rows=(size_t)ceil(s.height*s.shadowScale);
     size_t checks[]={1,s.edgeHeight,s.edgeHeight+1,s.edgeHeight+rows,
                      s.edgeHeight+rows+1,s.edgeHeight+rows+s.shadowHeight};
     for(size_t i=0;i<sizeof(checks)/sizeof(checks[0]);++i) {
-        reset();cancelAt=checks[i];C18GlassRequest q={s};C18GlassRaster r={0};
-        BOOL ok=C18RenderEdges(&q,&r);
-        if(ok)ok=C18RenderShadow(&q,&r);
+        reset();cancelAt=checks[i];C27GlassRequest q={s};C27GlassRaster r={0};
+        BOOL ok=C27RenderEdges(&q,&r);
+        if(ok)ok=C27RenderShadow(&q,&r);
         assert(!ok);release(r);assert(!liveAllocations);
     }
 }
@@ -255,10 +255,10 @@ int main(void) {
     // fractional/capsule/narrow cases span two scales and both appearances.
     for(size_t i=0;i<sizeof(geometries)/sizeof(geometries[0]);++i)
       for(int dark=0;dark<2;++dark)for(int sc=2;sc<=3;++sc) {
-        C18GlassSpec s=makeSpec(geometries[i][0],geometries[i][1],geometries[i][2],sc,dark);
+        C27GlassSpec s=makeSpec(geometries[i][0],geometries[i][1],geometries[i][2],sc,dark);
         compare(s,0);
-        C18GlassSpec compact=makeSpec(C18GlassCompactExtent(s.width,s.radius,s.scale,s.shadowScale),
-             C18GlassCompactExtent(s.height,s.radius,s.scale,s.shadowScale),s.radius,sc,dark);
+        C27GlassSpec compact=makeSpec(C27GlassCompactExtent(s.width,s.radius,s.scale,s.shadowScale),
+             C27GlassCompactExtent(s.height,s.radius,s.scale,s.shadowScale),s.radius,sc,dark);
         // Production compact path retains target sampling scales.
         compact.scale=s.scale;compact.shadowScale=s.shadowScale;
         compact.edgeWidth=ceil((compact.width+4)*compact.scale);
@@ -289,15 +289,15 @@ int main(void) {
 def main():
     reference = REFERENCE.lstrip('\n')
     assert hashlib.sha256(reference.encode()).hexdigest() == REFERENCE_SHA256
-    source = (ROOT / 'C18GlassView.m').read_text()
-    production = source[source.index('static double C18GlowProfile'):
-                        source.index('static dispatch_queue_t C18RasterQueue')]
+    source = (ROOT / 'C27GlassView.m').read_text()
+    production = source[source.index('static double C27GlowProfile'):
+                        source.index('static dispatch_queue_t C27RasterQueue')]
     # Compile both exact production slices against the same unchanged SDF/math.
-    for name in ('C18GlowProfile', 'C18RenderEdges', 'C18RenderShadow'):
+    for name in ('C27GlowProfile', 'C27RenderEdges', 'C27RenderShadow'):
         reference = reference.replace(name, 'Ref' + name)
     code = HEADER + reference + production.replace('request.spec', 'request->spec') + TESTS
     code = code.replace('request.spec', 'request->spec')
-    with tempfile.TemporaryDirectory(prefix='cc18-raster-performance-') as directory:
+    with tempfile.TemporaryDirectory(prefix='cc27-raster-performance-') as directory:
         path = Path(directory)
         (path / 'test.c').write_text(code)
         subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-std=c99', '-Wall', '-Wextra',

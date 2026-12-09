@@ -39,16 +39,16 @@ def test():
   members=deb_members(raw);data=archive(next(v for k,v in members.items() if k.startswith('data.tar')))
   report=verify_retained_entries(data,prefix)
   folder=prefix+'Library/MobileSubstrate/DynamicLibraries/'
-  for obsolete in ('C18ConnectivityFive.dylib','C18PowerMenu.dylib','C18PowerMenu.plist'):
+  for obsolete in ('C27ConnectivityFive.dylib','C27PowerMenu.dylib','C27PowerMenu.plist'):
    assert folder+obsolete not in data,'obsolete input provider retained'
   control=archive(next(v for k,v in members.items() if k.startswith('control.tar')))
   baseline_metadata=control['control'][1]
   assert control_version(baseline_metadata)==b'1.0'
   # Round-trip the exact control archive that the packager passes to write_deb.
   release_metadata=archive(serialize_release_control(control))['control'][1]
-  assert control_version(release_metadata)==b'2.0.7'
+  assert control_version(release_metadata)==b'2.0.8'
   assert control['control'][1]==baseline_metadata
-  assert (b'\n'+release_metadata).replace(b'\nVersion: 2.0.7\n',b'\nVersion: 1.0\n',1)==b'\n'+baseline_metadata
+  assert (b'\n'+release_metadata).replace(b'\nVersion: 2.0.8\n',b'\nVersion: 1.0\n',1)==b'\n'+baseline_metadata
   for metadata in (prefix+'Library/ControlCenter/Bundles/CCSIM.bundle/Info.plist',):
    assert plistlib.loads(data[metadata][1])['CFBundleShortVersionString']=='1.0'
   # Poison the input with a removed module registration and ensure failure.

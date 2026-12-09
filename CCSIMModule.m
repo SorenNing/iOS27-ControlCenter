@@ -1,15 +1,15 @@
-#import "C18SIMController.h"
+#import "C27SIMController.h"
 
 @interface CCSIM : NSObject <CCUIContentModule>
-@property(nonatomic,strong) C18SIMController *controller;
+@property(nonatomic,strong) C27SIMController *controller;
 @property(nonatomic,strong) CCUIContentModuleContext *contentModuleContext;
 @end
 
 @implementation CCSIM
 - (UIViewController<CCUIContentModuleContentViewController> *)contentViewController {
     if (!self.controller) {
-        self.controller=[C18SIMController new];
-        self.controller.service=[C18SIMService new];
+        self.controller=[C27SIMController new];
+        self.controller.service=[C27SIMService new];
         self.controller.moduleContext=self.contentModuleContext;
     }
     return self.controller;

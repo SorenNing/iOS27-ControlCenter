@@ -1,4 +1,4 @@
-name: Build iOS27-ControlCenter 2.0.7
+name: Build iOS27-ControlCenter 2.0.8
 on:
   workflow_dispatch:
 permissions:
@@ -12,11 +12,13 @@ jobs:
         run: python3 tools/check_source.py
       - name: Verify iOS 27.3 assets, BOMStore glyph slices, and runtime symbol guards
         run: python3 tools/test_27_assets.py
+      - name: Verify C18->C27 binary patcher dry run
+        run: python3 tools/patch_macho_c27.py
       - name: Verify eight physical modules, package versions and migration policy
         run: |
           python3 tools/retained_modules.py
           python3 tools/test_module_migration.py
-      - name: Verify one native enable switch and old preference-page removal
+      - name: Verify one native enable switch and Sileo icon removal
         run: |
           python3 tools/test_settings.py
           python3 tools/test_enable_lifecycle.py
@@ -42,19 +44,19 @@ jobs:
           python3 tools/test_pill_radius.py
           python3 tools/test_fill_mask_clock.py
           python3 tools/test_transition_raster.py
-      - name: Compile and sign companion
+      - name: Compile and sign single-arch C27 companion and power helper
         shell: bash
         run: |
           set -euo pipefail
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           mkdir -p build dist
-          SRC_OZ=(Tweak.m C18Symbols27.m C18IOS27Experience.m C18GlassHost.m C18FiveConfig.m C18FiveModules.m C18FiveEditor.m C18CarrierNames.m C18DataSwitch.m C18NativeLayoutRestore.m C18PowerMenu.m C18GlyphSources.m C18CellularRate.m C18PressDriver.m C18Localization.m C18UptimeFix.m)
+          SRC_OZ=(Tweak.m C27Symbols27.m C27IOS27Experience.m C27GlassHost.m C27FiveConfig.m C27FiveModules.m C27FiveEditor.m C27CarrierNames.m C27DataSwitch.m C27NativeLayoutRestore.m C27PowerMenu.m C27GlyphSources.m C27CellularRate.m C27PressDriver.m C27Localization.m C27UptimeFix.m)
           for ARCH in arm64 arm64e; do
             xcrun --sdk iphoneos clang -fobjc-arc -fblocks -O2 \
               -Werror=implicit-function-declaration -Werror=objc-method-access \
               -Werror=incompatible-pointer-types -Werror=incompatible-function-pointer-types \
               -isysroot "$SDK" -target "${ARCH}-apple-ios15.0" -I. \
-              -c C18GlassView.m -o "build/C18GlassView-${ARCH}.o"
+              -c C27GlassView.m -o "build/C27GlassView-${ARCH}.o"
             xcrun --sdk iphoneos clang -fobjc-arc -fblocks -Oz \
               -Werror=implicit-function-declaration -Werror=objc-method-access \
               -Werror=incompatible-pointer-types -Werror=incompatible-function-pointer-types \
@@ -62,25 +64,20 @@ jobs:
               -framework Foundation -framework UIKit -framework CoreGraphics \
               -framework QuartzCore -framework CoreFoundation \
               -Wl,-dead_strip -Wl,-undefined,dynamic_lookup \
-              -Wl,-install_name,@loader_path/C18ConnectivityFive.dylib \
-              "build/C18GlassView-${ARCH}.o" "${SRC_OZ[@]}" -o "build/C18ConnectivityFive-${ARCH}.dylib"
-          done
-          # Remove only local linker symbols; keep ObjC metadata and undefined hooks.
-          for ARCH in arm64 arm64e; do
-            xcrun strip -x "build/C18ConnectivityFive-${ARCH}.dylib"
-          done
-          xcrun lipo -create -output build/C18ConnectivityFive.dylib build/C18ConnectivityFive-arm64.dylib build/C18ConnectivityFive-arm64e.dylib
-          codesign --force --sign - --timestamp=none build/C18ConnectivityFive.dylib
-          for ARCH in arm64 arm64e; do
+              -Wl,-install_name,@loader_path/C27ConnectivityFive.dylib \
+              "build/C27GlassView-${ARCH}.o" "${SRC_OZ[@]}" -o "build/C27ConnectivityFive-${ARCH}.dylib"
+            xcrun strip -x "build/C27ConnectivityFive-${ARCH}.dylib"
+            codesign --force --sign - --timestamp=none --identifier C27ConnectivityFive.dylib "build/C27ConnectivityFive-${ARCH}.dylib"
+            codesign --verify --strict "build/C27ConnectivityFive-${ARCH}.dylib"
+
             xcrun --sdk iphoneos clang -std=c11 -Oz -Wall -Wextra -Werror \
               -isysroot "$SDK" -target "${ARCH}-apple-ios15.0" -Wl,-dead_strip \
-              C18PowerHelper.c -o "build/C18PowerHelper-${ARCH}"
-            xcrun strip -x "build/C18PowerHelper-${ARCH}"
+              C27PowerHelper.c -o "build/C27PowerHelper-${ARCH}"
+            xcrun strip -x "build/C27PowerHelper-${ARCH}"
+            codesign --force --sign - --timestamp=none --identifier C27PowerHelper --entitlements Resources/C27PowerHelper.entitlements "build/C27PowerHelper-${ARCH}"
+            codesign --verify --strict "build/C27PowerHelper-${ARCH}"
           done
-          xcrun lipo -create -output build/C18PowerHelper build/C18PowerHelper-arm64 build/C18PowerHelper-arm64e
-          codesign --force --sign - --timestamp=none --entitlements Resources/C18PowerHelper.entitlements build/C18PowerHelper
-          codesign --verify --strict --all-architectures build/C18PowerHelper
-      - name: Compile and sign enable-only native Settings adapter
+      - name: Compile and sign single-arch C27 native Settings adapter
         shell: bash
         run: |
           set -euo pipefail
@@ -90,14 +87,13 @@ jobs:
               -isysroot "$SDK" -target "${ARCH}-apple-ios15.0" -dynamiclib -I. \
               -framework Foundation -framework UIKit -framework CoreFoundation \
               -Wl,-dead_strip -Wl,-undefined,dynamic_lookup \
-              -Wl,-install_name,@loader_path/C18FourSettings.dylib \
-              Settings/C18EnableControl.m Settings/C18SettingsBridge.m -o "build/C18FourSettings-${ARCH}.dylib"
-            xcrun strip -x "build/C18FourSettings-${ARCH}.dylib"
+              -Wl,-install_name,@loader_path/C27FourSettings.dylib \
+              Settings/C27EnableControl.m Settings/C27SettingsBridge.m -o "build/C27FourSettings-${ARCH}.dylib"
+            xcrun strip -x "build/C27FourSettings-${ARCH}.dylib"
+            codesign --force --sign - --timestamp=none --identifier C27FourSettings.dylib "build/C27FourSettings-${ARCH}.dylib"
+            codesign --verify --strict "build/C27FourSettings-${ARCH}.dylib"
           done
-          xcrun lipo -create -output build/C18FourSettings.dylib build/C18FourSettings-arm64.dylib build/C18FourSettings-arm64e.dylib
-          codesign --force --sign - --timestamp=none build/C18FourSettings.dylib
-          codesign --verify --strict --all-architectures build/C18FourSettings.dylib
-      - name: Render iOS 27.3 SF Symbols 8 from sliced CoreGlyphs catalogs
+      - name: Render iOS 27.3 SF Symbols 8 into 4-bit compact atlas
         shell: bash
         run: |
           set -euo pipefail
@@ -107,18 +103,18 @@ jobs:
             -framework Foundation -framework CoreGraphics -framework ImageIO -framework CoreUI -lz \
             tools/render_27_glyphs.m -o build/render_27_glyphs
           ./build/render_27_glyphs Resources/Glyphs27 Resources/Glyphs27/baseline_symbols_spec.json build/Glyphs27Out
-      - name: Renew pinned core signature requirements
+      - name: Patch all prebuilt Mach-Os to C27, thin to target arch, and strictly re-sign
         run: python3 tools/prepare_core.py
-      - name: Package both user baselines
+      - name: Package both single-arch C27 Chinese-only baselines
         run: python3 tools/package.py
-      - name: Verify final package signatures and architectures
+      - name: Verify final package signatures, zero C18, and single-arch slices
         run: python3 tools/verify_delivery.py
       - uses: actions/upload-artifact@v4
         with:
-          name: iOS27-ControlCenter-2.0.7-dual
+          name: iOS27-ControlCenter-2.0.8-dual
           path: |
-            dist/com.ning.ios27controlcenter_2.0.7_iphoneos-arm64.deb
-            dist/com.ning.ios27controlcenter_2.0.7_iphoneos-arm64e.deb
+            dist/com.ning.ios27controlcenter_2.0.8_iphoneos-arm64.deb
+            dist/com.ning.ios27controlcenter_2.0.8_iphoneos-arm64e.deb
             build/package-validation.json
             build/retained-seven-validation.json
             build/Glyphs27Out/glyphs27-report.json

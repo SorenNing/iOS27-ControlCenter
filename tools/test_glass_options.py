@@ -9,8 +9,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'C18GlassOptions.inc').read_text()
-HOST = (ROOT / 'C18GlassHost.m').read_text()
+SOURCE = (ROOT / 'C27GlassOptions.inc').read_text()
+HOST = (ROOT / 'C27GlassHost.m').read_text()
 
 
 def section(start, end):
@@ -27,12 +27,12 @@ class SourceContracts(unittest.TestCase):
 
     def test_round_radius_is_finite(self):
         self.assertIn('!isfinite(v.layer.cornerRadius)', SOURCE)
-        self.assertIn('C18GlassFiniteRect(v.bounds)', SOURCE)
+        self.assertIn('C27GlassFiniteRect(v.bounds)', SOURCE)
 
     def test_hidden_selected_ancestors_checked_to_scope(self):
-        available = section('static BOOL C18OptionAvailable(', 'static BOOL C18OptionEligible(')
+        available = section('static BOOL C27OptionAvailable(', 'static BOOL C27OptionEligible(')
         for guard in ('!root || !scope', '[v isDescendantOfView:root]',
-                      'C18GlassVisibleInModule(root,scope)', 'p.hidden',
+                      'C27GlassVisibleInModule(root,scope)', 'p.hidden',
                       '((UIControl *)p).selected', 'if (p==scope) return YES;'):
             self.assertIn(guard, available)
 
@@ -46,24 +46,24 @@ class SourceContracts(unittest.TestCase):
         self.assertNotIn('removeTarget:', SOURCE)
 
     def test_foreign_bindings_not_detached_or_adopted(self):
-        release = section('static void C18OptionRelease(', 'static void C18OptionPlate(')
+        release = section('static void C27OptionRelease(', 'static void C27OptionPlate(')
         self.assertIn('objc_getAssociatedObject(lease.surface,&bindingKey)==b', release)
-        self.assertIn('objc_getAssociatedObject(b,&c18OptionColorKey)==lease', release)
-        plate = section('static void C18OptionPlate(', 'static void C18GlassWalkOptions(')
-        self.assertLess(plate.index('if (old &&'), plate.index('C18GlassBind('))
+        self.assertIn('objc_getAssociatedObject(b,&c27OptionColorKey)==lease', release)
+        plate = section('static void C27OptionPlate(', 'static void C27GlassWalkOptions(')
+        self.assertLess(plate.index('if (old &&'), plate.index('C27GlassBind('))
         self.assertIn('lease.binding!=old', plate)
 
     def test_ready_callback_revalidates_before_native_mutation(self):
-        callback = section('b.glass.readinessChanged=^(C18GlassView *g)', '\n    if (!material)')
-        self.assertLess(callback.index('!C18OptionEligible(lease)'), callback.index('if (previous)'))
+        callback = section('b.glass.readinessChanged=^(C27GlassView *g)', '\n    if (!material)')
+        self.assertLess(callback.index('!C27OptionEligible(lease)'), callback.index('if (previous)'))
         self.assertIn('objc_getAssociatedObject(lease.surface,&bindingKey)!=lease.binding', callback)
         self.assertIn('if (!g.ready) [lease restore];', callback)
-        self.assertIn('!lease.material && C18SliderDarkBase(lease.surface)', callback)
+        self.assertIn('!lease.material && C27SliderDarkBase(lease.surface)', callback)
 
     def test_callback_installed_once_and_detach_restores(self):
-        self.assertIn('if (!objc_getAssociatedObject(b,&c18OptionColorKey))', SOURCE)
+        self.assertIn('if (!objc_getAssociatedObject(b,&c27OptionColorKey))', SOURCE)
         self.assertIn('b.restoreOwnedAppearance=^{ [lease restore]; };', SOURCE)
-        detach = HOST.split('static void C18GlassDetach(', 1)[1].split('static void ', 1)[0]
+        detach = HOST.split('static void C27GlassDetach(', 1)[1].split('static void ', 1)[0]
         self.assertIn('b.restoreOwnedAppearance()', detach)
         self.assertIn('b.glass.readinessChanged=nil;', detach)
         for name in ('surface', 'root', 'scope', 'binding'):
@@ -72,13 +72,13 @@ class SourceContracts(unittest.TestCase):
     def test_material_tracks_own_mask_and_blocks_generic_rebind(self):
         self.assertIn('(b.ownsMask && v.layer.mask==b.blank)', SOURCE)
         self.assertIn('if (material) [seen addObject:v];', SOURCE)
-        self.assertIn('C18GlassBind(v,scope,material,!material', SOURCE)
+        self.assertIn('C27GlassBind(v,scope,material,!material', SOURCE)
 
     def test_unseen_local_anchors_explicitly_released(self):
-        visitor = SOURCE.split('static void C18GlassVisitBrightnessOptions(', 1)[1]
+        visitor = SOURCE.split('static void C27GlassVisitBrightnessOptions(', 1)[1]
         self.assertIn('for (UIView *v in previous.allObjects)', visitor)
         self.assertIn('if (![current containsObject:v])', visitor)
-        self.assertIn('C18OptionRelease(lease);', visitor)
+        self.assertIn('C27OptionRelease(lease);', visitor)
         self.assertIn('[NSHashTable weakObjectsHashTable]', visitor)
         self.assertIn('NSUInteger budget=1024;', SOURCE)
 
@@ -89,7 +89,7 @@ class SourceContracts(unittest.TestCase):
         self.assertIn('for (UIView *child in v.subviews) if (child!=lease.binding.glass) return NO;', SOURCE)
 
     def test_slider_subtree_is_leased_without_walking_glyphs(self):
-        self.assertIn('C18SliderTrack(v,scope,seen); continue;', SOURCE)
+        self.assertIn('C27SliderTrack(v,scope,seen); continue;', SOURCE)
         self.assertIn('[v isKindOfClass:UILabel.class]', SOURCE)
         self.assertIn('[v isKindOfClass:UIImageView.class]', SOURCE)
         self.assertIn('[v sendSubviewToBack:b.glass]', SOURCE)

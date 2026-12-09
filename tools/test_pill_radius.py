@@ -4,11 +4,11 @@ from pathlib import Path
 import math, plistlib
 
 ROOT = Path(__file__).resolve().parents[1]
-inc = (ROOT / 'C18GlassPillRadius.inc').read_text()
-host = (ROOT / 'C18GlassHost.m').read_text()
-slider_inc = (ROOT / 'C18GlassSlider.inc').read_text()
+inc = (ROOT / 'C27GlassPillRadius.inc').read_text()
+host = (ROOT / 'C27GlassHost.m').read_text()
+slider_inc = (ROOT / 'C27GlassSlider.inc').read_text()
 
-# Python mirror of C18PillIsStripRatio / C18PillRadiusForStrip / C18PillRadiusForSlider
+# Python mirror of C27PillIsStripRatio / C27PillRadiusForStrip / C27PillRadiusForSlider
 def is_strip_ratio(radius, w, h):
     if not (math.isfinite(radius) and math.isfinite(w) and math.isfinite(h)) or radius <= 0:
         return False
@@ -82,64 +82,64 @@ for cell in (64.0, 68.0, 72.0, 76.0, 80.0):
     assert abs(slider_pill_radius(90.0 * 0.35, 90.0, 240.0) - 45.0) < 1e-9; cases += 1
 
 # Source/ABI/once-install guards
-assert '#include "C18GlassPillRadius.inc"' in host
-assert 'C18GlassInstallPillRadius();' in host
-assert 'C18PillApplyConnectivityRadius(view);' in host
-assert 'C18PillApplyNowPlayingRadius(view);' in host
-assert 'C18PillApplyNowPlayingRadius(media);' in host
-assert 'C18PillPrepareTile(view);' in host
-assert 'C18PillApplyFocusRadius(view);' in host
-assert 'C18PillSyncSliders(view);' in host
-assert 'C18PillSyncSliderView(slider);' in slider_inc
+assert '#include "C27GlassPillRadius.inc"' in host
+assert 'C27GlassInstallPillRadius();' in host
+assert 'C27PillApplyConnectivityRadius(view);' in host
+assert 'C27PillApplyNowPlayingRadius(view);' in host
+assert 'C27PillApplyNowPlayingRadius(media);' in host
+assert 'C27PillPrepareTile(view);' in host
+assert 'C27PillApplyFocusRadius(view);' in host
+assert 'C27PillSyncSliders(view);' in host
+assert 'C27PillSyncSliderView(slider);' in slider_inc
 assert 'static BOOL installed[7];' in inc
 for sel in ('_cornerRadius', 'compactRadius', '_updateBackgroundRadius', 'setContinuousSliderCornerRadius:'):
     assert f'"{sel}"' in inc
 assert 'CCUIContinuousSliderView' in inc
 assert 'CCUISteppedSliderView' in inc
 assert 'MediaControlsVolumeSliderView' in inc
-assert 'C18PillUpdateSteppedSliderMasks' in inc and '_stepBackgroundViews' in inc
-assert 'C18PillSliderCapsuleRadius' in inc
-assert 'C18SliderAnimationCapsuleRadius' in (ROOT / 'C18SliderAnimation.h').read_text()
+assert 'C27PillUpdateSteppedSliderMasks' in inc and '_stepBackgroundViews' in inc
+assert 'C27PillSliderCapsuleRadius' in inc
+assert 'C27SliderAnimationCapsuleRadius' in (ROOT / 'C27SliderAnimation.h').read_text()
 assert 'MRUContinuousSliderView' in inc
 assert 'MRUVolumeSlider' in host
 assert '!background.hidden' in slider_inc
-assert 'C18ClockLayerMaybeWatched' in (ROOT / 'C18SliderClock.inc').read_text()
-assert 'C18GlassSetBackdropPaused' in host and 'C18GlassBackdropGroupFor' in host
-assert 'C18GlassQueueCoalescedRefresh' in host
-assert 'glassBackdropGroupName' in (ROOT / 'C18GlassView.m').read_text()
-assert 'C18SetGaussianBackdropEnabled' in (ROOT / 'C18GaussianBackdrop.h').read_text()
-assert '@0.25' in (ROOT / 'C18GaussianBackdrop.h').read_text()
+assert 'C27ClockLayerMaybeWatched' in (ROOT / 'C27SliderClock.inc').read_text()
+assert 'C27GlassSetBackdropPaused' in host and 'C27GlassBackdropGroupFor' in host
+assert 'C27GlassQueueCoalescedRefresh' in host
+assert 'glassBackdropGroupName' in (ROOT / 'C27GlassView.m').read_text()
+assert 'C27SetGaussianBackdropEnabled' in (ROOT / 'C27GaussianBackdrop.h').read_text()
+assert '@0.25' in (ROOT / 'C27GaussianBackdrop.h').read_text()
 assert 'valueIndicatorClippingView' in inc
 assert 'kCACornerCurveCircular' in inc
-assert 'C18PillUpdateSliderFillMask' in inc
-assert 'C18FillMaskBodyInset = 2.0 / 3.0' in (ROOT / 'C18FillMaskAnimation.h').read_text()
-assert 'C18BodyInset = 2.0 / 3.0' in (ROOT / 'C18GlassView.m').read_text()
-assert 'C18PillSliderReferenceView' in inc
-assert 'C18PillSliderFillView' in inc
-assert 'C18FillMaskState' in inc
-assert 'C18FillMaskLayerAdded' in inc
+assert 'C27PillUpdateSliderFillMask' in inc
+assert 'C27FillMaskBodyInset = 2.0 / 3.0' in (ROOT / 'C27FillMaskAnimation.h').read_text()
+assert 'C27BodyInset = 2.0 / 3.0' in (ROOT / 'C27GlassView.m').read_text()
+assert 'C27PillSliderReferenceView' in inc
+assert 'C27PillSliderFillView' in inc
+assert 'C27FillMaskState' in inc
+assert 'C27FillMaskLayerAdded' in inc
 assert 'state.fillLayer.cornerRadius = 0' in inc
 assert 'mask.cornerCurve = kCACornerCurveCircular' in inc
 assert 'CAShapeLayer' not in inc
 assert 'bezierPathWithRoundedRect:' not in inc
 assert 'fill.layer.cornerRadius = fillR' not in inc
-assert 'C18PillUpdateSliderFillMask(clock.slider' in (ROOT / 'C18SliderClock.inc').read_text()
-assert 'C18PillUpdateSliderFillMask(slider,YES)' in slider_inc
-assert 'C18PillUpdateSliderFillMask(slider,NO)' in slider_inc
-assert inc.count('C18HookCanInstall(') >= 12
-assert 'C18PillModuleIsHorizontalMinStrip' in inc
+assert 'C27PillUpdateSliderFillMask(clock.slider' in (ROOT / 'C27SliderClock.inc').read_text()
+assert 'C27PillUpdateSliderFillMask(slider,YES)' in slider_inc
+assert 'C27PillUpdateSliderFillMask(slider,NO)' in slider_inc
+assert inc.count('C27HookCanInstall(') >= 12
+assert 'C27PillModuleIsHorizontalMinStrip' in inc
 
 # Unique Light & Dark CoreMaterial fullscreen backdrop recipes + live switching guards
-backdrop_inc = (ROOT / 'C18GlassBackdrop.inc').read_text()
-assert '#include "C18GlassBackdrop.inc"' in host
-assert 'C18GlassInstallBackdropRecipe();' in host
-assert 'C18GlassEnsureShellBackdrop(shell);' in host
-assert 'C18BackdropRecipeName' in backdrop_inc
-assert 'c18LightBackdrop' in backdrop_inc and 'c18DarkBackdrop' in backdrop_inc
+backdrop_inc = (ROOT / 'C27GlassBackdrop.inc').read_text()
+assert '#include "C27GlassBackdrop.inc"' in host
+assert 'C27GlassInstallBackdropRecipe();' in host
+assert 'C27GlassEnsureShellBackdrop(shell);' in host
+assert 'C27BackdropRecipeName' in backdrop_inc
+assert 'c27LightBackdrop' in backdrop_inc and 'c27DarkBackdrop' in backdrop_inc
 assert 'UIUserInterfaceStyleDark' in backdrop_inc
 assert 'materialViewWithRecipeNamed:inBundle:options:initialWeighting:scaleAdjustment:' in backdrop_inc
 assert 'object_setIvarWithStrongDefault' in backdrop_inc
-for fname, expected_scale, expected_bias in (('c18LightBackdrop.materialrecipe', 0.44, 0.0), ('c18DarkBackdrop.materialrecipe', 0.26, 0.14)):
+for fname, expected_scale, expected_bias in (('c27LightBackdrop.materialrecipe', 0.44, 0.0), ('c27DarkBackdrop.materialrecipe', 0.26, 0.14)):
     recipe = plistlib.loads((ROOT / 'Resources' / fname).read_bytes())
     assert recipe['materialSettingsVersion'] == 2
     base = recipe['baseMaterial']

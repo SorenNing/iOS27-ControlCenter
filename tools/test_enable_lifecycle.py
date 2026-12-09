@@ -2,14 +2,14 @@
 from pathlib import Path
 import itertools,json
 ROOT=Path(__file__).resolve().parents[1]
-s=(ROOT/'Settings/C18SettingsBridge.m').read_text()
-for forbidden in ('tableFooterView','C18EnableFooter','addSubview:','CGRectMake','dispatch_after'):
+s=(ROOT/'Settings/C27SettingsBridge.m').read_text()
+for forbidden in ('tableFooterView','C27EnableFooter','addSubview:','CGRectMake','dispatch_after'):
  assert forbidden not in s,forbidden
 assert 'object_setClass(host,gNativeSubclass)' in s
-assert 'C18NativeAdopt(host);gOriginalLoad(host,cmd)' in s
-assert 'result=gOriginalInit(host,cmd);C18NativeAdopt(result)' in s
+assert 'C27NativeAdopt(host);gOriginalLoad(host,cmd)' in s
+assert 'result=gOriginalInit(host,cmd);C27NativeAdopt(result)' in s
 assert 'class_getMethodImplementation(gPSListClass,cmd)' in s
-assert 'return C18NativeSafeIdentifier(host,path);' in s
+assert 'return C27NativeSafeIdentifier(host,path);' in s
 assert 'state.section' not in s
 assert 'specifierAtIndexPath:' in s
 assert 'propertyForKey:@"cellClass"' in s

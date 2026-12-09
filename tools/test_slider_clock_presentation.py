@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Real macOS CA presentation-clock test; UIKit discovery/async raster are NOT simulated.
-Uses production C18GlassNativeClock.inc and extracted production tint/retarget
+Uses production C27GlassNativeClock.inc and extracted production tint/retarget
 layout methods. Actual NSWindow-hosted CALayers, controlled parent media time,
 and a discrete one-sample-late negative control. A missing compositor is a FAIL.
 """
@@ -22,14 +22,14 @@ PREFIX=r'''
 #if TARGET_OS_OSX
 #import <AppKit/AppKit.h>
 #endif
-#import "C18SliderAnimation.h"
-#import "C18GlassMath.h"
+#import "C27SliderAnimation.h"
+#import "C27GlassMath.h"
 #include <stdio.h>
 #include <stdlib.h>
 static unsigned checks;
 #define CHECK(...) do { checks++;if(!(__VA_ARGS__)) {fprintf(stderr,"CLOCK_ASSERT %d: %s\n",__LINE__,#__VA_ARGS__);exit(1);} }while(0)
-static const CGFloat C18BodyInset=2.0/3.0,C18EdgeMargin=2,C18ShadowMargin=17;
-typedef struct {CGFloat width,height,radius,scale,shadowScale;size_t edgeWidth,edgeHeight,shadowWidth,shadowHeight;BOOL dark,continuous;} C18GlassSpec;
+static const CGFloat C27BodyInset=2.0/3.0,C27EdgeMargin=2,C27ShadowMargin=17;
+typedef struct {CGFloat width,height,radius,scale,shadowScale;size_t edgeWidth,edgeHeight,shadowWidth,shadowHeight;BOOL dark,continuous;} C27GlassSpec;
 @interface TestPlate : NSObject
 @property(nonatomic,strong) CALayer *layer;
 @property(nonatomic,strong) CALayer *backdropSublayer;
@@ -54,13 +54,13 @@ typedef struct {CGFloat width,height,radius,scale,shadowScale;size_t edgeWidth,e
 - (BOOL)hidden{return _layer.hidden;}
 - (void)setHidden:(BOOL)v{_layer.hidden=v;}
 @end
-static void C18LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius){layer.frame=body;layer.cornerRadius=MAX(radius,0);layer.hidden=NO;}
-@interface C18GlassView : NSObject {
+static void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius){layer.frame=body;layer.cornerRadius=MAX(radius,0);layer.hidden=NO;}
+@interface C27GlassView : NSObject {
  TestPlate *_material;
  CALayer *_gaussianLayer,*_neutralTintLayer,*_warmTintLayer,*_shadeLayer,*_glowLayer,*_shadowLayer;
  CAShapeLayer *_resizeRim,*_resizeShadow;
  NSObject *_installedRaster;
- C18GlassSpec _desiredSpec,_installedSpec;
+ C27GlassSpec _desiredSpec,_installedSpec;
  NSMutableSet<NSString *> *_nativeClockKeys;
  NSHashTable<CALayer *> *_nativeClockSublayers;
 }
@@ -69,8 +69,8 @@ static void C18LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
 @property(nonatomic) BOOL ready;
 @property(nonatomic) CGFloat glassCornerRadius;
 @property(nonatomic) CGRect bounds;
-- (void)c18RetargetRaster:(C18GlassSpec)s;
-- (void)c18LayoutTints:(CGRect)body radius:(CGFloat)radius;
+- (void)c27RetargetRaster:(C27GlassSpec)s;
+- (void)c27LayoutTints:(CGRect)body radius:(CGFloat)radius;
 - (void)followTransitionBounds:(CGRect)b radius:(CGFloat)r;
 - (BOOL)prepareNativeClockBounds:(CGRect)b radius:(CGFloat)r;
 - (BOOL)copyNativeClockAnimation:(CAAnimation *)a forKey:(NSString *)key fromLayer:(CALayer *)source inside:(BOOL)inside;
@@ -79,7 +79,7 @@ static void C18LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
 - (NSArray<CALayer *> *)paintLayers;
 - (CALayer *)materialBackdropSublayer;
 @end
-@implementation C18GlassView
+@implementation C27GlassView
 - (instancetype)init {
  if((self=[super init])){
   _layer=[CALayer layer];_material=[TestPlate new];_window=[NSObject new];_ready=YES;_installedRaster=[NSObject new];
@@ -95,8 +95,8 @@ static void C18LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
 - (void)setBounds:(CGRect)b{self.layer.bounds=b;}
 - (void)followTransitionBounds:(CGRect)b radius:(CGFloat)r{
  self.layer.bounds=b;self.glassCornerRadius=r;
- _desiredSpec=(C18GlassSpec){b.size.width,b.size.height,r,2,2,300,600,360,660,NO,NO};
- _installedSpec=_desiredSpec;[self c18RetargetRaster:_desiredSpec];
+ _desiredSpec=(C27GlassSpec){b.size.width,b.size.height,r,2,2,300,600,360,660,NO,NO};
+ _installedSpec=_desiredSpec;[self c27RetargetRaster:_desiredSpec];
 }
 '''
 # Compositor is deliberately NOT replaced by fake presentation getters.
@@ -117,7 +117,7 @@ int main(void){@autoreleasepool{
  win.releasedWhenClosed=NO;NSView *view=[[NSView alloc]initWithFrame:NSMakeRect(0,0,800,800)];
  CALayer *root=[CALayer layer];root.frame=CGRectMake(0,0,800,800);root.speed=0;root.timeOffset=0;
  view.layer=root;view.wantsLayer=YES;win.contentView=view;[win orderFront:nil];
- CALayer *native=[CALayer layer],*legacy=[CALayer layer];C18GlassView *glass=[C18GlassView new];
+ CALayer *native=[CALayer layer],*legacy=[CALayer layer];C27GlassView *glass=[C27GlassView new];
  for(unsigned scenario=0;scenario<2;scenario++) {
  CGRect from=scenario ? CGRectMake(7,-11,120,260) : CGRectMake(3,-4,60,140);
  CGRect to=scenario ? CGRectMake(3,-4,60,140) : CGRectMake(7,-11,120,260);
@@ -155,7 +155,7 @@ int main(void){@autoreleasepool{
   CGFloat lag=error(n.bounds,l.bounds)+fabs(n.position.y-l.position.y);lagMaximum=fmax(lagMaximum,lag);if(lag>.5)negative++;
   for(NSUInteger k=0;k<glass.paintLayers.count;k++){
    CALayer *p=glass.paintLayers[k].presentationLayer;CHECK(p);
-   CGFloat margin=k<4 ? -C18BodyInset : (k==6?C18ShadowMargin:C18EdgeMargin);
+   CGFloat margin=k<4 ? -C27BodyInset : (k==6?C27ShadowMargin:C27EdgeMargin);
    CHECK(fabs(p.bounds.size.width-(n.bounds.size.width+2*margin))<.12);
    CHECK(fabs(p.bounds.size.height-(n.bounds.size.height+2*margin))<.12);
    CHECK(fabs(p.position.x-CGRectGetMidX(n.bounds))<.12);
@@ -178,7 +178,7 @@ int main(void){@autoreleasepool{
  CHECK(glass.materialBackdropSublayer.animationKeys.count==0);
  printf("SLIDER_REAL_CA_CLOCK_OK direction=%s samples=%u assertions=%u maximum_error_pt=%.6f legacy_lag_pt=%.6f motion=%u negative_witnesses=%u (macOS CA + production install/layout, not iOS UIKit/raster pixels)\n",scenario ? "collapse" : "expand",samples,checks,(double)maximum,(double)lagMaximum,motion,negative);
  }
- // Real CC18 spring expand/collapse: additive bounds.size (explicit zero target) + non-additive >2x cornerRadius spring (toValue=nil) + material backdrop sublayer.
+ // Real CC27 spring expand/collapse: additive bounds.size (explicit zero target) + non-additive >2x cornerRadius spring (toValue=nil) + material backdrop sublayer.
  for(unsigned cc=0;cc<2;cc++) {
   BOOL collapse=(cc==1);
   CGRect from=collapse ? CGRectMake(0,0,150,360) : CGRectMake(0,0,70,150);
@@ -221,13 +221,13 @@ int main(void){@autoreleasepool{
    if(fabs(n.cornerRadius-rTo)>.5)rMotion++;
    for(NSUInteger k=0;k<glass.paintLayers.count;k++){
     CALayer *p=glass.paintLayers[k].presentationLayer;CHECK(p);
-    CGFloat margin=k<4 ? -C18BodyInset : (k==6?C18ShadowMargin:C18EdgeMargin);
+    CGFloat margin=k<4 ? -C27BodyInset : (k==6?C27ShadowMargin:C27EdgeMargin);
     CHECK(fabs(p.bounds.size.width-(n.bounds.size.width+2*margin))<.12);
     CHECK(fabs(p.bounds.size.height-(n.bounds.size.height+2*margin))<.12);
     CHECK(fabs(p.position.x-CGRectGetMidX(n.bounds))<.12);
     CHECK(fabs(p.position.y-CGRectGetMidY(n.bounds))<.12);
     if(k<4){
-     CGFloat re=fabs(p.cornerRadius-(n.cornerRadius-C18BodyInset));
+     CGFloat re=fabs(p.cornerRadius-(n.cornerRadius-C27BodyInset));
      maxRErr=fmax(maxRErr,re);CHECK(re<.12);
     }
    }
@@ -244,7 +244,7 @@ int main(void){@autoreleasepool{
   [CATransaction commit];[CATransaction flush];pump(.05);
   CHECK(glass.layer.animationKeys.count==0);for(CALayer *p in glass.paintLayers)CHECK(p.animationKeys.count==0);
   CHECK(glass.materialBackdropSublayer.animationKeys.count==0);
-  printf("SLIDER_REAL_CA_CC18_SPRING_OK direction=%s samples=%u assertions=%u max_geom_pt=%.6f max_radius_pt=%.6f motion=%u radius_motion=%u\n",collapse ? "collapse" : "expand",samples,checks,(double)maxErr,(double)maxRErr,motion,rMotion);
+  printf("SLIDER_REAL_CA_CC27_SPRING_OK direction=%s samples=%u assertions=%u max_geom_pt=%.6f max_radius_pt=%.6f motion=%u radius_motion=%u\n",collapse ? "collapse" : "expand",samples,checks,(double)maxErr,(double)maxRErr,motion,rMotion);
  }
  [win orderOut:nil];return 0;
 #endif
@@ -253,9 +253,9 @@ int main(void){@autoreleasepool{
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--syntax-only',action='store_true');a=p.parse_args()
  if not a.syntax_only and platform.system()!='Darwin':p.error('requires macOS WindowServer; no silent skip')
- source=(ROOT/'C18GlassView.m').read_text()
- methods='\n'.join(extract(source,s) for s in ('- (void)c18LayoutTints:(CGRect)body radius:(CGFloat)radius {','- (void)c18RetargetRaster:(C18GlassSpec)s {'))
- code=PREFIX+methods+'\n#include "C18GlassNativeClock.inc"\n'+MAIN
+ source=(ROOT/'C27GlassView.m').read_text()
+ methods='\n'.join(extract(source,s) for s in ('- (void)c27LayoutTints:(CGRect)body radius:(CGFloat)radius {','- (void)c27RetargetRaster:(C27GlassSpec)s {'))
+ code=PREFIX+methods+'\n#include "C27GlassNativeClock.inc"\n'+MAIN
  # The iOS syntax branch still checks every macOS-only test expression by
  # replacing only AppKit setup, not any test/production method.
  if a.syntax_only:

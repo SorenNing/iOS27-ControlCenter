@@ -3,11 +3,11 @@
 from pathlib import Path
 import os,subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
-s=(root/'C18GlassView.m').read_text()
-loops=s[s.index('static double C18GlowProfile'):s.index('static dispatch_queue_t C18RasterQueue')]
+s=(root/'C27GlassView.m').read_text()
+loops=s[s.index('static double C27GlowProfile'):s.index('static dispatch_queue_t C27RasterQueue')]
 loops=loops.replace('request.spec','request->spec')
 header=r'''
-#include "C18GlassMath.h"
+#include "C27GlassMath.h"
 #include <assert.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -16,28 +16,28 @@ header=r'''
 typedef int BOOL;
 #define YES 1
 #define NO 0
-static const double C18BodyInset=2.0/3.0,C18EdgeMargin=2,C18ShadowMargin=17;
-typedef struct { double width,height,radius,scale,shadowScale; size_t edgeWidth,edgeHeight,shadowWidth,shadowHeight; BOOL dark,continuous;} C18GlassSpec;
-typedef struct { C18GlassSpec spec; } C18GlassRequest;
-typedef struct { uint8_t *shade,*glow,*shadow;} C18GlassRaster;
-static BOOL C18Cancelled(C18GlassRequest *r){(void)r;return NO;}
-static uint8_t *C18CreateRGBA(uint8_t *b,size_t w,size_t h){(void)w;(void)h;return b;}
+static const double C27BodyInset=2.0/3.0,C27EdgeMargin=2,C27ShadowMargin=17;
+typedef struct { double width,height,radius,scale,shadowScale; size_t edgeWidth,edgeHeight,shadowWidth,shadowHeight; BOOL dark,continuous;} C27GlassSpec;
+typedef struct { C27GlassSpec spec; } C27GlassRequest;
+typedef struct { uint8_t *shade,*glow,*shadow;} C27GlassRaster;
+static BOOL C27Cancelled(C27GlassRequest *r){(void)r;return NO;}
+static uint8_t *C27CreateRGBA(uint8_t *b,size_t w,size_t h){(void)w;(void)h;return b;}
 '''
 tests=r'''
-static C18GlassSpec spec(double w,double h,double r,double sc,int dark){
- C18GlassSpec s={w,h,r,sc,2,0,0,0,0,dark,0};
+static C27GlassSpec spec(double w,double h,double r,double sc,int dark){
+ C27GlassSpec s={w,h,r,sc,2,0,0,0,0,dark,0};
  s.edgeWidth=ceil((w+4)*sc);s.edgeHeight=ceil((h+4)*sc);
  s.shadowWidth=ceil((w+34)*2);s.shadowHeight=ceil((h+34)*2);return s;
 }
-static void release(C18GlassRaster r){free(r.shade);free(r.glow);free(r.shadow);}
-static C18GlassRaster render(C18GlassSpec s){C18GlassRequest q={s};C18GlassRaster r={0};
- assert(C18RenderEdges(&q,&r));assert(C18RenderShadow(&q,&r));return r;}
+static void release(C27GlassRaster r){free(r.shade);free(r.glow);free(r.shadow);}
+static C27GlassRaster render(C27GlassSpec s){C27GlassRequest q={s};C27GlassRaster r={0};
+ assert(C27RenderEdges(&q,&r));assert(C27RenderShadow(&q,&r));return r;}
 static unsigned comparisons=0;
 static void compare(double w,double h,double radius,double sc,int dark){
- C18GlassSpec a=spec(w,h,radius,sc,dark);
- double cw=C18GlassCompactExtent(w,radius,sc,2),ch=C18GlassCompactExtent(h,radius,sc,2);
- C18GlassSpec b=spec(cw,ch,radius,sc,dark);
- C18GlassRaster full=render(a),small=render(b);
+ C27GlassSpec a=spec(w,h,radius,sc,dark);
+ double cw=C27GlassCompactExtent(w,radius,sc,2),ch=C27GlassCompactExtent(h,radius,sc,2);
+ C27GlassSpec b=spec(cw,ch,radius,sc,dark);
+ C27GlassRaster full=render(a),small=render(b);
  // Compare complete corner caps at exactly the production sampling scale.
  size_t xcap=fmin(radius*sc+2*sc,b.edgeWidth/2),ycap=fmin(radius*sc+2*sc,b.edgeHeight/2);
  for(int corner=0;corner<4;corner++)for(size_t y=0;y<ycap;y++)for(size_t x=0;x<xcap;x++){
@@ -59,16 +59,16 @@ static void compare(double w,double h,double radius,double sc,int dark){
  release(full);release(small);
 }
 int main(void){
- assert(C18GlassCompactExtent(NAN,12,3,2)==0);
+ assert(C27GlassCompactExtent(NAN,12,3,2)==0);
  for(int dark=0;dark<2;dark++)for(int scale=2;scale<=3;scale++){
   compare(360,600,42,scale,dark);compare(360,180,26,scale,dark);
   compare(80,320,40,scale,dark);compare(80,180,40,scale,dark);
  }
  // Width 1.35x maps the new falloff to the exact profile coordinate.
- assert(fabs(C18GlowProfile(10.8/1.35,0)-C18GlowProfile(8,0))<1e-8);
+ assert(fabs(C27GlowProfile(10.8/1.35,0)-C27GlowProfile(8,0))<1e-8);
  assert(fabs((1.30*1.40*1.50)/(1.30*1.40)-1.50)<1e-8);
  // Current-radius compact image must differ from stretching the old radius.
- C18GlassRaster old=render(spec(120,120,12,3,0)),now=render(spec(120,120,42,3,0));
+ C27GlassRaster old=render(spec(120,120,12,3,0)),now=render(spec(120,120,42,3,0));
  size_t n=(size_t)(124*3)*(124*3)*4;
  unsigned changed=0;for(size_t i=3;i<n;i+=4)changed+=old.glow[i]!=now.glow[i];
  assert(changed>200);release(old);release(now);

@@ -16,7 +16,7 @@ SF_ROOT = Path("/var/minis/shared/ios27-controlcenter-extracted/rootfs-files/24C
 OUT_DIR = ROOT / "Resources/Glyphs27"
 
 TARGET_SYMBOLS = sorted({
-    # CC18 Symbols/Controls & root Symbols PNGs
+    # CC27 Symbols/Controls & root Symbols PNGs
     "alarm",
     "alarm.fill",
     "appletvremote.gen4",

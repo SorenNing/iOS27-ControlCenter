@@ -3,7 +3,7 @@ from pathlib import Path
 from functools import lru_cache
 import json,re,random
 ROOT=Path(__file__).resolve().parents[1]
-header=(ROOT/'C18RemovedModules.h').read_text();source=(ROOT/'C18FiveConfig.m').read_text()
+header=(ROOT/'C27RemovedModules.h').read_text();source=(ROOT/'C27FiveConfig.m').read_text()
 records=json.loads((ROOT/'Vendor/retained-seven.json').read_text())[0]
 removed=[m['identifier'] for m in records['removed_modules']];kept=[m['identifier'] for m in records['kept_modules']]
 rows={(int(n),int(h,16)) for n,h in re.findall(r'\{(\d+),UINT64_C\((0x[0-9a-f]+)\)\}',header)}
@@ -22,11 +22,11 @@ for ident in removed+['netskao.tinymediaaudio']:
  for suffix in ('','#2','#10','#9999999999999999999999'):assert matches(ident+suffix)
  for suffix in ('#','#-2','#2a','#2#3','#２'):assert not matches(ident+suffix)
  assert ident not in source and ident not in header
-for ident in kept+['com.apple.control-center.CameraModule','com.evgeniy558.controlcenter18.connectivity2']:
+for ident in kept+['com.apple.control-center.CameraModule','com.ning.ios27.controlcenter27.connectivity2']:
  for suffix in ('','#2','#10'):assert not matches(ident+suffix)
  assert ident in source
-assert 'if (pruned) { s=[clean copy]; C18FiveWrite(m,s); }' in source
-assert 'if (C18RemovedModuleID(identifier)) return YES;' in source
+assert 'if (pruned) { s=[clean copy]; C27FiveWrite(m,s); }' in source
+assert 'if (C27RemovedModuleID(identifier)) return YES;' in source
 assert "if (bytes[i]=='#')" in header and "bytes[j]<'0' || bytes[j]>'9'" in header
 builtins=['builtin:'+str(i) for i in range(7)]
 def migrate(slots):

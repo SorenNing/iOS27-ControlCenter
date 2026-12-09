@@ -1,49 +1,90 @@
 #!/usr/bin/env python3
-"""Renew the pinned core's ad-hoc requirements without changing section bytes."""
-import hashlib,json,platform,struct,subprocess
-from package import ROOT,BASELINES,archive,deb_members
-from macho_layout import slices
-
-
-def sections(blob):
-    result={}
-    for sub,offset,size in slices(blob):
-        image=blob[offset:offset+size];position=32
-        for _ in range(struct.unpack_from('<I',image,16)[0]):
-            cmd,length=struct.unpack_from('<II',image,position)
-            if cmd==0x19:
-                count=struct.unpack_from('<I',image,position+64)[0]
-                for index in range(count):
-                    sec=position+72+index*80
-                    name=image[sec:sec+16].rstrip(b'\0');segment=image[sec+16:sec+32].rstrip(b'\0')
-                    address,nbytes,fileoff=struct.unpack_from('<QQI',image,sec+32)
-                    flags=struct.unpack_from('<I',image,sec+64)[0]
-                    key=(sub,segment.decode(),name.decode())
-                    assert key not in result
-                    zerofill=(flags&0xff) in (1,12,18)
-                    assert zerofill or fileoff+nbytes<=len(image)
-                    result[key]=(address,nbytes,flags,None if zerofill else hashlib.sha256(image[fileoff:fileoff+nbytes]).hexdigest())
-            position+=length
-    return result
+"""Patch all baseline prebuilt Mach-O binaries C18 -> C27, thin to single arch, and strictly re-sign on macOS."""
+import hashlib
+import json
+import platform
+import struct
+from pathlib import Path
+from package import ROOT, BASELINES, archive, deb_members, should_drop_baseline_entry
+from patch_macho_c27 import (
+    FORBIDDEN_C18_RE,
+    codesign_macho_macos,
+    extract_entitlements_xml,
+    is_macho,
+    patch_ascii_bytes,
+    patch_macho_c27,
+    patch_text,
+    thin_macho_for_arch,
+)
 
 
 def prepare():
-    assert platform.system()=='Darwin'
-    build=ROOT/'build';build.mkdir(exist_ok=True);reports=[]
-    for arch,prefix,digest in BASELINES:
-        raw=(ROOT/f'Vendor/baseline-{arch}.deb').read_bytes();assert hashlib.sha256(raw).hexdigest()==digest
-        members=deb_members(raw);data=archive(next(v for k,v in members.items() if k.startswith('data.tar')))
-        for stem in ('ControlCenter18','ControlCenter18Modules'):
-            name=prefix+f'Library/MobileSubstrate/DynamicLibraries/{stem}.dylib'
-            original=data[name][1];before=sections(original)
-            out=build/f'Core-{arch}-{stem}.dylib';out.write_bytes(original)
-            # Preserve runtime entitlements/flags and identity; regenerate requirements.
-            subprocess.run(['codesign','--force','--sign','-','--timestamp=none','--preserve-metadata=identifier,entitlements,flags',str(out)],check=True)
-            subprocess.run(['codesign','--verify','--strict','--all-architectures','--verbose=2',str(out)],check=True)
-            signed=out.read_bytes();assert sections(signed)==before,'Signing changed runtime section data'
-            assert {sub for sub,_,_ in slices(signed)}=={0,0x80000002}
-            reports.append({'arch':arch,'stem':stem,'name':name,'file':out.name,'original_sha256':hashlib.sha256(original).hexdigest(),'signed_sha256':hashlib.sha256(signed).hexdigest(),'runtime_sections_unchanged':True,'section_count':len(before),'macos_codesign_strict_all_architectures':True})
-    (build/'core-signing.json').write_text(json.dumps(reports,indent=2)+'\n')
-    print('CORE_REQUIREMENTS_RENEWED_RUNTIME_SECTIONS_UNCHANGED',json.dumps(reports),flush=True)
+    assert platform.system() == "Darwin", "prepare_core.py must run on macOS"
+    out_dir = ROOT / "build/prepared-macho"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    reports = []
+    for arch, prefix, digest in BASELINES:
+        raw = (ROOT / f"Vendor/baseline-{arch}.deb").read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == digest, f"Wrong baseline digest for {arch}"
+        members = deb_members(raw)
+        data = archive(next(v for k, v in members.items() if k.startswith("data.tar")))
+        arch_dir = out_dir / arch
+        arch_dir.mkdir(parents=True, exist_ok=True)
+        idx = 0
+        for orig_name, (info, content) in sorted(data.items()):
+            if not info.isfile() or not content or should_drop_baseline_entry(orig_name):
+                continue
+            if not is_macho(content):
+                continue
+            new_name = patch_text(orig_name)
+            ent = extract_entitlements_xml(content)
+            if ent is not None:
+                ent = patch_ascii_bytes(ent)
+            patched, was_patched = patch_macho_c27(content)
+            thinned, was_thinned = thin_macho_for_arch(patched, arch)
+            base_id = Path(new_name).name
+            # Clean identifier (never leak old C18/ControlCenter18 identifier into LC_CODE_SIGNATURE)
+            signed = codesign_macho_macos(thinned, base_id, entitlements_xml=ent)
+            # Verify zero C18/ControlCenter18 anywhere before LC_CODE_SIGNATURE
+            ncmds = struct.unpack_from("<I", signed, 16)[0]
+            pos = 32
+            cs_off = len(signed)
+            for _ in range(ncmds):
+                cmd, cmdsize = struct.unpack_from("<II", signed, pos)
+                if cmd == 0x1D:
+                    cs_off = struct.unpack_from("<I", signed, pos + 8)[0]
+                pos += cmdsize
+            leftover = FORBIDDEN_C18_RE.findall(signed[:cs_off])
+            assert not leftover, f"Leftover C18 in signed {new_name}: {leftover[:5]}"
+            assert not FORBIDDEN_C18_RE.search(base_id.encode()), base_id
+            if ent is not None:
+                assert not FORBIDDEN_C18_RE.search(ent), f"Leftover C18 in entitlements of {new_name}"
+            # Verify thin Mach-O header & subtype
+            magic, cpu, sub = struct.unpack_from("<3I", signed, 0)
+            assert magic == 0xFEEDFACF and cpu == 0x100000C, (new_name, hex(magic), hex(cpu))
+            if Path(new_name).name not in ("CCSIMTool", "CCSwitchDataModule"):
+                want_sub = 0x80000002 if arch == "arm64e" else 0
+                assert sub == want_sub, f"Wrong thinned subtype for {new_name}: {hex(sub)} != {hex(want_sub)}"
+            rel_out = f"prepared-macho/{arch}/{idx:02d}-{base_id}"
+            (ROOT / "build" / rel_out).write_bytes(signed)
+            idx += 1
+            reports.append({
+                "arch": arch,
+                "orig_name": orig_name,
+                "new_name": new_name,
+                "file": rel_out,
+                "original_bytes": len(content),
+                "final_bytes": len(signed),
+                "subtype": hex(sub),
+                "patched_c27": was_patched,
+                "thinned": was_thinned,
+                "has_entitlements": ent is not None,
+                "signed_sha256": hashlib.sha256(signed).hexdigest(),
+                "macos_codesign_strict": True,
+            })
+    (ROOT / "build/core-signing.json").write_text(json.dumps(reports, indent=2) + "\n", encoding="utf-8")
+    print(f"PREPARED_ALL_C27_THIN_MACHOS count={len(reports)}", flush=True)
 
-if __name__=='__main__':prepare()
+
+if __name__ == "__main__":
+    prepare()

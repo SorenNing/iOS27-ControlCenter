@@ -52,8 +52,8 @@ PREFIX = r'''
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
-#import "C18HookRuntime.h"
-#include "C18SliderGeometry.h"
+#import "C27HookRuntime.h"
+#include "C27SliderGeometry.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -168,15 +168,15 @@ PREFIX = r'''
 @implementation CCUIBaseSliderView
 @end
 
-@interface C18GlassView : UIView
+@interface C27GlassView : UIView
 @property(nonatomic) BOOL ready;
 @property(nonatomic) CGFloat glassCornerRadius;
-@property(nonatomic,copy) void (^readinessChanged)(C18GlassView *);
+@property(nonatomic,copy) void (^readinessChanged)(C27GlassView *);
 @property(nonatomic) NSUInteger follows, ends, readyChanges;
 - (void)followTransitionBounds:(CGRect)bounds radius:(CGFloat)radius;
 - (void)endTransitionGeometry;
 @end
-@implementation C18GlassView
+@implementation C27GlassView
 - (void)setReady:(BOOL)value {
     if (_ready==value) return;
     _ready=value; self.readyChanges++;
@@ -193,8 +193,8 @@ PREFIX = r'''
 @implementation TestShell
 @end
 static TestShell *testShell;
-static id C18FiveLiveShell(void) { return testShell; }
-static CGFloat C18PillSliderCapsuleRadius(UIView *s, CGRect b, CGFloat r) { (void)s; (void)b; return r; }
+static id C27FiveLiveShell(void) { return testShell; }
+static CGFloat C27PillSliderCapsuleRadius(UIView *s, CGRect b, CGFloat r) { (void)s; (void)b; return r; }
 '''
 
 TESTS = r'''
@@ -213,10 +213,10 @@ static TestLayer *copyLayer(CALayer *model) {
 }
 @interface Fixture : NSObject
 @property(nonatomic,strong) UIView *root,*window,*module,*slider,*host,*oldHost,*anchor;
-@property(nonatomic,strong) C18GlassView *glass;
-@property(nonatomic,strong) C18GlassBinding *binding;
-@property(nonatomic,strong) C18SliderSelection *selection;
-@property(nonatomic,strong) C18SliderColorLease *lease;
+@property(nonatomic,strong) C27GlassView *glass;
+@property(nonatomic,strong) C27GlassBinding *binding;
+@property(nonatomic,strong) C27SliderSelection *selection;
+@property(nonatomic,strong) C27SliderColorLease *lease;
 @property(nonatomic,strong) UIColor *nativeColor;
 @property(nonatomic,strong) TestLayer *pRoot,*pOld,*pTarget,*pSource;
 @property(nonatomic) NSUInteger callbacks;
@@ -234,23 +234,23 @@ static Fixture *fixture(BOOL inside) {
     f.anchor.layer.anchorPoint=CGPointMake(.23,.71); f.anchor.layer.position=CGPointMake(120,170);
     f.anchor.layer.transform=affine(.83,.52,-.27,1.12,7,-9); f.anchor.layer.cornerRadius=21;
     f.nativeColor=[UIColor color:.13 alpha:1]; f.anchor.backgroundColor=f.nativeColor;
-    f.glass=[C18GlassView new]; f.glass.ready=YES;
+    f.glass=[C27GlassView new]; f.glass.ready=YES;
     if (inside) [f.anchor addSubview:f.glass]; else [f.host addSubview:f.glass];
-    f.binding=[C18GlassBinding new]; f.binding.anchor=f.anchor; f.binding.module=f.module;
+    f.binding=[C27GlassBinding new]; f.binding.anchor=f.anchor; f.binding.module=f.module;
     f.binding.shellRoot=f.root; f.binding.sliderOwner=f.slider; f.binding.glass=f.glass;
     f.binding.inside=inside; f.binding.replace=!inside; f.binding.sliderTrack=YES;
-    f.selection=[C18SliderSelection new]; f.selection.binding=f.binding;
+    f.selection=[C27SliderSelection new]; f.selection.binding=f.binding;
     if (inside) {
-        f.lease=[C18SliderColorLease new]; f.lease.anchor=f.anchor; f.lease.clear=UIColor.clearColor;
+        f.lease=[C27SliderColorLease new]; f.lease.anchor=f.anchor; f.lease.clear=UIColor.clearColor;
         f.selection.colorLease=f.lease;
-        objc_setAssociatedObject(f.binding,&c18SliderColorLeaseKey,f.lease,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        C18SliderColorLease *lease=f.lease;
+        objc_setAssociatedObject(f.binding,&c27SliderColorLeaseKey,f.lease,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        C27SliderColorLease *lease=f.lease;
         f.binding.restoreOwnedAppearance=^{ [lease restore]; };
     }
     __weak Fixture *weak=f;
-    f.glass.readinessChanged=^(C18GlassView *glass) { (void)glass; weak.callbacks++; };
+    f.glass.readinessChanged=^(C27GlassView *glass) { (void)glass; weak.callbacks++; };
     testShell=[TestShell new]; testShell->_root=f.root;
-    CHECK(C18SliderAlignLayer(f.slider,f.selection,NO));
+    CHECK(C27SliderAlignLayer(f.slider,f.selection,NO));
     CHECK(f.binding.geometrySynchronized && !f.glass.hidden && f.glass.ready);
     return f;
 }
@@ -284,14 +284,14 @@ static void reconstruct(CALayer *source,TestLayer *target,CGRect b,CGFloat r,
     [probe removeFromSuperlayer];
 }
 static BOOL sample(Fixture *f,BOOL live) {
-    return C18SliderSampleGeometry(f.anchor,f.host,live,NULL,NULL,NULL,NULL,NULL);
+    return C27SliderSampleGeometry(f.anchor,f.host,live,NULL,NULL,NULL,NULL,NULL);
 }
 static void invalid(Fixture *f,BOOL live) {
     UIView *parent=f.glass.superview;
     NSUInteger writes=f.host.insertions+f.anchor.insertions+f.oldHost.insertions;
     NSUInteger follows=f.glass.follows,readyChanges=f.glass.readyChanges;
     CGRect b=f.glass.bounds; CATransform3D t=f.glass.layer.transform;
-    CHECK(!C18SliderAlignLayer(f.slider,f.selection,live));
+    CHECK(!C27SliderAlignLayer(f.slider,f.selection,live));
     CHECK(!f.binding.geometrySynchronized && f.glass.hidden && f.glass.ready);
     CHECK(f.glass.superview==parent);
     CHECK(writes==f.host.insertions+f.anchor.insertions+f.oldHost.insertions);
@@ -316,12 +316,12 @@ static void sameParent(void) {
         }
         CGRect b; CGFloat r; CGPoint a,p; CATransform3D t;
         NSUInteger conversions=target.conversions;
-        CHECK(C18SliderSampleGeometry(f.anchor,f.host,YES,&b,&r,&a,&p,&t));
+        CHECK(C27SliderSampleGeometry(f.anchor,f.host,YES,&b,&r,&a,&p,&t));
         CHECK(target.conversions==conversions);
         CHECK(CGRectEqualToRect(b,source.bounds) && r==source.cornerRadius);
         pointNear(a,source.anchorPoint); pointNear(p,source.position);
         CHECK(CATransform3DEqualToTransform(t,source.transform));
-        CHECK(C18SliderAlignLayer(f.slider,f.selection,YES));
+        CHECK(C27SliderAlignLayer(f.slider,f.selection,YES));
         CHECK(f.binding.geometrySynchronized && !f.glass.hidden);
         pointNear(f.glass.layer.position,source.position);
         CHECK(CATransform3DEqualToTransform(f.glass.layer.transform,source.transform));
@@ -332,11 +332,11 @@ static void crossParentReconstruction(void) {
     Fixture *f=fixture(NO); crossParent(f); scenarios++;
     CGRect b; CGFloat r; CGPoint a,p; CATransform3D t;
     CHECK(f.pSource.superlayer!=f.pTarget && [f.pSource.superlayer modelLayer]!=f.host.layer);
-    CHECK(C18SliderSampleGeometry(f.anchor,f.host,YES,&b,&r,&a,&p,&t));
+    CHECK(C27SliderSampleGeometry(f.anchor,f.host,YES,&b,&r,&a,&p,&t));
     CHECK(f.pTarget.conversions==4 && CGRectEqualToRect(b,f.pSource.bounds));
     CHECK(b.origin.x!=0 && b.origin.y!=0);
     reconstruct(f.pSource,f.pTarget,b,r,a,p,t);
-    CHECK(C18SliderAlignLayer(f.slider,f.selection,YES));
+    CHECK(C27SliderAlignLayer(f.slider,f.selection,YES));
     CHECK(f.glass.superview==f.host && f.binding.geometrySynchronized && !f.glass.hidden);
     CHECK(f.selection.followingGeometry);
     reconstruct(f.pSource,f.pTarget,f.glass.bounds,f.glass.glassCornerRadius,
@@ -374,10 +374,10 @@ static void insideColorRecovery(void) {
         if (variant!=2) f.anchor.layer.sublayerTransform=affine(1.1,0,0,.9,0,0);
         else f.pSource.sublayerTransform=affine(1.1,0,0,.9,0,0);
         invalid(f,variant!=0);
-        C18SliderUpdateColorLease(f.binding); CHECK(!f.lease.saved);
+        C27SliderUpdateColorLease(f.binding); CHECK(!f.lease.saved);
         f.anchor.layer.sublayerTransform=CATransform3DIdentity;
         if (f.pSource) f.pSource.sublayerTransform=CATransform3DIdentity;
-        CHECK(C18SliderAlignLayer(f.slider,f.selection,variant!=0));
+        CHECK(C27SliderAlignLayer(f.slider,f.selection,variant!=0));
         CHECK(f.binding.geometrySynchronized && !f.glass.hidden && f.glass.ready);
         CHECK([f.anchor.backgroundColor isEqual:f.lease.clear] && f.lease.saved==f.nativeColor);
         CHECK(f.glass.follows==follows && f.glass.readyChanges==changes && !f.callbacks);
@@ -389,17 +389,17 @@ static void insideColorRecovery(void) {
     }
 }
 static void finiteValues(void) {
-    CHECK(C18SliderAffineFinite(affine(1,.2,.1,.9,4,-3)));
+    CHECK(C27SliderAffineFinite(affine(1,.2,.1,.9,4,-3)));
     CATransform3D perspective=CATransform3DIdentity; perspective.m34=.01;
-    CHECK(!C18SliderAffineFinite(perspective));
+    CHECK(!C27SliderAffineFinite(perspective));
     for (unsigned field=0;field<6;field++) {
         Fixture *f=fixture(NO); scenarios++;
         CATransform3D t=CATransform3DIdentity;
         CGFloat *components[]={&t.m11,&t.m12,&t.m21,&t.m22,&t.m41,&t.m42};
-        *components[field]=NAN; CHECK(!C18SliderAffineFinite(t));
+        *components[field]=NAN; CHECK(!C27SliderAffineFinite(t));
         f.anchor.layer.overrideTransform=YES; f.anchor.layer.testTransform=t;
         CHECK(!sample(f,NO)); invalid(f,NO);
-        *components[field]=INFINITY; CHECK(!C18SliderAffineFinite(t));
+        *components[field]=INFINITY; CHECK(!C27SliderAffineFinite(t));
     }
     for (unsigned part=0;part<3;part++) {
         Fixture *f=fixture(NO); crossParent(f); scenarios++;
@@ -438,7 +438,7 @@ static void missingModule(void) {
         Fixture *f=fixture(inside!=0); scenarios++;
         UIView *module=f.module; f.binding.module=nil;
         invalid(f,NO); f.binding.module=module;
-        CHECK(C18SliderAlignLayer(f.slider,f.selection,NO));
+        CHECK(C27SliderAlignLayer(f.slider,f.selection,NO));
         CHECK(f.binding.geometrySynchronized && !f.glass.hidden && f.glass.ready);
         if (inside) CHECK([f.anchor.backgroundColor isEqual:f.lease.clear] && f.lease.saved==f.nativeColor);
         else CHECK(f.binding.ownsMask && f.anchor.layer.mask==f.binding.blank);
@@ -455,31 +455,31 @@ int main(void) { @autoreleasepool {
 
 
 def production_source():
-    host = (ROOT / 'C18GlassHost.m').read_text()
-    slider = (ROOT / 'C18GlassSlider.inc').read_text()
-    host_names = ('C18GlassFiniteRect', 'C18GlassIs', 'C18GlassIvar',
-                  'C18GlassSliderView', 'C18GlassNativeRadius',
-                  'C18GlassSetBackdropPaused', 'C18GlassRestoreMask',
-                  'C18GlassApplyVisibility')
-    slider_names = ('C18SliderDarkBase', 'C18SliderUpdateColorLease',
-                    'C18SliderCanFollowAnchor', 'C18SliderRehomeGlass',
-                    'C18SliderAffineFinite', 'C18SliderLayerRoot',
-                    'C18SliderSampleGeometry', 'C18SliderAlignLayer')
-    definitions = [(name, definition(host, name), 'C18GlassHost.m', host)
+    host = (ROOT / 'C27GlassHost.m').read_text()
+    slider = (ROOT / 'C27GlassSlider.inc').read_text()
+    host_names = ('C27GlassFiniteRect', 'C27GlassIs', 'C27GlassIvar',
+                  'C27GlassSliderView', 'C27GlassNativeRadius',
+                  'C27GlassSetBackdropPaused', 'C27GlassRestoreMask',
+                  'C27GlassApplyVisibility')
+    slider_names = ('C27SliderDarkBase', 'C27SliderUpdateColorLease',
+                    'C27SliderCanFollowAnchor', 'C27SliderRehomeGlass',
+                    'C27SliderAffineFinite', 'C27SliderLayerRoot',
+                    'C27SliderSampleGeometry', 'C27SliderAlignLayer')
+    definitions = [(name, definition(host, name), 'C27GlassHost.m', host)
                    for name in host_names]
-    definitions += [(name, definition(slider, name), 'C18GlassSlider.inc', slider)
+    definitions += [(name, definition(slider, name), 'C27GlassSlider.inc', slider)
                     for name in slider_names]
     # Forward declarations preserve production signatures, avoiding source-order
     # dependencies between real Host visibility and real Slider color helpers.
     prototypes = '\n'.join(body[:body.index('{')].rstrip() + ';'
                            for _, body, _, _ in definitions)
-    classes = objc_block(host, 'interface', 'C18GlassBinding')
-    classes += '\n@implementation C18GlassBinding\n@end\n'
-    classes += objc_block(slider, 'interface', 'C18SliderColorLease')
-    classes += '\n' + objc_block(slider, 'interface', 'C18SliderSelection')
-    classes += '\n' + objc_block(slider, 'implementation', 'C18SliderSelection')
-    keys = '\nstatic char c18SliderColorLeaseKey;\n'
-    lease = objc_block(slider, 'implementation', 'C18SliderColorLease')
+    classes = objc_block(host, 'interface', 'C27GlassBinding')
+    classes += '\n@implementation C27GlassBinding\n@end\n'
+    classes += objc_block(slider, 'interface', 'C27SliderColorLease')
+    classes += '\n' + objc_block(slider, 'interface', 'C27SliderSelection')
+    classes += '\n' + objc_block(slider, 'implementation', 'C27SliderSelection')
+    keys = '\nstatic char c27SliderColorLeaseKey;\n'
+    lease = objc_block(slider, 'implementation', 'C27SliderColorLease')
     if 'updateForBinding:' not in lease:
         raise ValueError('生产颜色租约缺少 updateForBinding:，拒绝用测试策略代替')
     bodies = []

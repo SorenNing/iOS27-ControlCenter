@@ -4,6 +4,8 @@ import hashlib
 import json
 import platform
 import struct
+import subprocess
+import tempfile
 from pathlib import Path
 from package import ROOT, BASELINES, archive, deb_members, should_drop_baseline_entry
 from patch_macho_c27 import (
@@ -43,6 +45,27 @@ def prepare():
             patched, was_patched = patch_macho_c27(content)
             thinned, was_thinned = thin_macho_for_arch(patched, arch)
             base_id = Path(new_name).name
+            if "MobileSubstrate/DynamicLibraries/" in new_name and base_id in (
+                "ControlCenter27.dylib",
+                "ControlCenter27Settings.dylib",
+                "ControlCenter27Modules.dylib",
+                "ControlCenter27Favorite.dylib",
+            ):
+                plugin_name = "ControlCenter27Core.dylib" if base_id == "ControlCenter27.dylib" else base_id
+                with tempfile.TemporaryDirectory(prefix="c27-rpath-") as td:
+                    tmp_fp = Path(td) / plugin_name
+                    tmp_fp.write_bytes(thinned)
+                    cmd = ["install_name_tool", "-id", f"@loader_path/{plugin_name}"]
+                    if arch == "arm64e":
+                        cmd.extend([
+                            "-change", "@loader_path/.jbroot/usr/lib/libroothide.dylib",
+                            "@loader_path/../../../../usr/lib/libroothide.dylib",
+                            "-change", "@loader_path/.jbroot/usr/lib/libsubstrate.dylib",
+                            "@loader_path/../../../../usr/lib/libsubstrate.dylib",
+                        ])
+                    cmd.append(str(tmp_fp))
+                    subprocess.run(cmd, check=True)
+                    thinned = tmp_fp.read_bytes()
             # Clean identifier (never leak old C18/ControlCenter18 identifier into LC_CODE_SIGNATURE)
             signed = codesign_macho_macos(thinned, base_id, entitlements_xml=ent)
             # Verify zero C18/ControlCenter18 anywhere before LC_CODE_SIGNATURE

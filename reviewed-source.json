@@ -127,7 +127,7 @@
     "Settings/C27EnableControl.h": "712138d4e4d03f6710228b1654dc5939f7ee2692809cb6a3eb79741252c93a99",
     "Settings/C27EnableControl.m": "9a6fe727d3df2c92fd3cb7a4cf5499b6232c60f7d268f40ececbb8045d799110",
     "Settings/C27FourSettings.plist": "d2cdbe5bb992358f38ee58a518e855c8a8fc29efe71ea94ada7d8fe042023dfc",
-    "Settings/C27SettingsBridge.m": "35f7be1d9049170eabfec83463387f3af9a6271d5789e69827771bb3213bc617",
+    "Settings/C27SettingsBridge.m": "6c5e391f8fca913748d5aad7ea0fa102f28370e66806cf61b2505023fb173ba0",
     "Tweak.m": "3e3d6fbc07b5c053a6d1099c350e174734e41f53a166cb0d1728629ca13b65f8",
     "Vendor/baseline-arm64.deb": "7968755fa82cc144c15c7b26253a44080439f24c37b9ae2eee1767b0443f6504",
     "Vendor/baseline-arm64e.deb": "200611c76e39a25f8a5c925e9f7161f1af02c507411966b1563d8aa4e8861b7f",
@@ -139,7 +139,7 @@
     "tools/macho_layout.py": "a0cb96f31b5b4d191b1854183bb96d05f438e206105cd4efe47131b2fe75b0e4",
     "tools/package.py": "bec3603987012be61f5f09eb19490e4bef7cea3d35defc3605fdb077f8fd867f",
     "tools/patch_macho_c27.py": "b5bf6f6ac04c8ada4d39b2139782674fb1667d038f162fd91b64ed342ba322bf",
-    "tools/prepare_core.py": "2e0b355b677e415e08405df9dd2e495700cab210c8ecc71bebf08b22fb820f81",
+    "tools/prepare_core.py": "2ba27da0f726943043e96905b331a811bd7d99a659f8d41c8898e49ff6d10d81",
     "tools/render_27_glyphs.m": "76d93445da8b89f8ed9f718cb20f22407783ca63185215351a4d1a2b743924be",
     "tools/retained_modules.py": "c856aab83da580d23ba6d7814c9ef47fd892244b6b6411c96b511be37848853a",
     "tools/sileo_icon.py": "808630fd4f72fa2334659fba90552663805dc024b8a9ef962a2d04f78a734612",
@@ -168,6 +168,6 @@
     "tools/test_slider_ownership.py": "36fa45b50895b675b77bf84eb96cb2b1d04bc51aac63a5a134d9637631511df5",
     "tools/test_slider_transition.py": "ab32fe8a8feeef9588808c51a17a0ac80abe6d8ad5e2f8111c1443f078feccdf",
     "tools/test_transition_raster.py": "f09c23352c6657674a95cecb59ccedfff315e821b68f402cf91568f91d56d29c",
-    "tools/verify_delivery.py": "7b8acde9251b588a8c8cfbab3962bb81952d1a99f711982620b6f988b7ab9234"
+    "tools/verify_delivery.py": "2fd4ec1e9af183f7c986543e5ddb096d75a5d10312ccbe8c6d4a9bb8f1b9510e"
   }
 }

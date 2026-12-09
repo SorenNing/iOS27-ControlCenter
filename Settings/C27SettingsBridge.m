@@ -139,9 +139,14 @@ static id C27NativeSpecifiers(id host,SEL command) {
         BOOL hasGroup=[result indexOfObjectIdenticalTo:state.group]!=NSNotFound;
         BOOL hasToggle=[result indexOfObjectIdenticalTo:state.toggle]!=NSNotFound;
         if(hasGroup!=hasToggle){[result removeObjectIdenticalTo:state.group];[result removeObjectIdenticalTo:state.toggle];hasGroup=hasToggle=NO;}
-        if(!hasGroup){
-            [result insertObject:state.toggle atIndex:0];
-            [result insertObject:state.group atIndex:0];
+        if(!hasToggle){
+            if(result.count>0 && C27NativeCellType(result[0])==0){
+                if(hasGroup)[result removeObjectIdenticalTo:state.group];
+                [result insertObject:state.toggle atIndex:1];
+            }else if(!hasGroup){
+                [result insertObject:state.toggle atIndex:0];
+                [result insertObject:state.group atIndex:0];
+            }
         }
         Ivar ivar=class_getInstanceVariable(gHostClass,"_specifiers");
         // Preserve the original mutable array and its native bridge cache marker.

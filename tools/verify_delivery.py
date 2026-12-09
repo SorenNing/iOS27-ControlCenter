@@ -183,6 +183,9 @@ def verify():
                 out = Path(temporary) / f"{arch}-{index:02d}-{Path(name).name}"
                 out.write_bytes(content)
                 subprocess.run(["codesign", "--verify", "--strict", "--verbose=2", str(out)], check=True)
+                if name.startswith(plugins_dir):
+                    otool_out = subprocess.run(["otool", "-L", str(out)], check=True, capture_output=True, text=True).stdout
+                    assert ".jbroot" not in otool_out, f"Relocated plugin still references .jbroot: {name}\n{otool_out}"
                 if name == helper:
                     entitlements = subprocess.run(["codesign", "-d", "--entitlements", ":-", str(out)], check=True, capture_output=True).stdout
                     actual = plistlib.loads(entitlements)

@@ -59,6 +59,7 @@ static inline CALayer *C27CreateGaussianBackdrop(void) {
         if (!filter) return nil;
         [filter setValue:@12.0 forKey:@"inputRadius"];
         [filter setValue:@YES forKey:@"inputNormalizeEdges"];
+        [filter setValue:@"low" forKey:@"inputQuality"];
         CALayer *layer=[[layerClass alloc] init];
         if (!layer || ![layer respondsToSelector:NSSelectorFromString(@"setScale:")] ||
             ![layer respondsToSelector:NSSelectorFromString(@"setWindowServerAware:")]) return nil;
@@ -78,6 +79,8 @@ static inline CALayer *C27CreateGaussianBackdrop(void) {
         layer.opaque=NO;
         layer.backgroundColor=nil;
         layer.masksToBounds=YES;
+        layer.allowsEdgeAntialiasing=NO;
+        layer.allowsGroupOpacity=NO;
         layer.cornerCurve=kCACornerCurveCircular;
         layer.hidden=YES;
         C27SetGaussianBackdropEnabled(layer,NO);

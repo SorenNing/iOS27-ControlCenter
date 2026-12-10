@@ -27,6 +27,8 @@ API_AVAILABLE(ios(13.0))
 @property(nonatomic) BOOL glassContinuousCorners;
 /** Optional Z-plane-isolated backdrop group name for non-overlapping Light plates. */
 @property(nonatomic, copy, nullable) NSString *glassBackdropGroupName;
+/** Suspend underlying backdrop capture when off-screen or occluded by an expanded card. */
+@property(nonatomic) BOOL glassBackdropSuspended;
 - (void)followTransitionBounds:(CGRect)bounds radius:(CGFloat)radius;
 - (void)endTransitionGeometry;
 /** Native slider geometry is mirrored in the source addAnimation transaction.

@@ -107,7 +107,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         0,C27BodyInset,source,&supported);
     if (!supported) return NO;
 
-    BOOL radiusTransition = capsuleRadius ||
+    BOOL radiusTransition = capsuleRadius || _radiusChangedInTransition ||
         C27SliderAnimationContainsPath(animation, @"cornerRadius") ||
         (_installedRaster && fabs(_installedSpec.radius - _desiredSpec.radius) > 1.5);
 
@@ -164,7 +164,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         // cannot match the live curvature. Swap smoothly to the 120Hz lockstep
         // top/bottom-masked _transitionRimLayer so edges never flash or ghost.
         if (radiusTransition) {
-            [self c27SetTransitionRimActive:YES animated:YES];
+            [self c27SetTransitionRimActive:YES animated:NO];
         }
         [CATransaction commit];
         installed=YES;
@@ -197,6 +197,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     if (!_nativeClockKeys.count) {
         [_nativeClockSublayers removeAllObjects];
         if (!_followingTransition) {
+            _radiusChangedInTransition = NO;
             [self c27SetTransitionRimActive:NO animated:YES];
         }
     }

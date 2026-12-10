@@ -66,7 +66,7 @@ static void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
  C27GlassSpec _desiredSpec,_installedSpec;
  NSMutableSet<NSString *> *_nativeClockKeys;
  NSHashTable<CALayer *> *_nativeClockSublayers;
- BOOL _transitionRimActive, _followingTransition;
+ BOOL _transitionRimActive, _followingTransition, _radiusChangedInTransition;
 }
 @property(nonatomic,strong) CALayer *layer;
 @property(nonatomic,strong) NSObject *window;

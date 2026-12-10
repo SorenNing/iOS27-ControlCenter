@@ -210,6 +210,11 @@ static void C27MediaClockDetachForBinding(C27GlassBinding *binding);
 static BOOL C27MediaClockIsActive(C27GlassBinding *binding);
 static BOOL C27GlassShellIsScrolling(id shell);
 static void C27GlassRefreshSingleModule(id shell, id module);
+static BOOL c27CollapsingExpanded;
+static BOOL c27SuspendBackgroundDuringExpand;
+static CGFloat c27LastScrollSuspendY = CGFLOAT_MAX;
+static NSUInteger c27ExpandSuspendEpoch;
+static void C27GlassUpdateBackdropSuspension(id shell);
 // Pause/resume underlying CABackdropLayer on masked-out native MTMaterialView /
 // UIVisualEffectView surfaces so backboardd skips ~22+ dead blur passes/frame
 // while the layer is already hidden behind a zero-bounds mask. Strictly reversible.
@@ -1118,6 +1123,56 @@ static void C27GlassDetachGroupForModule(id module) {
     }
 }
 
+// Suspend CABackdropLayer / gaussian blur capture on off-screen paging cards
+// and on background grid cards occluded behind an expanded module, so backboardd
+// never runs 20-35 invisible full-screen blur passes per frame.
+static void C27GlassUpdateBackdropSuspension(id shell) {
+    if (!NSThread.isMainThread || !shell || !bindings.count) return;
+    UIScrollView *scroll = C27GlassIvar(shell, "_scrollView");
+    BOOL hasScroll = [scroll isKindOfClass:UIScrollView.class] && scroll.bounds.size.height > 10.0;
+    CGRect vis = CGRectZero;
+    if (hasScroll) {
+        vis = CGRectInset((CGRect){scroll.contentOffset, scroll.bounds.size}, -24.0, -120.0);
+        c27LastScrollSuspendY = scroll.contentOffset.y;
+    }
+    UIView *exp = C27GlassIvar(shell, "_expandedModule");
+    UIView *expContent = [exp isKindOfClass:UIView.class] ? C27FiveObject(exp, sel_registerName("contentView")) : nil;
+    UIView *expContainer = C27GlassIvar(shell, "_expandedContainer");
+    BOOL suspendOccluded = c27SuspendBackgroundDuringExpand && !c27CollapsingExpanded &&
+                           !finishingCollapse && [exp isKindOfClass:UIView.class];
+    for (C27GlassBinding *b in bindings.allObjects) {
+        UIView *a = b.anchor;
+        C27GlassView *g = b.glass;
+        if (!a || !g) continue;
+        if (b.panelHost) {
+            g.glassBackdropSuspended = NO;
+            continue;
+        }
+        BOOL inExpanded = NO;
+        if (exp) {
+            inExpanded = (b.module == exp || b.module == expContent ||
+                          [a isDescendantOfView:exp] ||
+                          ([expContent isKindOfClass:UIView.class] && [a isDescendantOfView:expContent]) ||
+                          ([expContainer isKindOfClass:UIView.class] && [a isDescendantOfView:expContainer]));
+        }
+        if (inExpanded) {
+            g.glassBackdropSuspended = NO;
+            continue;
+        }
+        if (suspendOccluded && (!hasScroll || [a isDescendantOfView:scroll])) {
+            g.glassBackdropSuspended = YES;
+            continue;
+        }
+        if (hasScroll && [a isDescendantOfView:scroll]) {
+            CGRect frameInScroll = [a convertRect:a.bounds toView:scroll];
+            BOOL offscreen = !CGRectIsEmpty(frameInScroll) && !CGRectIntersectsRect(vis, frameInScroll);
+            g.glassBackdropSuspended = offscreen;
+        } else {
+            g.glassBackdropSuspended = NO;
+        }
+    }
+}
+
 void C27GlassRefreshModules(id shell) {
     if (!NSThread.isMainThread || !shell || shell!=C27FiveLiveShell() || refreshing) return;
     id list=C27FiveObject(shell,sel_registerName("moduleViews"));
@@ -1202,6 +1257,7 @@ void C27GlassRefreshModules(id shell) {
             }
             C27GlassDetach(b);
         }
+        C27GlassUpdateBackdropSuspension(shell);
     } @finally {
         c27RefreshSnapshotActive=NO;
         c27RefreshExpanded=c27RefreshDrag=c27RefreshResize=c27RefreshResizeFinish=nil;
@@ -1213,6 +1269,10 @@ void C27GlassEndPresentation(void) {
     C27MediaStop();
     C27SliderStopObserving();
     c27RefreshCoalesceGen++;
+    c27ExpandSuspendEpoch++;
+    c27CollapsingExpanded=NO;
+    c27SuspendBackgroundDuringExpand=NO;
+    c27LastScrollSuspendY=CGFLOAT_MAX;
     pendingCoalesced=NO;
     // Called before native dismiss cleanup. Defer detach one main-queue turn;
     // if a new presentation already began, keep the same live bindings.
@@ -1388,6 +1448,7 @@ static void C27GlassRefreshSingleModule(id shell, id module) {
                 C27GlassApplyVisibility(b);
             }
         }
+        C27GlassUpdateBackdropSuspension(shell);
     } @finally {
         c27RefreshSnapshotActive=NO;
         c27RefreshExpanded=c27RefreshDrag=c27RefreshResize=c27RefreshResizeFinish=nil;
@@ -1398,6 +1459,7 @@ static void C27GlassRefreshSingleModule(id shell, id module) {
 static IMP relayoutOriginal, expandOriginal, collapseOriginal, finishOriginal;
 static IMP editingOriginal, resizeChangedOriginal, resizeFinishOriginal;
 static IMP dragFinishOriginal, dragPressOriginal;
+static IMP scrollDidScrollOriginal, scrollDidEndDecelOriginal, scrollDidEndDragOriginal;
 static IMP moduleSizeOriginal, moduleResizeContentOriginal;
 static IMP bgHolderLayoutOriginal, roundBtnSelectedOriginal;
 static void C27GlassBgHolderLayout(UIView *view,SEL cmd) {
@@ -1422,6 +1484,9 @@ extern void C27ExpInstallHearingHooksIfNeeded(void);
 
 static void C27GlassExpand(id shell,SEL cmd,id module) {
     // Arm before native setters execute inside the still-uncommitted animator.
+    c27CollapsingExpanded = NO;
+    c27SuspendBackgroundDuringExpand = NO;
+    const NSUInteger expandEpoch = ++c27ExpandSuspendEpoch;
     C27GlassDetachGroupForModule(module);
     C27SliderBeginShellTransition(shell,module);
     UIView *expContent = C27FiveObject(module, sel_registerName("contentView"));
@@ -1429,6 +1494,18 @@ static void C27GlassExpand(id shell,SEL cmd,id module) {
     if (expandOriginal) ((void(*)(id,SEL,id))expandOriginal)(shell,cmd,module);
     C27ExpInstallHearingHooksIfNeeded();
     C27GlassRefreshSingleModule(shell, module);
+    // After the background fade-out animation settles (~220ms), suspend GPU
+    // backdrop capture on occluded grid cards behind the expanded card.
+    const NSUInteger suspendGen = C27FivePresentationGeneration();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 220 * NSEC_PER_MSEC),
+                   dispatch_get_main_queue(), ^{
+        if (expandEpoch != c27ExpandSuspendEpoch || c27CollapsingExpanded) return;
+        if (suspendGen != C27FivePresentationGeneration()) return;
+        id live = C27FiveLiveShell();
+        if (!live || !C27GlassIvar(live, "_expandedModule")) return;
+        c27SuspendBackgroundDuringExpand = YES;
+        C27GlassUpdateBackdropSuspension(live);
+    });
     // Only schedule delayed Hearing card rescans when expanding non-slider/non-media
     // modules (Hearing lazily constructs HACCShortcutViewController after expand).
     if (!C27GlassIs(expContent, "C27BrightnessView") &&
@@ -1665,10 +1742,14 @@ static void C27MediaStop(void) {
 }
 @end
 static void C27GlassCollapse(id shell,SEL cmd) {
-    C27SliderBeginShellTransition(shell,C27GlassIvar(shell,"_expandedModule"));
+    c27CollapsingExpanded = YES;
+    c27SuspendBackgroundDuringExpand = NO;
+    c27ExpandSuspendEpoch++;
+    C27GlassUpdateBackdropSuspension(shell);
+    id collapsingModule = C27GlassIvar(shell, "_expandedModule");
+    C27SliderBeginShellTransition(shell, collapsingModule);
     if (shell==C27FiveLiveShell() && !C27MediaLink) {
-        id module=C27GlassIvar(shell,"_expandedModule");
-        UIView *media=C27FiveObject(module,sel_registerName("contentView"));
+        UIView *media=C27FiveObject(collapsingModule,sel_registerName("contentView"));
         if (C27GlassIs(media,"C27NowPlayingView")) {
             C27MediaClockAttach(media);
             C27MediaClosing=media;
@@ -1676,14 +1757,20 @@ static void C27GlassCollapse(id shell,SEL cmd) {
             C27MediaDeadline=CACurrentMediaTime()+3.0;
             C27MediaFinishing=NO; C27MediaSettledFrames=0;
             C27MediaLink=[CADisplayLink displayLinkWithTarget:[C27MediaFrameObserver new] selector:@selector(tick:)];
+            if (@available(iOS 15.0, *)) {
+                C27MediaLink.preferredFrameRateRange = CAFrameRateRangeMake(80, 120, 120);
+            }
             [C27MediaLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
         }
     }
     if (collapseOriginal) ((void(*)(id,SEL))collapseOriginal)(shell,cmd);
-    C27GlassRefreshLive();
+    if (collapsingModule) C27GlassRefreshSingleModule(shell, collapsingModule);
+    else C27GlassRefreshLive();
 }
 static void C27GlassFinish(id shell,SEL cmd,id module,BOOL animated) {
     NSUInteger gen=C27FivePresentationGeneration();
+    c27CollapsingExpanded = NO;
+    c27SuspendBackgroundDuringExpand = NO;
     if (finishOriginal) ((void(*)(id,SEL,id,BOOL))finishOriginal)(shell,cmd,module,animated);
     if (shell!=C27FiveLiveShell() || gen!=C27FivePresentationGeneration()) return;
     UIView *content=C27FiveObject(module,sel_registerName("contentView"));
@@ -1707,7 +1794,9 @@ static void C27GlassEditing(id shell,SEL cmd,BOOL value) {
 }
 static void C27GlassResizeChanged(id shell,SEL cmd,id pan) {
     if (resizeChangedOriginal) ((void(*)(id,SEL,id))resizeChangedOriginal)(shell,cmd,pan);
-    C27GlassRefreshModules(shell);
+    id resizeView = C27GlassIvar(shell, "_resizeView");
+    if (resizeView) C27GlassRefreshSingleModule(shell, resizeView);
+    else C27GlassRefreshModules(shell);
 }
 static void C27GlassResizeFinished(id shell,SEL cmd) {
     if (resizeFinishOriginal) ((void(*)(id,SEL))resizeFinishOriginal)(shell,cmd);
@@ -1719,9 +1808,26 @@ static void C27GlassDragFinished(id shell,SEL cmd,id module,BOOL cancelled) {
 }
 static void C27GlassDragPress(id shell,SEL cmd,id module) {
     C27GlassDetachGroupForModule(module);
-    C27GlassRefreshModules(shell);
     if (dragPressOriginal) ((void(*)(id,SEL,id))dragPressOriginal)(shell,cmd,module);
-    C27GlassRefreshModules(shell);
+    if (module) C27GlassRefreshSingleModule(shell, module);
+    else C27GlassRefreshModules(shell);
+}
+static void C27GlassScrollDidScroll(id shell,SEL cmd,UIScrollView *scrollView) {
+    if (scrollDidScrollOriginal) ((void(*)(id,SEL,id))scrollDidScrollOriginal)(shell,cmd,scrollView);
+    if (!NSThread.isMainThread || shell != C27FiveLiveShell() || ![scrollView isKindOfClass:UIScrollView.class]) return;
+    if (fabs(scrollView.contentOffset.y - c27LastScrollSuspendY) >= 40.0) {
+        C27GlassUpdateBackdropSuspension(shell);
+    }
+}
+static void C27GlassScrollDidEndDecel(id shell,SEL cmd,UIScrollView *scrollView) {
+    if (scrollDidEndDecelOriginal) ((void(*)(id,SEL,id))scrollDidEndDecelOriginal)(shell,cmd,scrollView);
+    if (!NSThread.isMainThread || shell != C27FiveLiveShell()) return;
+    C27GlassUpdateBackdropSuspension(shell);
+}
+static void C27GlassScrollDidEndDrag(id shell,SEL cmd,UIScrollView *scrollView,BOOL decelerate) {
+    if (scrollDidEndDragOriginal) ((void(*)(id,SEL,id,BOOL))scrollDidEndDragOriginal)(shell,cmd,scrollView,decelerate);
+    if (!NSThread.isMainThread || shell != C27FiveLiveShell()) return;
+    if (!decelerate) C27GlassUpdateBackdropSuspension(shell);
 }
 static void C27GlassModuleSize(id view,SEL cmd,long long size) {
     if (moduleSizeOriginal) ((void(*)(id,SEL,long long))moduleSizeOriginal)(view,cmd,size);
@@ -1760,7 +1866,7 @@ void C27GlassInstall(void) {
 #undef C27_PAIR
     _Static_assert(sizeof(hooks)/sizeof(*hooks)==sizeof(targets)/sizeof(*targets),"host/hook mismatch");
     Class shell=objc_getClass("C27Shell");
-    static BOOL shellInstalled[9];
+    static BOOL shellInstalled[12];
     const struct {const char *name; IMP hook; IMP *original; NSArray *types;} lifecycle[]={
         {"relayoutExpandedModule",(IMP)C27GlassRelayout,&relayoutOriginal,@[]},
         {"expandModuleView:",(IMP)C27GlassExpand,&expandOriginal,@[@"@"]},
@@ -1770,7 +1876,10 @@ void C27GlassInstall(void) {
         {"_resizeChanged:",(IMP)C27GlassResizeChanged,&resizeChangedOriginal,@[@"@"]},
         {"_finishResize",(IMP)C27GlassResizeFinished,&resizeFinishOriginal,@[]},
         {"_dragModuleEnded:cancelled:",(IMP)C27GlassDragFinished,&dragFinishOriginal,@[@"@",@"B"]},
-        {"handleModuleDragPress:",(IMP)C27GlassDragPress,&dragPressOriginal,@[@"@"]}
+        {"handleModuleDragPress:",(IMP)C27GlassDragPress,&dragPressOriginal,@[@"@"]},
+        {"scrollViewDidScroll:",(IMP)C27GlassScrollDidScroll,&scrollDidScrollOriginal,@[@"@"]},
+        {"scrollViewDidEndDecelerating:",(IMP)C27GlassScrollDidEndDecel,&scrollDidEndDecelOriginal,@[@"@"]},
+        {"scrollViewDidEndDragging:willDecelerate:",(IMP)C27GlassScrollDidEndDrag,&scrollDidEndDragOriginal,@[@"@",@"B"]}
     };
     for (NSUInteger i=0;i<sizeof(lifecycle)/sizeof(*lifecycle);i++) {
         if (shellInstalled[i]) continue;

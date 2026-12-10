@@ -137,7 +137,7 @@
     "tools/fixtures/controlcenter-settings-17.2.1-abi.json": "0c8e8e1e839f52a103eacc3c0fe0b4bb2c1fc7df70dc0a615832399c89b50b0e",
     "tools/import_27_assets.py": "9e359c77c443fa35450b0c471ce2942f83ba8c6314944cb85f97e57a6cf0bfd3",
     "tools/macho_layout.py": "a0cb96f31b5b4d191b1854183bb96d05f438e206105cd4efe47131b2fe75b0e4",
-    "tools/package.py": "99a5a3c57be25ee9a74ae2d9fc1391249fb90d5a9c3790e036fc84ce3fb38882",
+    "tools/package.py": "11b6aa79bc66b79fbacdea08965fffc68c8173e83b4a2799c1051613ebcaf8fa",
     "tools/patch_macho_c27.py": "b5bf6f6ac04c8ada4d39b2139782674fb1667d038f162fd91b64ed342ba322bf",
     "tools/prepare_core.py": "9a0da5c31aca46fa6b521819e817659e20afc410b0dfbb34b49865cf60f768bc",
     "tools/render_27_glyphs.m": "76d93445da8b89f8ed9f718cb20f22407783ca63185215351a4d1a2b743924be",

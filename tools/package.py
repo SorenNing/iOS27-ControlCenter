@@ -460,14 +460,25 @@ def main():
             assert not is_non_chinese_lproj(name), f"Non-Chinese lproj leaked: {name}"
             if info.isfile() and content:
                 if is_macho(content):
-                    ncmds = struct.unpack_from("<I", content, 16)[0]
-                    pos, cs_off = 32, len(content)
-                    for _ in range(ncmds):
-                        cmd, cmdsize = struct.unpack_from("<II", content, pos)
-                        if cmd == 0x1D:
-                            cs_off = struct.unpack_from("<I", content, pos + 8)[0]
-                        pos += cmdsize
-                    assert not FORBIDDEN_C18_RE.findall(content[:cs_off]), f"Forbidden C18 in Mach-O {name}"
+                    head = content[:4]
+                    if head == b"\xcf\xfa\xed\xfe":
+                        slices = [content]
+                    else:
+                        endian = ">" if head == b"\xca\xfe\xba\xbe" else "<"
+                        nfat = struct.unpack_from(endian + "I", content, 4)[0]
+                        slices = []
+                        for si in range(nfat):
+                            _, _, off, sz, _ = struct.unpack_from(endian + "IIIII", content, 8 + si * 20)
+                            slices.append(content[off:off + sz])
+                    for sl in slices:
+                        ncmds = struct.unpack_from("<I", sl, 16)[0]
+                        pos, cs_off = 32, len(sl)
+                        for _ in range(ncmds):
+                            cmd, cmdsize = struct.unpack_from("<II", sl, pos)
+                            if cmd == 0x1D:
+                                cs_off = struct.unpack_from("<I", sl, pos + 8)[0]
+                            pos += cmdsize
+                        assert not FORBIDDEN_C18_RE.findall(sl[:cs_off]), f"Forbidden C18 in Mach-O {name}"
                 else:
                     assert not FORBIDDEN_C18_RE.findall(content), f"Forbidden C18 in file {name}"
 

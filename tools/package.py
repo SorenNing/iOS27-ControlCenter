@@ -23,15 +23,15 @@ from patch_macho_c27 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.16"
+VERSION = "2.0.17"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
-    "极简流畅版 iOS 27.3 液态玻璃控制中心（路线 A 纯 GPU 实时圆角重构）：彻底放弃静态九宫格位图与过渡硬切，"
-    "采用全原生 120Hz CoreAnimation 实时圆角单遮罩顶底柔光与暗边彻底消除音乐/音量/亮度展开收起边缘闪烁与方角虚影；"
-    "移除每卡冗余第二层独立模糊并暂停滑动期全树扫描实现 120Hz 顺滑降温；"
-    "优化所有模块长按展开响应至 ~0.22s 并仅局部刷新展开模块；停止给专注模式月亮按钮叠双层玻璃根治收起闪烁。"
+    "极简流畅版 iOS 27.3 液态玻璃控制中心：完整保留 2.0.15 SDF 液态玻璃边缘质感与光影，"
+    "升级过渡期间双层顶底辉光、纯侧边暗轮廓与动态同步投影彻底消除音乐/滑块边缘闪烁与白条底黑边；"
+    "同平面共享高斯模糊组、透明自动暂停抓屏与滚动防全树扫描大幅降发热并保持 120Hz 流畅；"
+    "优化长按展开响应速度并移除专注模式月亮双层叠影。"
 )
 POSTINST_SCRIPT = (
     b"#!/bin/sh\n"

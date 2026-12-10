@@ -304,6 +304,7 @@ static void C27GlassApplyVisibility(C27GlassBinding *b) {
             [b.glass.layer removeAnimationForKey:@"c27.native.opacity"];
             b.nativeOpacityAnimation=nil;
         }
+        [b.glass c27SyncBackdropActive];
         return;
     }
     UIView *roundButton=a.superview;
@@ -318,6 +319,7 @@ static void C27GlassApplyVisibility(C27GlassBinding *b) {
             [b.glass.layer removeAnimationForKey:@"c27.native.opacity"];
             b.nativeOpacityAnimation=nil;
         }
+        [b.glass c27SyncBackdropActive];
         return;
     }
     if (b.sliderTrack) {
@@ -331,6 +333,7 @@ static void C27GlassApplyVisibility(C27GlassBinding *b) {
             [b.glass.layer removeAnimationForKey:@"c27.native.opacity"];
             b.nativeOpacityAnimation=nil;
         }
+        [b.glass c27SyncBackdropActive];
         return;
     }
     BOOL desiredHidden=a.hidden || !b.glass.ready;
@@ -346,6 +349,7 @@ static void C27GlassApplyVisibility(C27GlassBinding *b) {
         [b.glass.layer removeAnimationForKey:@"c27.native.opacity"];
         b.nativeOpacityAnimation=nil;
     }
+    [b.glass c27SyncBackdropActive];
 }
 @implementation C27GlassBinding
 - (void)dealloc {
@@ -888,9 +892,7 @@ static void C27GlassWalk(UIView *view, UIView *scope, BOOL slider,
                         NSMutableSet<UIView *> *seen, NSUInteger depth, NSUInteger *budget) {
     if (!view || depth>32 || !*budget || [view isKindOfClass:C27GlassView.class] ||
         !C27GlassVisibleInModule(view,scope)) return;
-    // Focus moon button sits inside C27FocusView's glass platter; never stack a
-    // second glass plate on C27FocusButton (prevents collapse double-brightness flash).
-    if (C27GlassIs(view, "C27FocusButton")) return;
+    if (C27GlassIs(view,"C27FocusButton")) return;
     --*budget;
     // Options visitor already owns these plates (or reserved selected native
     // materials). Do not descend again and create a second nested plate.
@@ -1235,18 +1237,18 @@ static void C27GlassQueueRefresh(void) {
         if (shell && generation==C27FivePresentationGeneration()) C27GlassRefreshModules(shell);
     });
 }
+// Coalesce high-frequency layoutSubviews / async raster readiness callbacks
+// (e.g. screen-recording badge pulse, uptime 1s ticks, 25 cold mounts) so
+// full Control Center hierarchy walks never run back-to-back on every frame.
 static BOOL C27GlassShellIsScrolling(id shell) {
     if (!shell) return NO;
-    id scrollObj = C27GlassIvar(shell, "_scroll");
-    if (![scrollObj isKindOfClass:UIScrollView.class]) return NO;
-    UIScrollView *sv = (UIScrollView *)scrollObj;
-    return sv.tracking || sv.dragging || sv.decelerating;
+    UIScrollView *scroll = C27GlassIvar(shell, "_scrollView");
+    if (![scroll isKindOfClass:UIScrollView.class]) return NO;
+    return scroll.dragging || scroll.decelerating || scroll.tracking;
 }
-
-// Coalesce high-frequency layoutSubviews callbacks and pause full-tree walks
-// while the user is actively scrolling Control Center pages (120Hz smooth scroll).
 static void C27GlassQueueCoalescedRefresh(void) {
     if (!NSThread.isMainThread || pending || pendingCoalesced || refreshing || !C27FiveIsPresented()) return;
+    if (C27GlassShellIsScrolling(C27FiveLiveShell())) return;
     pendingCoalesced=YES;
     const NSUInteger generation=C27FivePresentationGeneration();
     const NSUInteger coalesceGen=c27RefreshCoalesceGen;
@@ -1304,9 +1306,6 @@ static void c27Layout2(id view,SEL cmd) {
     if (c27Original2) ((void(*)(id,SEL))c27Original2)(view,cmd);
     if (!NSThread.isMainThread) return;
     C27PillApplyNowPlayingRadius(view);
-    UIView *anchor=C27GlassIvar(view,"_material");
-    C27GlassBinding *existing=anchor ? objc_getAssociatedObject(anchor,&bindingKey) : nil;
-    if (existing && C27MediaClockIsActive(existing)) return;
     UIView *root=C27GlassIvar(C27FiveLiveShell(),"_root");
     if (!root || ![view isDescendantOfView:root]) return;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
@@ -1346,6 +1345,56 @@ static void C27GlassRefreshLive(void) {
     id shell=C27FiveLiveShell();
     if (shell) C27GlassRefreshModules(shell);
 }
+static void C27GlassRefreshSingleModule(id shell, id module) {
+    if (!NSThread.isMainThread || !shell || shell!=C27FiveLiveShell() || refreshing) return;
+    UIView *wrapper=[module isKindOfClass:UIView.class] ? (UIView *)module : nil;
+    UIView *shellRoot=C27GlassIvar(shell,"_root");
+    if (!wrapper || !shellRoot) { C27GlassRefreshModules(shell); return; }
+    UIView *expContainer=C27GlassIvar(shell,"_expandedContainer");
+    if (![wrapper isDescendantOfView:shellRoot] &&
+        !(expContainer && [wrapper isDescendantOfView:expContainer])) {
+        C27GlassRefreshModules(shell);
+        return;
+    }
+    refreshing=YES;
+    [CATransaction begin]; [CATransaction setDisableActions:YES];
+    @try {
+        NSMutableSet<UIView *> *seen=[NSMutableSet set];
+        id expanded=C27GlassIvar(shell,"_expandedModule");
+        c27RefreshExpanded=[expanded isKindOfClass:UIView.class] ? expanded : wrapper;
+        c27RefreshDrag=c27RefreshResize=c27RefreshResizeFinish=nil;
+        c27RefreshSnapshotActive=YES;
+        UIView *content=C27FiveObject(wrapper,sel_registerName("contentView"));
+        if (C27GlassIs(content,"C27NowPlayingView")) {
+            if ([content isDescendantOfView:shellRoot]) C27GlassBindMedia(content,seen);
+        } else if (!C27GlassVisitUptime(wrapper,content,seen)) {
+            NSUInteger budget=4096;
+            if ([wrapper isDescendantOfView:shellRoot]) C27GlassWalk(wrapper,wrapper,NO,seen,0,&budget);
+            if ([content isKindOfClass:UIView.class] && content.window &&
+                [content isDescendantOfView:shellRoot] && ![content isDescendantOfView:wrapper]) {
+                NSUInteger expandedBudget=2048;
+                C27GlassWalk(content,content,NO,seen,0,&expandedBudget);
+            }
+        }
+        if (expContainer && expContainer.subviews.count > 0) {
+            if (!C27GlassScanHearingInRoot(expContainer, NO, seen)) {
+                C27GlassScanHearingInRoot(wrapper, NO, seen);
+            }
+        }
+        for (C27GlassBinding *b in bindings.allObjects) {
+            if (!b.anchor) { C27GlassDetach(b); continue; }
+            if ([seen containsObject:b.anchor]) continue;
+            if (b.anchor.superview && b.shellRoot==shellRoot && b.module) {
+                C27GlassApplyVisibility(b);
+            }
+        }
+    } @finally {
+        c27RefreshSnapshotActive=NO;
+        c27RefreshExpanded=c27RefreshDrag=c27RefreshResize=c27RefreshResizeFinish=nil;
+        [CATransaction commit];
+        refreshing=NO;
+    }
+}
 static IMP relayoutOriginal, expandOriginal, collapseOriginal, finishOriginal;
 static IMP editingOriginal, resizeChangedOriginal, resizeFinishOriginal;
 static IMP dragFinishOriginal, dragPressOriginal;
@@ -1370,52 +1419,6 @@ static void C27GlassRelayout(id shell,SEL cmd) {
     C27GlassRefreshLive();
 }
 extern void C27ExpInstallHearingHooksIfNeeded(void);
-
-// Fast targeted refresh for only the currently expanding module and expanded
-// container so long-press expand never stalls on a full-tree scan of 20+ modules.
-static void C27GlassRefreshSingleModule(id shell, id module) {
-    if (!NSThread.isMainThread || refreshing || !shell || !C27FiveIsPresented()) return;
-    if (![module isKindOfClass:UIView.class]) {
-        C27GlassRefreshModules(shell);
-        return;
-    }
-    UIView *shellRoot = C27GlassIvar(shell, "_root");
-    if (!shellRoot) return;
-    refreshing = YES;
-    [CATransaction begin]; [CATransaction setDisableActions:YES];
-    @try {
-        UIView *wrapper = (UIView *)module;
-        UIView *expContainer = C27GlassIvar(shell, "_expandedContainer");
-        NSMutableSet<UIView *> *seen = [NSMutableSet set];
-        c27RefreshExpanded = wrapper;
-        c27RefreshDrag = C27GlassIvar(shell, "_dragView");
-        c27RefreshResize = C27GlassIvar(shell, "_resizeView");
-        c27RefreshResizeFinish = C27GlassIvar(shell, "_resizeFinishView");
-        c27RefreshSnapshotActive = YES;
-        UIView *content = C27FiveObject(wrapper, sel_registerName("contentView"));
-        if (C27GlassIs(content, "C27NowPlayingView")) {
-            if ([content isDescendantOfView:shellRoot]) C27GlassBindMedia(content, seen);
-        } else {
-            NSUInteger budget = 2048;
-            if ([wrapper isDescendantOfView:shellRoot]) C27GlassWalk(wrapper, wrapper, NO, seen, 0, &budget);
-            if ([content isKindOfClass:UIView.class] && content.window &&
-                [content isDescendantOfView:shellRoot] && ![content isDescendantOfView:wrapper]) {
-                NSUInteger expandedBudget = 2048;
-                C27GlassWalk(content, content, NO, seen, 0, &expandedBudget);
-            }
-        }
-        if (expContainer && expContainer.subviews.count > 0) {
-            if (!C27GlassScanHearingInRoot(expContainer, NO, seen)) {
-                C27GlassScanHearingInRoot(wrapper, NO, seen);
-            }
-        }
-    } @finally {
-        c27RefreshSnapshotActive = NO;
-        c27RefreshExpanded = c27RefreshDrag = c27RefreshResize = c27RefreshResizeFinish = nil;
-        [CATransaction commit];
-        refreshing = NO;
-    }
-}
 
 static void C27GlassExpand(id shell,SEL cmd,id module) {
     // Arm before native setters execute inside the still-uncommitted animator.

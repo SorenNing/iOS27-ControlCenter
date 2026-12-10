@@ -55,7 +55,6 @@ static Class gClsModView;
 static Ivar gIvShellPlus;
 static Ivar gIvShellPower;
 static Ivar gIvShellScroll;
-static Ivar gIvShellExpanded;
 static Ivar gIvPageCtrlIndicators;
 static Ivar gIvPageIndImageView;
 static Ivar gIvEditBorderInner;
@@ -170,8 +169,8 @@ static BOOL C27ExpReadVolumeLevel(id volView, float *outVal);
 static void C27ExpSyncVolumeHeader(id volView);
 static void H_VolViewSetExpanded(id self, SEL cmd, BOOL expanded);
 static void H_VolViewRefresh(id self, SEL cmd);
-static void C27ExpCancelControlHighlight(UIView *root, NSUInteger depth);
 static BOOL C27ExpShellAllowsFastExpand(id shell);
+static void C27ExpCancelControlHighlight(UIView *root, NSUInteger depth);
 static void C27ExpAttachFastExpand(UIView *moduleView);
 static NSInteger H_ModActivationStyle(id self, SEL cmd, id interaction);
 static void H_ModInstallClick(id self, SEL cmd);
@@ -218,8 +217,7 @@ static void C27ExpInitCachedMetadata(void) {
     if (gClsShell && !gIvShellPlus) {
         gIvShellPlus = C27ExpResolveObjIvar(gClsShell, "_plus");
         gIvShellPower = C27ExpResolveObjIvar(gClsShell, "_power");
-        gIvShellScroll = C27ExpResolveObjIvar(gClsShell, "_scroll");
-        gIvShellExpanded = C27ExpResolveObjIvar(gClsShell, "_expandedModule");
+        gIvShellScroll = C27ExpResolveObjIvar(gClsShell, "_scrollView");
     }
     if (gClsModView && !gIvModClickInter) {
         gIvModClickInter = C27ExpResolveObjIvar(gClsModView, "_clickInteraction");
@@ -1000,31 +998,29 @@ static void H_VolViewRefresh(id self, SEL cmd) {
     C27ExpSyncVolumeHeader(self);
 }
 
-#pragma mark - Fast Long-Press Module Expansion
-
-static void C27ExpCancelControlHighlight(UIView *root, NSUInteger depth) {
-    if (!root || depth > 6) return;
-    if ([root isKindOfClass:UIControl.class]) {
-        UIControl *ctrl = (UIControl *)root;
-        if (ctrl.highlighted) ctrl.highlighted = NO;
-    }
-    for (UIView *sub in root.subviews) {
-        C27ExpCancelControlHighlight(sub, depth + 1);
-    }
-}
+#pragma mark - Snappy Long-Press Module Expansion
 
 static BOOL C27ExpShellAllowsFastExpand(id shell) {
     if (!shell) return NO;
     if (C27FiveBool(shell, sel_registerName("isEditing"))) return NO;
-    if (C27ExpFastIvar(shell, gIvShellExpanded) != nil) return NO;
-    id scrollObj = C27ExpFastIvar(shell, gIvShellScroll);
-    if ([scrollObj isKindOfClass:UIScrollView.class]) {
-        UIScrollView *sv = (UIScrollView *)scrollObj;
-        if (sv.dragging || sv.decelerating) return NO;
-        UIGestureRecognizerState panState = sv.panGestureRecognizer.state;
-        if (panState == UIGestureRecognizerStateBegan || panState == UIGestureRecognizerStateChanged) return NO;
+    if (C27FiveBool(shell, sel_registerName("isExpanded"))) return NO;
+    if (C27FiveBool(shell, sel_registerName("isShowingControlsGallery"))) return NO;
+    UIScrollView *scroll = C27ExpFastIvar(shell, gIvShellScroll);
+    if ([scroll isKindOfClass:UIScrollView.class]) {
+        if (scroll.dragging || scroll.decelerating) return NO;
     }
     return YES;
+}
+
+static void C27ExpCancelControlHighlight(UIView *root, NSUInteger depth) {
+    if (!root || depth > 8) return;
+    if ([root isKindOfClass:UIControl.class]) {
+        UIControl *ctl = (UIControl *)root;
+        if (ctl.highlighted) ctl.highlighted = NO;
+    }
+    for (UIView *sub in root.subviews) {
+        C27ExpCancelControlHighlight(sub, depth + 1);
+    }
 }
 
 @interface C27FastExpandDelegate : NSObject <UIGestureRecognizerDelegate>
@@ -1101,12 +1097,13 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other 
 @end
 
 static void C27ExpAttachFastExpand(UIView *moduleView) {
-    if (!NSThread.isMainThread || !moduleView || !gClsModView || ![moduleView isKindOfClass:gClsModView]) return;
-    if (objc_getAssociatedObject(moduleView, &kCC27FastExpandKey)) return;
-    UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc]
-        initWithTarget:[C27FastExpandDelegate shared]
-                action:@selector(handleFastExpand:)];
-    lp.minimumPressDuration = 0.22;
+    if (!NSThread.isMainThread || !gClsModView || ![moduleView isKindOfClass:gClsModView]) return;
+    if (!C27ExpFastIvar(moduleView, gIvModClickInter)) return;
+    UILongPressGestureRecognizer *existing = objc_getAssociatedObject(moduleView, &kCC27FastExpandKey);
+    if (existing) return;
+    UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:[C27FastExpandDelegate shared]
+                                                                                   action:@selector(handleFastExpand:)];
+    lp.minimumPressDuration = 0.20;
     lp.allowableMovement = 8.0;
     lp.cancelsTouchesInView = YES;
     lp.delaysTouchesBegan = NO;
@@ -1117,7 +1114,6 @@ static void C27ExpAttachFastExpand(UIView *moduleView) {
 
 static NSInteger H_ModActivationStyle(id self, SEL cmd, id interaction) {
     (void)self; (void)cmd; (void)interaction; (void)oModActivationStyle27;
-    // Override closed-source heavy long-press (2) with default snappy style (0).
     return 0;
 }
 

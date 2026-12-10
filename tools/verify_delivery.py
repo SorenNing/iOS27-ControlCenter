@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.16 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.17 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -138,14 +138,18 @@ def verify():
                 b"C27Symbols27Install",
                 b"Symbols27",
                 b"C27IOS27ExperienceInstall",
-                b"C27FastExpandDelegate",
-                b"handleFastExpand:",
-                b"activationStyleForClickPresentationInteraction:",
-                b"c27LayoutBody:radius:continuous:dark:",
                 b"C27PageControl",
                 b"C27ExpHeaderState",
                 b"C27ExpPillState",
                 b"C27ExpResizeState",
+                b"C27FastExpandDelegate",
+                b"handleFastExpand:",
+                b"activationStyleForClickPresentationInteraction:",
+                b"c27SyncBackdropActive",
+                b"_transitionShadowLayer",
+                b"_transitionShadeLayer",
+                b"_transitionRimGroup",
+                b"_transitionInnerGlowLayer",
             ):
                 assert required in companion, f"Required token {required!r} missing from C27ConnectivityFive.dylib"
 

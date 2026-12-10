@@ -184,7 +184,7 @@ def check_runtime_hooks():
 
 
 def check_continuous_corners27():
-    """Compile and run real C99 continuous-corner SDF checks + Route A live GPU layer guards."""
+    """Compile and run real C99 continuous-corner SDF, raster cache parity, and shadow checks."""
     import os
     import subprocess
     import tempfile
@@ -193,16 +193,19 @@ def check_continuous_corners27():
     host_src = (ROOT / "C27GlassHost.m").read_text(encoding="utf-8")
     for token in (
         "C27GlassShouldUseContinuous",
+        "C27GlassContinuousRectSDF",
+        "C27GlassContinuousCornerInset",
+        "C27GlassContinuousCapRadius",
         "kCACornerCurveContinuous",
-        "kCACornerCurveCircular",
-        "_outerRimLayer",
-        "_highlightGroupLayer",
-        "_innerGlowLayer",
-        "_topHighlightLayer",
-        "_highlightMask",
+        "bezierPathWithRoundedRect:contour cornerRadius:outerR",
     ):
-        assert token in view_src, f"Missing Route A continuous corner token in C27GlassView.m: {token}"
+        assert token in view_src, f"Missing continuous corner token in C27GlassView.m: {token}"
     assert "C27GlassShouldUseContinuous(anchor.bounds.size.width,anchor.bounds.size.height,nativeRadius)" in host_src
+
+    prod_slice = view_src[
+        view_src.index("static double C27GlowProfile"):
+        view_src.index("static dispatch_queue_t C27RasterQueue")
+    ].replace("request.spec", "request->spec")
 
     harness = r'''
 #include "C27GlassMath.h"
@@ -210,6 +213,34 @@ def check_continuous_corners27():
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef int BOOL;
+#define YES 1
+#define NO 0
+static const double C27BodyInset = 2.0 / 3.0, C27EdgeMargin = 2.0, C27ShadowMargin = 17.0;
+typedef struct {
+    double width, height, radius, scale, shadowScale;
+    size_t edgeWidth, edgeHeight, shadowWidth, shadowHeight;
+    BOOL dark, continuous;
+} C27GlassSpec;
+typedef struct { C27GlassSpec spec; } C27GlassRequest;
+typedef struct { uint8_t *shade, *glow, *shadow; } C27GlassRaster;
+static BOOL C27Cancelled(C27GlassRequest *r) { (void)r; return NO; }
+static uint8_t *C27CreateRGBA(uint8_t *b, size_t w, size_t h) { (void)w; (void)h; return b; }
+''' + prod_slice + r'''
+static C27GlassSpec makeSpec(double w, double h, double r, double sc, BOOL dark, BOOL cont) {
+    C27GlassSpec s = {0};
+    s.width = w; s.height = h; s.radius = fmin(fmax(r, 0.0), fmin(w, h) * 0.5);
+    s.dark = dark; s.continuous = cont;
+    s.scale = C27GlassRasterScale(w, h, C27EdgeMargin, sc, 2048, 1024 * 1024);
+    s.shadowScale = C27GlassRasterScale(w, h, C27ShadowMargin, 2.0, 2048, 1024 * 1024);
+    s.edgeWidth = (size_t)ceil((w + 2.0 * C27EdgeMargin) * s.scale);
+    s.edgeHeight = (size_t)ceil((h + 2.0 * C27EdgeMargin) * s.scale);
+    s.shadowWidth = (size_t)ceil((w + 2.0 * C27ShadowMargin) * s.shadowScale);
+    s.shadowHeight = (size_t)ceil((h + 2.0 * C27ShadowMargin) * s.shadowScale);
+    return s;
+}
 
 int main(void) {
     /* 1. iOS 27.3 shape classification: circles/capsules -> circular; 2x2/4x2/expanded -> continuous */
@@ -243,7 +274,58 @@ int main(void) {
         C27GlassSDF gm = C27GlassContinuousRectSDF(-pts[i][1], pts[i][0], hw, hh, r);
         assert(fabs(g.distance - gm.distance) < 1e-7);
     }
-    printf("CONTINUOUS_27_CORNERS_OK routeA=live_gpu_curves checks=17\n");
+
+    /* 3. Production C27RenderEdges cached vs uncached byte-exact parity + circular diff */
+    const double cases[][3] = {
+        {158.0, 158.0, 31.6},
+        {334.0, 158.0, 31.6},
+        {320.0, 420.0, 42.0},
+    };
+    size_t totalChecked = 0;
+    for (size_t c = 0; c < 3; ++c) {
+        for (int dark = 0; dark < 2; ++dark) {
+            C27GlassSpec s = makeSpec(cases[c][0], cases[c][1], cases[c][2], 3.0, dark, YES);
+            C27GlassRequest req = {s};
+            C27GlassRaster rast = {0};
+            assert(C27RenderEdges(&req, &rast));
+            assert(C27RenderShadow(&req, &rast));
+
+            /* Brute-force uncached reference over every pixel */
+            const double phw = (s.width - 2.0 * C27BodyInset) * s.scale * 0.5;
+            const double phh = (s.height - 2.0 * C27BodyInset) * s.scale * 0.5;
+            const double pr = fmax(s.radius - C27BodyInset, 0.0) * s.scale;
+            const double cx = (C27EdgeMargin + s.width * 0.5) * s.scale;
+            const double cy = (C27EdgeMargin + s.height * 0.5) * s.scale;
+            for (size_t y = 0; y < s.edgeHeight; ++y) {
+                for (size_t x = 0; x < s.edgeWidth; ++x) {
+                    C27GlassSDF g = C27GlassContinuousRectSDF(x + 0.5 - cx, y + 0.5 - cy, phw, phh, pr);
+                    assert(isfinite(g.distance) && isfinite(g.normalX) && isfinite(g.normalY));
+                    C27EdgePixel px = C27EvaluateEdge(g, s.dark);
+                    const size_t idx = (y * s.edgeWidth + x) * 4;
+                    assert(rast.shade[idx + 3] == px.shade);
+                    assert(rast.glow[idx + 3] == px.glow);
+                }
+            }
+            totalChecked += s.edgeWidth * s.edgeHeight;
+
+            /* Negative control: continuous must genuinely differ from circular at corners */
+            C27GlassSpec sc = makeSpec(cases[c][0], cases[c][1], cases[c][2], 3.0, dark, NO);
+            C27GlassRequest reqc = {sc};
+            C27GlassRaster rastc = {0};
+            assert(C27RenderEdges(&reqc, &rastc));
+            assert(C27RenderShadow(&reqc, &rastc));
+            size_t diffGlow = 0, diffShadow = 0;
+            for (size_t i = 0; i < s.edgeWidth * s.edgeHeight; ++i)
+                if (rast.glow[i * 4 + 3] != rastc.glow[i * 4 + 3]) ++diffGlow;
+            for (size_t i = 0; i < s.shadowWidth * s.shadowHeight; ++i)
+                if (rast.shadow[i * 4 + 3] != rastc.shadow[i * 4 + 3]) ++diffShadow;
+            assert(diffGlow > 200 && diffShadow > 100);
+
+            free(rast.shade); free(rast.glow); free(rast.shadow);
+            free(rastc.shade); free(rastc.glow); free(rastc.shadow);
+        }
+    }
+    printf("CONTINUOUS_27_CORNERS_OK pixels=%zu\n", totalChecked);
     return 0;
 }
 '''

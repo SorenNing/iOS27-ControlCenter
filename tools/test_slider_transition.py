@@ -175,8 +175,10 @@ PREFIX = r'''
 @property(nonatomic) NSUInteger follows, ends, readyChanges;
 - (void)followTransitionBounds:(CGRect)bounds radius:(CGFloat)radius;
 - (void)endTransitionGeometry;
+- (void)c27SyncBackdropActive;
 @end
 @implementation C27GlassView
+- (void)c27SyncBackdropActive {}
 - (void)setReady:(BOOL)value {
     if (_ready==value) return;
     _ready=value; self.readyChanges++;

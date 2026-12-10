@@ -1436,7 +1436,10 @@ static void C27GlassRefreshSingleModule(id shell, id module) {
                 C27GlassWalk(content,content,NO,seen,0,&expandedBudget);
             }
         }
-        if (expContainer && expContainer.subviews.count > 0) {
+        if (expContainer && expContainer.subviews.count > 0 &&
+            !C27GlassIs(content, "C27NowPlayingView") &&
+            !C27GlassIs(content, "C27BrightnessView") &&
+            !C27GlassIs(content, "C27VolumeView")) {
             if (!C27GlassScanHearingInRoot(expContainer, NO, seen)) {
                 C27GlassScanHearingInRoot(wrapper, NO, seen);
             }
@@ -1497,7 +1500,7 @@ static void C27GlassExpand(id shell,SEL cmd,id module) {
     // After the background fade-out animation settles (~220ms), suspend GPU
     // backdrop capture on occluded grid cards behind the expanded card.
     const NSUInteger suspendGen = C27FivePresentationGeneration();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 220 * NSEC_PER_MSEC),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 280 * NSEC_PER_MSEC),
                    dispatch_get_main_queue(), ^{
         if (expandEpoch != c27ExpandSuspendEpoch || c27CollapsingExpanded) return;
         if (suspendGen != C27FivePresentationGeneration()) return;
@@ -1537,6 +1540,7 @@ static void C27GlassExpand(id shell,SEL cmd,id module) {
 @property(nonatomic,strong) NSMutableSet<NSString *> *mirroredKeys;
 @property(nonatomic) BOOL writing;
 @property(nonatomic) uintptr_t watchedPtr;
+@property(nonatomic) NSUInteger settleEpoch;
 @end
 @implementation C27MediaNativeClock
 - (void)dealloc {
@@ -1568,11 +1572,21 @@ static void C27MediaClockSyncModel(C27MediaNativeClock *clock, BOOL keepTransiti
     if (!C27GlassFiniteRect(bounds) || !isfinite(radius) || radius < 0 ||
         !isfinite(source.position.x) || !isfinite(source.position.y) ||
         !C27SliderAffineFinite(source.transform)) return;
+    NSArray<NSString *> *liveAnimKeys = source.animationKeys;
+    if (clock.mirroredKeys.count) {
+        NSSet<NSString *> *liveSet = liveAnimKeys.count ? [NSSet setWithArray:liveAnimKeys] : nil;
+        for (NSString *k in clock.mirroredKeys.allObjects) {
+            if (!liveSet || ![liveSet containsObject:k]) {
+                [clock.mirroredKeys removeObject:k];
+            }
+        }
+    }
     BOOL continuous = C27GlassShouldUseContinuous(bounds.size.width, bounds.size.height, radius);
     BOOL inFlight = keepTransition || clock.mirroredKeys.count > 0 || C27SliderClockHasGeometry(source);
     clock.writing = YES;
     [UIView performWithoutAnimation:^{
         [CATransaction begin]; [CATransaction setDisableActions:YES];
+        [binding.glass reconcileNativeClockWithSource:source];
         if (binding.glass.glassContinuousCorners != continuous)
             binding.glass.glassContinuousCorners = continuous;
         UIView *glowClip = C27GlassIvar(binding.module, "_glowClip");
@@ -1610,9 +1624,10 @@ static void C27MediaClockLayerAdded(CALayer *source, CAAnimation *animation, NSS
     if (!binding || !binding.glass.ready) return;
     C27MediaClockSyncModel(clock, YES);
     clock.writing = YES;
+    __block BOOL ok = NO;
     [UIView performWithoutAnimation:^{
         [CATransaction begin]; [CATransaction setDisableActions:YES];
-        BOOL ok = [binding.glass copyNativeClockAnimation:animation forKey:key fromLayer:source inside:NO capsuleRadius:NO];
+        ok = [binding.glass copyNativeClockAnimation:animation forKey:key fromLayer:source inside:NO capsuleRadius:NO];
         if (ok) {
             [clock.mirroredKeys addObject:key];
         } else {
@@ -1622,6 +1637,26 @@ static void C27MediaClockLayerAdded(CALayer *source, CAAnimation *animation, NSS
         [CATransaction commit];
     }];
     clock.writing = NO;
+    // Schedule lightweight settle checks so naturally completed CA animations
+    // (which never call removeAnimationForKey:) immediately restore full SDF.
+    if (ok) {
+        const NSUInteger epoch = ++clock.settleEpoch;
+        __weak C27MediaNativeClock *weakClock = clock;
+        const int64_t checksMs[3] = {380, 620, 920};
+        for (NSUInteger i = 0; i < 3; i++) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, checksMs[i] * NSEC_PER_MSEC),
+                           dispatch_get_main_queue(), ^{
+                C27MediaNativeClock *live = weakClock;
+                if (!live || live.settleEpoch != epoch || live.writing) return;
+                CALayer *src = live.source;
+                if (!src) return;
+                if (!C27SliderClockHasGeometry(src) || !C27GlassLayerInFlight(src)) {
+                    [live.binding.glass reconcileNativeClockWithSource:src];
+                    C27MediaClockSyncModel(live, NO);
+                }
+            });
+        }
+    }
 }
 
 static void C27MediaClockLayerRemoved(CALayer *source, NSString *key, BOOL all) {
@@ -1785,8 +1820,11 @@ static void C27GlassFinish(id shell,SEL cmd,id module,BOOL animated) {
         C27MediaDeadline=CACurrentMediaTime()+3.0;
     }
     finishingCollapse=YES;
-    @try { C27GlassRefreshModules(shell); } @finally { finishingCollapse=NO; }
-    C27GlassQueueRefresh();
+    @try {
+        if ([module isKindOfClass:UIView.class]) C27GlassRefreshSingleModule(shell, module);
+        else C27GlassRefreshModules(shell);
+    } @finally { finishingCollapse=NO; }
+    C27GlassQueueCoalescedRefresh();
 }
 static void C27GlassEditing(id shell,SEL cmd,BOOL value) {
     if (editingOriginal) ((void(*)(id,SEL,BOOL))editingOriginal)(shell,cmd,value);

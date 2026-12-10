@@ -256,6 +256,7 @@ static void C27SliderFinishNativeClock(UIView *slider,C27SliderSelection *select
     C27SliderNativeClockSync(slider,selection);
     C27SliderNativeClock *clock=selection.binding.sliderClock;
     if (!clock || C27SliderClockHasGeometry(clock.source)) return;
+    [selection.binding.glass reconcileNativeClockWithSource:clock.source];
     if (selection.followingGeometry) {
         [selection.binding.glass endTransitionGeometry]; selection.followingGeometry=NO;
     }
@@ -308,6 +309,22 @@ static void C27SliderClockAdded(CALayer *source,CAAnimation *animation,NSString 
         [CATransaction commit];
     }];
     clock.writing=NO;
+    __weak UIView *weakSlider = clock.slider;
+    __weak C27SliderNativeClock *weakClock = clock;
+    const int64_t settleMs[2] = {420, 740};
+    for (NSUInteger i = 0; i < 2; i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, settleMs[i] * NSEC_PER_MSEC),
+                       dispatch_get_main_queue(), ^{
+            UIView *liveSlider = weakSlider;
+            C27SliderNativeClock *liveClock = weakClock;
+            if (!liveSlider || !liveClock || liveClock.writing) return;
+            C27SliderSelection *liveSel = objc_getAssociatedObject(liveSlider, &c27SliderSelectionKey);
+            if (!liveSel || liveSel.binding != liveClock.binding) return;
+            if (!C27SliderClockHasGeometry(liveClock.source)) {
+                C27SliderFinishNativeClock(liveSlider, liveSel);
+            }
+        });
+    }
     // Observer only finalizes ownership/raster state. It NEVER writes a sampled
     // presentation value to this clock-coupled plate.
     C27SliderSyncGeometry(clock.slider);

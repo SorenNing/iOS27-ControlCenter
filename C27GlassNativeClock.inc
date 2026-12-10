@@ -16,13 +16,18 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     if (!self.window || !isfinite(radius) || radius<0) return NO;
     __block BOOL ok=NO;
     void (^work)(void)=^{
+        const CGSize prevMaterialSize = _material.layer.bounds.size;
         [self followTransitionBounds:bounds radius:radius];
         if (!_installedRaster || !self.ready || !CGRectEqualToRect(self.bounds,bounds)) return;
         // Even a cached full raster must use its optical cap insets while its
         // actual layers run native bounds animations (never stretch whole corners).
         [self c27RetargetRaster:_desiredSpec];
 #if TARGET_OS_IPHONE && defined(UIKIT_EXTERN)
-        [_material layoutIfNeeded];
+        if (!CGSizeEqualToSize(prevMaterialSize, _material.layer.bounds.size)) {
+            [_material layoutIfNeeded];
+        }
+#else
+        (void)prevMaterialSize;
 #endif
         ok=YES;
     };
@@ -205,4 +210,18 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
 
 - (void)removeAllNativeClockAnimations {
     for (NSString *key in _nativeClockKeys.allObjects) [self removeNativeClockAnimationForKey:key];
+}
+
+// CoreAnimation removes naturally completed animations without calling ObjC
+// removeAnimationForKey:; reconcile _nativeClockKeys against live source keys
+// so _transitionRimActive never stays stuck after expand/collapse settles.
+- (void)reconcileNativeClockWithSource:(CALayer *)source {
+    if (!_nativeClockKeys.count) return;
+    NSArray<NSString *> *live = source ? source.animationKeys : nil;
+    NSSet<NSString *> *liveSet = live.count ? [NSSet setWithArray:live] : nil;
+    for (NSString *key in _nativeClockKeys.allObjects) {
+        if (!liveSet || ![liveSet containsObject:key]) {
+            [self removeNativeClockAnimationForKey:key];
+        }
+    }
 }

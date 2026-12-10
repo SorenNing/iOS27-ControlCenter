@@ -548,8 +548,8 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _transitionShadeLayer=[CALayer layer];
     _transitionShadeLayer.actions=actions;
     _transitionShadeLayer.backgroundColor=NULL;
-    _transitionShadeLayer.borderWidth=0.67;
-    _transitionShadeLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.14].CGColor;
+    _transitionShadeLayer.borderWidth=1.0;
+    _transitionShadeLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.36].CGColor;
     _transitionShadeLayer.opacity=0;
     _transitionShadeLayer.hidden=YES;
     _transitionShadeMask=[CAGradientLayer layer];
@@ -574,14 +574,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _transitionInnerGlowLayer=[CALayer layer];
     _transitionInnerGlowLayer.actions=actions;
     _transitionInnerGlowLayer.backgroundColor=NULL;
-    _transitionInnerGlowLayer.borderWidth=2.2;
-    _transitionInnerGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.045].CGColor;
+    _transitionInnerGlowLayer.borderWidth=2.8;
+    _transitionInnerGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
     [_transitionRimGroup addSublayer:_transitionInnerGlowLayer];
     _transitionRimLayer=[CALayer layer];
     _transitionRimLayer.actions=actions;
     _transitionRimLayer.backgroundColor=NULL;
-    _transitionRimLayer.borderWidth=0.85;
-    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.21].CGColor;
+    _transitionRimLayer.borderWidth=1.05;
+    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.29].CGColor;
     [_transitionRimGroup addSublayer:_transitionRimLayer];
     _transitionRimMask=[CAGradientLayer layer];
     _transitionRimMask.actions=actions;
@@ -686,11 +686,15 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     // c27Install: delivers the matching curvature.
     if (!active && _installedRaster && _desiredSpec.width > 0 &&
         fabs(_installedSpec.radius - _desiredSpec.radius) > 1.0) {
+        if (!_followingTransition && !_nativeClockKeys.count) {
+            _attemptedKey = nil;
+            [self c27ScheduleImmediate:YES];
+        }
         return;
     }
-    CGFloat rimAlpha = _desiredSpec.dark ? 0.25 : 0.21;
-    CGFloat innerAlpha = _desiredSpec.dark ? 0.06 : 0.045;
-    CGFloat shadeAlpha = _desiredSpec.dark ? 0.26 : 0.12;
+    CGFloat rimAlpha = _desiredSpec.dark ? 0.33 : 0.29;
+    CGFloat innerAlpha = _desiredSpec.dark ? 0.095 : 0.075;
+    CGFloat shadeAlpha = _desiredSpec.dark ? 0.52 : 0.36;
     if (_transitionRimActive == active) {
         if (active) {
             _transitionRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:rimAlpha].CGColor;
@@ -895,7 +899,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     // Force the final raster now; keep the full composite until it arrives.
     _attemptedKey=nil;
     [self c27RefreshGeometry];
-    if (![_installedKey isEqualToString:_desiredKey]) [self c27ScheduleImmediate:YES];
+    if (_installedCompact || ![_installedKey isEqualToString:_desiredKey]) [self c27ScheduleImmediate:YES];
     if (!_nativeClockKeys.count) {
         _radiusChangedInTransition = NO;
         [self c27SetTransitionRimActive:NO animated:YES];
@@ -1025,10 +1029,16 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             atomic_store_explicit(&_activeRequest->cancelled, true, memory_order_relaxed);
     }
     if ([_installedKey isEqualToString:key] && _installedRaster) {
-        /* Bounds-origin/position changes reuse the same pixels. */
-        if (_installedCompact) [self c27RetargetRaster:spec];
-        else [self c27Install:_installedRaster spec:spec key:key];
-        return;
+        /* Bounds-origin/position changes reuse full pixels; once settled,
+         * never leave a compact transition sprite masking the real full SDF. */
+        if (!_installedCompact) {
+            [self c27Install:_installedRaster spec:spec key:key];
+            return;
+        }
+        if (_followingTransition) {
+            [self c27RetargetRaster:spec];
+            return;
+        }
     }
     C27GlassRaster *cached = C27LookupCachedRaster(key);
     if (cached) {

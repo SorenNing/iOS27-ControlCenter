@@ -43,6 +43,7 @@ API_AVAILABLE(ios(13.0))
                   capsuleRadius:(BOOL)capsuleRadius;
 - (void)removeNativeClockAnimationForKey:(NSString *)key;
 - (void)removeAllNativeClockAnimations;
+- (void)reconcileNativeClockWithSource:(nullable CALayer *)source;
 
 /** YES only after the Light material and decorative layers are installed.
  * After the initial raster, a current-radius optical sprite follows active resizing.

@@ -162,7 +162,7 @@
     "tools/test_settings.py": "7fbc71dfc0e78c777645744a7ff34bc6c6824c14d93d2133c4d30a0bc7bbf590",
     "tools/test_sileo_icon.py": "bb0892dcc855840425d53fa0e5ed28a9c9b03edde80784260b9e15b549b37280",
     "tools/test_slider_animation.py": "bac597e5cb655a0a70c9b688678a55f0ed8e894ce2cabfcca8f69c75b5200b45",
-    "tools/test_slider_clock_presentation.py": "d7910fafade8d2fc7a10cf1eb5c3dc0a650aef4bd4a62e720d71a70732d66f03",
+    "tools/test_slider_clock_presentation.py": "a4f9e95f3468640f2deee455c826404849878dfe464891a1d1a3c31ef1cd4c3f",
     "tools/test_slider_clock_scope.py": "4b2a813e7337b1dda6e24a5be70fed33d08a86d8567919b26bcf822c6d1b0378",
     "tools/test_slider_geometry.py": "b1a34ac2823ab1753a35594c3e271f96412bea91de51a9ddc27eece6a80a6a2a",
     "tools/test_slider_ownership.py": "36fa45b50895b675b77bf84eb96cb2b1d04bc51aac63a5a134d9637631511df5",

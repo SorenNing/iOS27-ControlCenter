@@ -629,10 +629,11 @@ static UIView *C27GlassFindHearingStack(UIView *root, NSUInteger depth) {
     if (depth == 0) {
         // Fallback: first UIStackView inside UIScrollView of HACCShortcutViewController
         NSMutableArray<UIView *> *todo = [NSMutableArray arrayWithObject:root];
-        NSUInteger budget = 64;
+        NSUInteger budget = 256;
         while (todo.count && budget--) {
             UIView *node = todo.firstObject; [todo removeObjectAtIndex:0];
             if ([node isKindOfClass:UIStackView.class]) return node;
+            if (C27GlassIsMaterial(node) || [node isKindOfClass:C27GlassView.class]) continue;
             for (UIView *sub in node.subviews) [todo addObject:sub];
         }
     }
@@ -657,7 +658,7 @@ static void C27GlassCollectHearingSurfaces(UIView *node, CGFloat cw, CGFloat ch,
     for (UIView *sub in node.subviews) {
         if ([sub isKindOfClass:C27GlassView.class] || sub.hidden || sub.alpha <= 0.01) continue;
         CGFloat sw = sub.bounds.size.width, sh = sub.bounds.size.height;
-        if (isfinite(sw) && isfinite(sh) && sw >= cw - 12.0 && sh >= ch - 12.0) {
+        if (isfinite(sw) && isfinite(sh) && sw >= cw * 0.85 && sh >= ch * 0.85) {
             if (C27GlassIsMaterial(sub)) {
                 [mats addObject:sub];
                 continue;
@@ -672,6 +673,7 @@ static void C27GlassCollectHearingSurfaces(UIView *node, CGFloat cw, CGFloat ch,
 
 static BOOL C27GlassIsHearingHostView(UIView *view) {
     if (!view || view.bounds.size.width <= 120.0) return NO;
+    if (C27GlassIs(view, "HACCStackView")) return YES;
     id nr = view.nextResponder;
     if ([nr isKindOfClass:UIViewController.class]) {
         const char *name = class_getName([nr class]);
@@ -679,6 +681,9 @@ static BOOL C27GlassIsHearingHostView(UIView *view) {
     }
     return NO;
 }
+
+static char hearingHiddenKey;
+static char hearingUnclippedKey;
 
 static BOOL C27GlassVisitHearingCards(UIView *hostView, UIView *scope, NSMutableSet<UIView *> *seen) {
     if (!hostView || hostView.bounds.size.width <= 120.0) return NO;
@@ -708,32 +713,83 @@ static BOOL C27GlassVisitHearingCards(UIView *hostView, UIView *scope, NSMutable
         if (C27GlassIsMaterial(card)) [mats addObject:card];
         else if ([card isKindOfClass:UIVisualEffectView.class]) [vevs addObject:(UIVisualEffectView *)card];
         C27GlassCollectHearingSurfaces(card, cw, ch, 0, mats, vevs);
-        if (mats.count > 0) {
-            UIView *primary = mats.firstObject;
-            BOOL noContent = !C27GlassHearingHasContent(primary, 0);
-            C27GlassBind(primary, scope, noContent, !noContent, r, seen);
-            C27GlassBinding *pb = objc_getAssociatedObject(primary, &bindingKey);
-            BOOL ready = pb && pb.glass.ready;
-            for (NSUInteger i = 1; i < mats.count; i++) {
-                UIView *extraMat = mats[i];
-                if (!C27GlassHearingHasContent(extraMat, 0)) {
-                    C27GlassSuppressSurface(extraMat, ready);
-                    [seen addObject:extraMat];
+        C27GlassBind(card, scope, NO, YES, r, seen);
+        C27GlassBinding *pb = objc_getAssociatedObject(card, &bindingKey);
+        BOOL ready = pb && pb.glass.ready;
+        NSHashTable<UIView *> *hiddenTable = pb ? objc_getAssociatedObject(pb, &hearingHiddenKey) : nil;
+        if (pb && !hiddenTable) {
+            hiddenTable = [NSHashTable weakObjectsHashTable];
+            objc_setAssociatedObject(pb, &hearingHiddenKey, hiddenTable, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            __weak C27GlassBinding *weakPb = pb;
+            __weak UIView *weakCard = card;
+            void (^prevRestore)(void) = pb.restoreOwnedAppearance;
+            pb.restoreOwnedAppearance = ^{
+                for (UIView *v in hiddenTable.allObjects) v.hidden = NO;
+                [hiddenTable removeAllObjects];
+                C27GlassBinding *strongPb = weakPb;
+                UIView *strongCard = weakCard;
+                if (strongPb && strongCard && [objc_getAssociatedObject(strongPb, &hearingUnclippedKey) boolValue]) {
+                    strongCard.clipsToBounds = YES;
+                    objc_setAssociatedObject(strongPb, &hearingUnclippedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 }
-            }
-            boundAny = boundAny || [seen containsObject:primary];
-        } else if (vevs.count > 0) {
-            UIVisualEffectView *vev = vevs.firstObject;
-            BOOL noContent = !C27GlassHearingHasContent(vev.contentView, 0);
-            UIView *anchor = noContent ? (UIView *)vev : vev.contentView;
-            C27GlassBind(anchor, scope, noContent, !noContent, r, seen);
-            boundAny = boundAny || [seen containsObject:anchor];
-        } else {
-            C27GlassBind(card, scope, NO, YES, r, seen);
-            boundAny = boundAny || [seen containsObject:card];
+                if (prevRestore) prevRestore();
+            };
         }
+        if (pb && ready && card.clipsToBounds) {
+            card.clipsToBounds = NO;
+            objc_setAssociatedObject(pb, &hearingUnclippedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        for (UIView *mat in mats) {
+            if (!C27GlassHearingHasContent(mat, 0)) {
+                C27GlassSuppressSurface(mat, ready);
+                if (ready) {
+                    C27GlassSuppression *sup = objc_getAssociatedObject(mat, &suppressionKey);
+                    if (!sup || !sup.ownsMask) {
+                        if (!mat.hidden) {
+                            mat.hidden = YES;
+                            [hiddenTable addObject:mat];
+                        }
+                    }
+                }
+                [seen addObject:mat];
+            }
+        }
+        for (UIVisualEffectView *vev in vevs) {
+            if (!C27GlassHearingHasContent(vev.contentView, 0)) {
+                C27GlassSuppressSurface(vev, ready);
+                if (ready) {
+                    C27GlassSuppression *sup = objc_getAssociatedObject(vev, &suppressionKey);
+                    if (!sup || !sup.ownsMask) {
+                        if (!vev.hidden) {
+                            vev.hidden = YES;
+                            [hiddenTable addObject:vev];
+                        }
+                    }
+                }
+                [seen addObject:vev];
+            }
+        }
+        boundAny = boundAny || [seen containsObject:card];
     }
     return boundAny;
+}
+
+static BOOL C27GlassScanHearingInRoot(UIView *root, BOOL skipPaging, NSMutableSet<UIView *> *seen) {
+    if (!root || root.hidden || root.alpha <= 0.01) return NO;
+    NSMutableArray<UIView *> *todo = [NSMutableArray arrayWithObject:root];
+    NSUInteger budget = 512;
+    BOOL foundAny = NO;
+    while (todo.count && budget--) {
+        UIView *node = todo.firstObject; [todo removeObjectAtIndex:0];
+        if (!node || node.hidden || node.alpha <= 0.01 || [node isKindOfClass:C27GlassView.class]) continue;
+        if (C27GlassIsHearingHostView(node)) {
+            if (C27GlassVisitHearingCards(node, node, seen)) foundAny = YES;
+            continue;
+        }
+        if (skipPaging && [node isKindOfClass:UIScrollView.class] && ((UIScrollView *)node).pagingEnabled) continue;
+        for (UIView *sub in node.subviews) [todo addObject:sub];
+    }
+    return foundAny;
 }
 
 static void C27GlassWalk(UIView *view, UIView *scope, BOOL slider,
@@ -1004,19 +1060,18 @@ void C27GlassRefreshModules(id shell) {
                 C27GlassWalk(content,content,NO,seen,0,&expandedBudget);
             }
         }
-        if (c27RefreshExpanded && shellRoot) {
-            // Expanded Hearing module can live inside C27ModuleContainerViewController
-            // under shellRoot outside wrapper/content; scan for HACCShortcutViewController.
-            NSMutableArray<UIView *> *haccTodo = [NSMutableArray arrayWithObject:shellRoot];
-            NSUInteger haccBudget = 256;
-            while (haccTodo.count && haccBudget--) {
-                UIView *node = haccTodo.firstObject; [haccTodo removeObjectAtIndex:0];
-                if (!node || node.hidden || node.alpha <= 0.01 || [node isKindOfClass:C27GlassView.class]) continue;
-                if (C27GlassIsHearingHostView(node)) {
-                    C27GlassVisitHearingCards(node, node, seen);
-                    continue;
-                }
-                for (UIView *sub in node.subviews) [haccTodo addObject:sub];
+        UIView *expContainer = C27GlassIvar(shell, "_expandedContainer");
+        if (c27RefreshExpanded || (expContainer && expContainer.subviews.count > 0)) {
+            // Expanded Hearing module lives inside shell._expandedContainer ->
+            // C27ModuleContainerViewController -> HACCModuleViewController.
+            // Scan _expandedContainer directly first so paging grid tiles never
+            // exhaust the BFS budget before reaching the expanded Hearing cards.
+            BOOL foundHearing = C27GlassScanHearingInRoot(expContainer, NO, seen);
+            if (!foundHearing && c27RefreshExpanded) {
+                foundHearing = C27GlassScanHearingInRoot(c27RefreshExpanded, NO, seen);
+            }
+            if (!foundHearing && shellRoot) {
+                C27GlassScanHearingInRoot(shellRoot, YES, seen);
             }
         }
         C27GlassVisitPanels(shell,shellRoot,seen);
@@ -1192,12 +1247,29 @@ static void C27GlassRelayout(id shell,SEL cmd) {
     if (relayoutOriginal) ((void(*)(id,SEL))relayoutOriginal)(shell,cmd);
     C27GlassRefreshLive();
 }
+extern void C27ExpInstallHearingHooksIfNeeded(void);
+
 static void C27GlassExpand(id shell,SEL cmd,id module) {
     // Arm before native setters execute inside the still-uncommitted animator.
     C27GlassDetachGroupForModule(module);
     C27SliderBeginShellTransition(shell,module);
     if (expandOriginal) ((void(*)(id,SEL,id))expandOriginal)(shell,cmd,module);
+    C27ExpInstallHearingHooksIfNeeded();
     C27GlassRefreshLive();
+    const NSUInteger gen = C27FivePresentationGeneration();
+    const int64_t delaysMs[2] = {100, 280};
+    for (NSUInteger i = 0; i < 2; i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delaysMs[i] * NSEC_PER_MSEC),
+                       dispatch_get_main_queue(), ^{
+            if (gen != C27FivePresentationGeneration()) return;
+            id live = C27FiveLiveShell();
+            if (!live) return;
+            UIView *expContainer = C27GlassIvar(live, "_expandedContainer");
+            if (C27GlassIvar(live, "_expandedModule") || (expContainer && expContainer.subviews.count > 0)) {
+                C27GlassRefreshModules(live);
+            }
+        });
+    }
 }
 // The native animator changes _material geometry in NowPlaying layout. Read
 // its presentation layer, not its already-final model bounds, during collapse.

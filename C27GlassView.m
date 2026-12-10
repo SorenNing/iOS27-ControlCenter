@@ -647,7 +647,19 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     // The old implementation stretched the last bitmap with its old radius,
     // then snapped back to a different contour when the final raster arrived.
     // Build a bounded sprite with the CURRENT radius, preserving optical scale.
-    if ([self c27InstallCompact:spec key:key]) return;
+    BOOL capsuleRadiusMismatch = _installedRaster &&
+        fabs(_installedSpec.radius - spec.radius) > 2.0 &&
+        spec.radius >= MIN(spec.width, spec.height) * 0.48;
+    if ([self c27InstallCompact:spec key:key]) {
+        if (capsuleRadiusMismatch && fabs(_installedSpec.radius - spec.radius) > 2.0) {
+            [CATransaction begin]; [CATransaction setDisableActions:YES];
+            _shadeLayer.opacity = _glowLayer.opacity = _shadowLayer.opacity = 0;
+            _material.layer.borderWidth = 0.5;
+            _material.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.28].CGColor;
+            [CATransaction commit];
+        }
+        return;
+    }
     // Allocation failure: keep the last composite, never hide its real effects.
     if (_installedRaster) [self c27RetargetRaster:spec];
     else [self c27Preview:spec];
@@ -659,6 +671,13 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     if (_activeRequest) {
         atomic_store_explicit(&_activeRequest->cancelled, true, memory_order_relaxed);
         _activeRequest=nil;
+    }
+    if (!_nativeClockKeys.count) {
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        _shadeLayer.opacity = _glowLayer.opacity = _shadowLayer.opacity = 1;
+        _material.layer.borderWidth = 0;
+        _material.layer.borderColor = NULL;
+        [CATransaction commit];
     }
     // Do not hand off to the weaker vector preview at the final size.
     // Force the final raster now; keep the full composite until it arrives.
@@ -1071,6 +1090,13 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     }
     if (_shadowLayer.hidden || _shadeLayer.hidden || _glowLayer.hidden)
         _shadowLayer.hidden = _shadeLayer.hidden = _glowLayer.hidden = NO;
+    if (!_nativeClockKeys.count && !_followingTransition) {
+        if (_shadeLayer.opacity != 1) _shadeLayer.opacity = 1;
+        if (_glowLayer.opacity != 1) _glowLayer.opacity = 1;
+        if (_shadowLayer.opacity != 1) _shadowLayer.opacity = 1;
+        if (_material.layer.borderWidth != 0) _material.layer.borderWidth = 0;
+        if (_material.layer.borderColor != NULL) _material.layer.borderColor = NULL;
+    }
     if (self.hidden) C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
     [CATransaction commit];
     _installedRaster = raster;

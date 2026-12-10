@@ -758,42 +758,74 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
     id stepsObj = C27GlassIvar(slider, "_stepBackgroundViews");
     if (![stepsObj isKindOfClass:NSArray.class])
         stepsObj = C27FiveObject(slider, sel_registerName("stepBackgroundViews"));
+    id sepsObj = C27GlassIvar(slider, "_separatorViews");
+    if (![sepsObj isKindOfClass:NSArray.class])
+        sepsObj = C27FiveObject(slider, sel_registerName("separatorViews"));
+    UIView *fillView = C27PillSliderFillView(slider);
+    UIView *glyphView = C27FiveObject(slider, sel_registerName("glyphContainerView"));
+
+    void (^applyCapsuleMask)(UIView *, BOOL) = ^(UIView *target, BOOL clearCornerRadius) {
+        if (![target isKindOfClass:UIView.class] || ![target isDescendantOfView:slider] ||
+            [target isKindOfClass:C27GlassView.class] || !C27GlassFiniteRect(target.bounds)) return;
+        CGRect capInTarget = [target convertRect:insetRef fromView:refView];
+        if (!C27GlassFiniteRect(capInTarget)) return;
+        CALayer *mask = objc_getAssociatedObject(target, &c27PillStepMaskKey);
+        if (!mask) {
+            mask = [CALayer layer];
+            mask.backgroundColor = UIColor.blackColor.CGColor;
+            mask.cornerCurve = kCACornerCurveCircular;
+            mask.actions = @{
+                @"bounds": NSNull.null, @"position": NSNull.null,
+                @"cornerRadius": NSNull.null, @"frame": NSNull.null
+            };
+            objc_setAssociatedObject(target, &c27PillStepMaskKey, mask, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (clearCornerRadius && target.layer.cornerRadius != 0) target.layer.cornerRadius = 0;
+        if (!CGRectEqualToRect(mask.frame, capInTarget)) mask.frame = capInTarget;
+        if (fabs(mask.cornerRadius - insetPill) > 0.01) mask.cornerRadius = insetPill;
+        if (mask.cornerCurve != kCACornerCurveCircular) mask.cornerCurve = kCACornerCurveCircular;
+        if (!target.layer.mask || target.layer.mask == mask) target.layer.mask = mask;
+    };
+
     [UIView performWithoutAnimation:^{
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
         if ([stepsObj isKindOfClass:NSArray.class]) {
             for (UIView *step in (NSArray *)stepsObj) {
-                if (![step isKindOfClass:UIView.class] || ![step isDescendantOfView:slider] ||
-                    !C27GlassFiniteRect(step.bounds)) continue;
-                CGRect capInStep = [step convertRect:insetRef fromView:refView];
-                if (!C27GlassFiniteRect(capInStep)) continue;
-                CALayer *mask = objc_getAssociatedObject(step, &c27PillStepMaskKey);
-                if (!mask) {
-                    mask = [CALayer layer];
-                    mask.backgroundColor = UIColor.blackColor.CGColor;
-                    mask.cornerCurve = kCACornerCurveCircular;
-                    mask.actions = @{
-                        @"bounds": NSNull.null, @"position": NSNull.null,
-                        @"cornerRadius": NSNull.null, @"frame": NSNull.null
-                    };
-                    objc_setAssociatedObject(step, &c27PillStepMaskKey, mask, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                }
-                if (step.layer.cornerRadius != 0) step.layer.cornerRadius = 0;
-                if (!CGRectEqualToRect(mask.frame, capInStep)) mask.frame = capInStep;
-                if (fabs(mask.cornerRadius - insetPill) > 0.01) mask.cornerRadius = insetPill;
-                if (mask.cornerCurve != kCACornerCurveCircular) mask.cornerCurve = kCACornerCurveCircular;
-                if (!step.layer.mask || step.layer.mask == mask) step.layer.mask = mask;
+                applyCapsuleMask(step, YES);
             }
         }
-        // Also upgrade any full-height clipping container inside the stepped slider
-        // (excluding C27GlassView so outer rim/shadow stay unclipped).
+        if ([sepsObj isKindOfClass:NSArray.class]) {
+            for (UIView *sep in (NSArray *)sepsObj) {
+                applyCapsuleMask(sep, NO);
+            }
+        }
+        // Also mask any thin horizontal step separator hairlines (e.g. Timer 15m
+        // top/bottom dividers) and upgrade full-height clipping containers inside
+        // the stepped slider (excluding C27GlassView so outer rim/shadow stay unclipped).
         for (UIView *sub in slider.subviews) {
-            if ([sub isKindOfClass:C27GlassView.class] || !C27GlassFiniteRect(sub.bounds)) continue;
+            if ([sub isKindOfClass:C27GlassView.class] || sub == refView || sub == fillView ||
+                sub == glyphView || !C27GlassFiniteRect(sub.bounds)) continue;
+            CGFloat sw = sub.bounds.size.width, sh = sub.bounds.size.height;
+            if (sh > 0.0 && sh <= 4.0 && sw >= refBounds.size.width * 0.65 &&
+                ![sub isKindOfClass:UILabel.class] && ![sub isKindOfClass:UIImageView.class]) {
+                applyCapsuleMask(sub, NO);
+                continue;
+            }
             if (sub.layer.cornerRadius > 0 &&
-                fabs(sub.bounds.size.width - refBounds.size.width) <= 2.0 &&
-                fabs(sub.bounds.size.height - refBounds.size.height) <= 2.0) {
+                fabs(sw - refBounds.size.width) <= 2.0 &&
+                fabs(sh - refBounds.size.height) <= 2.0) {
                 sub.layer.cornerCurve = kCACornerCurveCircular;
                 if (fabs(sub.layer.cornerRadius - fullPill) > 0.25) sub.layer.cornerRadius = fullPill;
+            }
+            for (UIView *child in sub.subviews) {
+                if ([child isKindOfClass:C27GlassView.class] || child == refView ||
+                    child == fillView || child == glyphView || !C27GlassFiniteRect(child.bounds)) continue;
+                CGFloat cw = child.bounds.size.width, ch = child.bounds.size.height;
+                if (ch > 0.0 && ch <= 4.0 && cw >= refBounds.size.width * 0.65 &&
+                    ![child isKindOfClass:UILabel.class] && ![child isKindOfClass:UIImageView.class]) {
+                    applyCapsuleMask(child, NO);
+                }
             }
         }
         [CATransaction commit];

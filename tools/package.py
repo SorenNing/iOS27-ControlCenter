@@ -23,15 +23,15 @@ from patch_macho_c27 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.12"
+VERSION = "2.0.13"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
     "极简流畅版 iOS 27.3 液态玻璃控制中心：彻底修复听力展开 3 张卡片液态玻璃与双材质遮挡、"
-    "修复编辑控制库音量滑块 50% 标签截断、新增首次安装默认启用（免手动开开关即刻生效）、"
-    "普通无根 Fat 双切片兼容 A12+ Dopamine 与 A11 无根、RootHide 精简单切片 arm64e、"
-    "多库分立加载与 27.3 全量 368 个 SF Symbols 8 图标及 15 套 .ca 动画。"
+    "消除音量与亮度滑块展开/收起方角虚影、修复音量展开顶部图标误显静音斜杠、"
+    "裁剪计时器分段滑块顶底横线贴合胶囊圆角、修复展开时旋转锁定等动画图标变暗闪动、"
+    "保留多库分立加载与首次安装默认启用及 27.3 全量 368 个 SF Symbols 8 图标。"
 )
 POSTINST_SCRIPT = (
     b"#!/bin/sh\n"

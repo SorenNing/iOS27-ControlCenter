@@ -47,6 +47,7 @@ static Class gClsHACCStack;
 static Class gClsMTMaterial;
 static Class gClsGlassView;
 static Class gClsGalleryTile;
+static Class gClsVolView;
 
 // Cached Ivar handles (O(1) object_getIvar)
 static Ivar gIvShellPlus;
@@ -59,6 +60,9 @@ static Ivar gIvResizeWhiteTint;
 static Ivar gIvResizeContent;
 static Ivar gIvResizeShape;
 static Ivar gIvBtnModVC;
+static Ivar gIvVolBg;
+static Ivar gIvVolVC;
+static Ivar gIvVolView;
 
 // Cached selectors
 static SEL gSelIsActive;
@@ -77,6 +81,7 @@ static BOOL gH_EditBorderPulse, gH_EditBorderUpdate;
 static BOOL gH_ResizeInit, gH_ResizeRadius, gH_ResizeHighlight;
 static BOOL gH_BtnModSetExpanded, gH_BtnModLayout;
 static BOOL gH_HACCShortcutLayout, gH_HACCStackLayout, gH_GalleryTileLayout;
+static BOOL gH_VolSetExpanded, gH_VolRefresh;
 
 // Original IMP slots
 static IMP oShellLayout27;
@@ -87,6 +92,7 @@ static IMP oEditBorderPulse27, oEditBorderUpdate27;
 static IMP oResizeInit27, oResizeRadius27, oResizeHighlight27;
 static IMP oBtnModSetExpanded27, oBtnModLayout27;
 static IMP oHACCShortcutLayout27, oHACCStackLayout27, oGalleryTileLayout27;
+static IMP oVolSetExpanded27, oVolRefresh27;
 
 @interface C27ExpHeaderState : NSObject
 @property (nonatomic) CGRect lastBounds;
@@ -146,13 +152,17 @@ static BOOL C27ExpIsHearingButtonModule(id mod);
 static UIView *C27ExpFindDescendantOfClass(UIView *root, Class cls, NSUInteger maxDepth);
 static BOOL C27ExpApplyHearingCardRadius(UIView *card);
 static void C27ExpFixHearingShortcut(UIViewController *vc, UIView *hostView);
-static void C27ExpInstallHearingHooksIfNeeded(void);
 static void H_BtnModSetExpanded(id self, SEL cmd, BOOL expanded);
 static void H_BtnModLayout(id self, SEL cmd);
 static void H_HACCShortcutLayout(id self, SEL cmd);
 static void H_HACCStackLayout(id self, SEL cmd);
 static void C27ExpHideGallerySliderLabels(UIView *root, BOOL inSlider, NSUInteger depth);
 static void H_GalleryTileLayout(id self, SEL cmd);
+static BOOL C27ExpReadFloatProperty(id target, SEL sel, float *outVal);
+static BOOL C27ExpReadVolumeLevel(id volView, float *outVal);
+static void C27ExpSyncVolumeHeader(id volView);
+static void H_VolViewSetExpanded(id self, SEL cmd, BOOL expanded);
+static void H_VolViewRefresh(id self, SEL cmd);
 static void C27ExpInstallAllHooks(void);
 
 static Ivar C27ExpResolveObjIvar(Class cls, const char *name) {
@@ -189,6 +199,7 @@ static void C27ExpInitCachedMetadata(void) {
     if (!gClsMTMaterial) gClsMTMaterial = objc_getClass("MTMaterialView");
     if (!gClsGlassView) gClsGlassView = objc_getClass("C27GlassView");
     if (!gClsGalleryTile) gClsGalleryTile = objc_getClass("C27GalleryTileView");
+    if (!gClsVolView) gClsVolView = objc_getClass("C27VolumeView");
 
     if (gClsShell && !gIvShellPlus) {
         gIvShellPlus = C27ExpResolveObjIvar(gClsShell, "_plus");
@@ -196,6 +207,11 @@ static void C27ExpInitCachedMetadata(void) {
     }
     if (gClsBtnMod && !gIvBtnModVC) {
         gIvBtnModVC = C27ExpResolveObjIvar(gClsBtnMod, "_vc");
+    }
+    if (gClsVolView && !gIvVolBg) {
+        gIvVolBg = C27ExpResolveObjIvar(gClsVolView, "_background");
+        gIvVolVC = C27ExpResolveObjIvar(gClsVolView, "_vc");
+        gIvVolView = C27ExpResolveObjIvar(gClsVolView, "_volumeView");
     }
     if (gClsPageCtrl && !gIvPageCtrlIndicators) {
         gIvPageCtrlIndicators = C27ExpResolveObjIvar(gClsPageCtrl, "_indicators");
@@ -891,6 +907,80 @@ static void H_GalleryTileLayout(id self, SEL cmd) {
     C27ExpHideGallerySliderLabels((UIView *)self, NO, 0);
 }
 
+#pragma mark - Volume Expanded Header State Sync
+
+static BOOL C27ExpReadFloatProperty(id target, SEL sel, float *outVal) {
+    if (!target || !sel || !outVal) return NO;
+    Class cls = object_getClass(target);
+    Method m = cls ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!m) return NO;
+    if (C27HookSignatureMatches(m, "f", @[])) {
+        float v = ((float(*)(id, SEL))objc_msgSend)(target, sel);
+        if (isfinite(v)) { *outVal = v; return YES; }
+    } else if (C27HookSignatureMatches(m, "d", @[])) {
+        double v = ((double(*)(id, SEL))objc_msgSend)(target, sel);
+        if (isfinite(v)) { *outVal = (float)v; return YES; }
+    }
+    return NO;
+}
+
+static BOOL C27ExpReadVolumeLevel(id volView, float *outVal) {
+    if (!volView || !outVal) return NO;
+    id vc = C27ExpFastIvar(volView, gIvVolVC);
+    if (vc) {
+        SEL ctrlSel = sel_registerName("volumeController");
+        if (C27HookCanInstall(object_getClass(vc), ctrlSel, "@", @[])) {
+            id ctrl = ((id(*)(id, SEL))objc_msgSend)(vc, ctrlSel);
+            if (C27ExpReadFloatProperty(ctrl, sel_registerName("volumeValue"), outVal)) return YES;
+        }
+    }
+    id mrView = C27ExpFastIvar(volView, gIvVolView);
+    if (mrView) {
+        SEL primSel = sel_registerName("primarySlider");
+        if (C27HookCanInstall(object_getClass(mrView), primSel, "@", @[])) {
+            id slider = ((id(*)(id, SEL))objc_msgSend)(mrView, primSel);
+            if (C27ExpReadFloatProperty(slider, @selector(value), outVal)) return YES;
+        }
+    }
+    return NO;
+}
+
+static void C27ExpSyncVolumeHeader(id volView) {
+    if (!volView || !NSThread.isMainThread) return;
+    id bg = C27ExpFastIvar(volView, gIvVolBg);
+    if (!bg) return;
+    float vol = 0.0f;
+    if (!C27ExpReadVolumeLevel(volView, &vol)) return;
+    if (vol < 0.0f) vol = 0.0f;
+    if (vol > 1.0f) vol = 1.0f;
+    SEL setSel = sel_registerName("setSystemVolumeValue:");
+    Class bgCls = object_getClass(bg);
+    Method m = bgCls ? class_getInstanceMethod(bgCls, setSel) : NULL;
+    if (!m) return;
+    if (C27HookSignatureMatches(m, "v", @[@"f"])) {
+        ((void(*)(id, SEL, float))objc_msgSend)(bg, setSel, vol);
+    } else if (C27HookSignatureMatches(m, "v", @[@"d"])) {
+        ((void(*)(id, SEL, double))objc_msgSend)(bg, setSel, (double)vol);
+    }
+}
+
+static void H_VolViewSetExpanded(id self, SEL cmd, BOOL expanded) {
+    if (oVolSetExpanded27) ((void(*)(id, SEL, BOOL))oVolSetExpanded27)(self, cmd, expanded);
+    if (!expanded || !NSThread.isMainThread) return;
+    C27ExpSyncVolumeHeader(self);
+    __weak id weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id strongSelf = weakSelf;
+        if (strongSelf) C27ExpSyncVolumeHeader(strongSelf);
+    });
+}
+
+static void H_VolViewRefresh(id self, SEL cmd) {
+    if (oVolRefresh27) ((void(*)(id, SEL))oVolRefresh27)(self, cmd);
+    if (!NSThread.isMainThread) return;
+    C27ExpSyncVolumeHeader(self);
+}
+
 #pragma mark - Installer
 
 #define CC27_HOOK(guard, clsObj, selObj, retEnc, argArr, hookFn, origSlot) \
@@ -901,7 +991,7 @@ static void H_GalleryTileLayout(id self, SEL cmd) {
         } \
     } while (0)
 
-static void C27ExpInstallHearingHooksIfNeeded(void) {
+void C27ExpInstallHearingHooksIfNeeded(void) {
     if (!gClsHACCShortcut) gClsHACCShortcut = objc_getClass("HACCShortcutViewController");
     if (!gClsHACCStack) gClsHACCStack = objc_getClass("HACCStackView");
     if (!gClsMTMaterial) gClsMTMaterial = objc_getClass("MTMaterialView");
@@ -943,6 +1033,8 @@ static void C27ExpInstallAllHooks(void) {
     CC27_HOOK(gH_BtnModSetExpanded, gClsBtnMod, sel_registerName("setExpanded:"), "v", @[@"B"], H_BtnModSetExpanded, oBtnModSetExpanded27);
     CC27_HOOK(gH_BtnModLayout, gClsBtnMod, @selector(layoutSubviews), "v", @[], H_BtnModLayout, oBtnModLayout27);
     CC27_HOOK(gH_GalleryTileLayout, gClsGalleryTile, @selector(layoutSubviews), "v", @[], H_GalleryTileLayout, oGalleryTileLayout27);
+    CC27_HOOK(gH_VolSetExpanded, gClsVolView, sel_registerName("setExpanded:"), "v", @[@"B"], H_VolViewSetExpanded, oVolSetExpanded27);
+    CC27_HOOK(gH_VolRefresh, gClsVolView, sel_registerName("refresh"), "v", @[], H_VolViewRefresh, oVolRefresh27);
     C27ExpInstallHearingHooksIfNeeded();
 
     if (gClsShell && gClsPageCtrl && gClsCCUIButton && gClsResize && gClsBtnMod) {

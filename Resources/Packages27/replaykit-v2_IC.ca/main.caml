@@ -31,11 +31,8 @@
 	    <strokeColor opacity="0" value="0 0 0"/>
 	  </CAShapeLayer>
 	  <CALayer id="#10" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 66.632614135742 66.632614135742" contentsFormat="RGBA8" cornerCurve="continuous" name="Coloring and Vibrancy" position="16.5 16.5" shadowPathIsBounds="1">
-	    <filters>
-	      <CAFilter filter="vibrantColorMatrix" name="vibrantColorMatrix" inputColorMatrix="matrix(1 0 0 0 0.3 0 1 0 0 0.3 0 0 1 0 0.3 -0.0017 -0.00572 -5.77e-4 0 1)"/>
-	    </filters>
 	    <sublayers>
-	      <CAShapeLayer fillColor="1 1 1" path="16.2507 0 m 25.16 0 32.5097 7.3497 32.5097 16.2507 c 32.5097 25.16004 25.1517 32.5097 16.2385 32.5097 c 7.33745 32.5097 0 25.16004 0 16.2507 c 0 7.3497 7.34966 0 16.2507 0 c h 16.2507 3.175 m 9.00951 3.175 3.18328 9.0095 3.18328 16.2507 c 3.18328 23.50019 8.9973 29.32642 16.2385 29.32642 c 23.488 29.32642 29.3264 23.50019 29.3264 16.2507 c 29.3264 9.0095 23.5002 3.175 16.2507 3.175 c h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 32.5097 32.5097" contentsFormat="RGBA8" cornerCurve="circular" name="ring" position="33.316307067871 33.316307067871">
+	      <CAShapeLayer id="#11" fillColor="1 1 1" path="16.2507 0 m 25.16 0 32.5097 7.3497 32.5097 16.2507 c 32.5097 25.16004 25.1517 32.5097 16.2385 32.5097 c 7.33745 32.5097 0 25.16004 0 16.2507 c 0 7.3497 7.34966 0 16.2507 0 c h 16.2507 3.175 m 9.00951 3.175 3.18328 9.0095 3.18328 16.2507 c 3.18328 23.50019 8.9973 29.32642 16.2385 29.32642 c 23.488 29.32642 29.3264 23.50019 29.3264 16.2507 c 29.3264 9.0095 23.5002 3.175 16.2507 3.175 c h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 32.5097 32.5097" contentsFormat="RGBA8" cornerCurve="circular" name="ring" position="33.316307067871 33.316307067871">
 		<strokeColor opacity="0" value="0 0 0"/>
 	      </CAShapeLayer>
 	    </sublayers>
@@ -101,6 +98,9 @@
       </LKState>
       <LKState name="recording">
 	<elements>
+	  <LKStateSetValue targetId="#11" keyPath="fillColor">
+	    <value type="CGColor" value="0.8235 0.1804 0.1451"/>
+	  </LKStateSetValue>
 	  <LKStateSetValue targetId="#1" keyPath="backgroundColor">
 	    <value type="CGColor" value="1.001 8.751e-4 -0.01696"/>
 	  </LKStateSetValue>
@@ -128,9 +128,6 @@
 	  <LKStateSetValue targetId="#8" keyPath="opacity">
 	    <value type="integer" value="1"/>
 	  </LKStateSetValue>
-	  <LKStateSetValue targetId="#10" keyPath="filters.vibrantColorMatrix.inputColorMatrix">
-	    <value type="CAColorMatrix" value="matrix(0.525 0.085 0.009 0 0.303 0.025 0.585 0.009 0 -0.119 0.025 0.085 0.509 0 -0.077 0 0 0 1 0)"/>
-	  </LKStateSetValue>
 	  <LKStateSetValue targetId="#8" keyPath="fillColor">
 	    <value type="CGColor" value="0.8431 0 0.08235"/>
 	  </LKStateSetValue>
@@ -157,6 +154,9 @@
       </LKState>
       <LKState name="disabled">
 	<elements>
+	  <LKStateSetValue targetId="#11" keyPath="opacity">
+	    <value type="real" value="0.25"/>
+	  </LKStateSetValue>
 	  <LKStateSetValue targetId="#9" keyPath="opacity">
 	    <value type="real" value="0.25"/>
 	  </LKStateSetValue>
@@ -165,9 +165,6 @@
 	  </LKStateSetValue>
 	  <LKStateSetValue targetId="#8" keyPath="opacity">
 	    <value type="real" value="0.25"/>
-	  </LKStateSetValue>
-	  <LKStateSetValue targetId="#10" keyPath="filters.vibrantColorMatrix.inputColorMatrix">
-	    <value type="CAColorMatrix" value="matrix(1 0 0 0 0.3 0 1 0 0 0.3 0 0 1 0 0.3 -0.0017 -0.00572 -5.77e-4 0 0.25)"/>
 	  </LKStateSetValue>
 	</elements>
       </LKState>
@@ -265,9 +262,6 @@
 	      </values>
 	    </animation>
 	  </LKStateTransitionElement>
-	  <LKStateTransitionElement key="filters.vibrantColorMatrix.inputColorMatrix" targetId="#10">
-	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="filters.vibrantColorMatrix.inputColorMatrix" duration="0.8" fillMode="backwards"/>
-	  </LKStateTransitionElement>
 	</elements>
       </LKStateTransition>
       <LKStateTransition fromState="recording" toState="*">
@@ -301,9 +295,6 @@
 	  </LKStateTransitionElement>
 	  <LKStateTransitionElement key="opacity" targetId="#8">
 	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="opacity" duration="0.8" fillMode="backwards"/>
-	  </LKStateTransitionElement>
-	  <LKStateTransitionElement key="filters.vibrantColorMatrix.inputColorMatrix" targetId="#10">
-	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="filters.vibrantColorMatrix.inputColorMatrix" duration="0.8" fillMode="backwards"/>
 	  </LKStateTransitionElement>
 	</elements>
       </LKStateTransition>
@@ -466,9 +457,6 @@
 	  <LKStateTransitionElement key="opacity" targetId="#8">
 	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="opacity" duration="0.8" fillMode="backwards"/>
 	  </LKStateTransitionElement>
-	  <LKStateTransitionElement key="filters.vibrantColorMatrix.inputColorMatrix" targetId="#10">
-	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="filters.vibrantColorMatrix.inputColorMatrix" duration="0.8" fillMode="backwards"/>
-	  </LKStateTransitionElement>
 	</elements>
       </LKStateTransition>
       <LKStateTransition fromState="disabled" toState="*">
@@ -481,9 +469,6 @@
 	  </LKStateTransitionElement>
 	  <LKStateTransitionElement key="opacity" targetId="#8">
 	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="opacity" duration="0.8" fillMode="backwards"/>
-	  </LKStateTransitionElement>
-	  <LKStateTransitionElement key="filters.vibrantColorMatrix.inputColorMatrix" targetId="#10">
-	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="filters.vibrantColorMatrix.inputColorMatrix" duration="0.8" fillMode="backwards"/>
 	  </LKStateTransitionElement>
 	</elements>
       </LKStateTransition>

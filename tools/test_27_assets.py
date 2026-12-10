@@ -29,6 +29,7 @@ def check_packages27():
             if rel.endswith(".caml"):
                 txt = raw.decode("utf-8")
                 assert "inputBackdropAware" not in txt, fp
+                assert "vibrantColorMatrix" not in txt, fp
     return len(pkgs)
 
 

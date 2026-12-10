@@ -7,11 +7,8 @@
       <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 33 28" contentsFormat="RGBA8" cornerCurve="circular" name="rectangle.inset.filled.on.rectangle" position="24.5 24">
 	<sublayers>
 	  <CALayer id="#2" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 66.632614135742 66.632614135742" contentsFormat="RGBA8" cornerCurve="continuous" name="Coloring and Vibrancy" position="16.5 14" shadowPathIsBounds="1">
-	    <filters>
-	      <CAFilter filter="vibrantColorMatrix" name="vibrantColorMatrix" inputColorMatrix="matrix(1 0 0 0 0.3 0 1 0 0 0.3 0 0 1 0 0.3 -0.0017 -0.00572 -5.77e-4 0 1)"/>
-	    </filters>
 	    <sublayers>
-	      <CAShapeLayer fillColor="0 0.4784 1" path="21.9852989 21.5621543 m 24.8348749 21.5621543 26.3594504 20.01161882 26.3594504 17.10976414 c 26.359 15.1381543 l 23.484 15.1381543 l 23.4843855 16.79673326 l 23.4843855 17.95357731 22.9202688 18.55061145 21.9017565 18.60742275 c 21.7371786 18.61190643 l 4.61344057 18.61190643 l 3.48249428 18.61190643 2.87505432 18.01446384 2.87505432 16.79673326 c 2.87505432 4.7564023 l 2.87505432 3.5387042 3.48249428 2.9502587 4.61344057 2.9502587 c 6.636 2.9511543 l 6.636 1.542999999984e-4 l 4.37413034 0 l 1.5952259 0 0.0900529677 1.4522034 0.0039172802 4.199129 c 0 4.4524119 l 0 17.10976414 l 0 20.01161882 1.51101667 21.5621543 4.37413034 21.5621543 c h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 26.3594504 21.5621543" contentsFormat="RGBA8" cornerCurve="circular" hidden="0" name="back" position="29.996032267871 36.535229917871">
+	      <CAShapeLayer id="#4" fillColor="1 1 1" path="21.9852989 21.5621543 m 24.8348749 21.5621543 26.3594504 20.01161882 26.3594504 17.10976414 c 26.359 15.1381543 l 23.484 15.1381543 l 23.4843855 16.79673326 l 23.4843855 17.95357731 22.9202688 18.55061145 21.9017565 18.60742275 c 21.7371786 18.61190643 l 4.61344057 18.61190643 l 3.48249428 18.61190643 2.87505432 18.01446384 2.87505432 16.79673326 c 2.87505432 4.7564023 l 2.87505432 3.5387042 3.48249428 2.9502587 4.61344057 2.9502587 c 6.636 2.9511543 l 6.636 1.542999999984e-4 l 4.37413034 0 l 1.5952259 0 0.0900529677 1.4522034 0.0039172802 4.199129 c 0 4.4524119 l 0 17.10976414 l 0 20.01161882 1.51101667 21.5621543 4.37413034 21.5621543 c h" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 26.3594504 21.5621543" contentsFormat="RGBA8" cornerCurve="circular" hidden="0" name="back" position="29.996032267871 36.535229917871">
 		<strokeColor opacity="0" value="0 0 0"/>
 	      </CAShapeLayer>
 	    </sublayers>
@@ -34,11 +31,11 @@
       </LKState>
       <LKState name="on" basedOn="off">
 	<elements>
+	  <LKStateSetValue targetId="#4" keyPath="fillColor">
+	    <value type="CGColor" value="0 0.3765 0.8471"/>
+	  </LKStateSetValue>
 	  <LKStateSetValue targetId="#1" keyPath="opacity">
 	    <value type="integer" value="1"/>
-	  </LKStateSetValue>
-	  <LKStateSetValue targetId="#2" keyPath="filters.vibrantColorMatrix.inputColorMatrix">
-	    <value type="CAColorMatrix" value="matrix(0.525 0.085 0.009 0 -0.072 0.025 0.585 0.009 0 0.005 0.025 0.085 0.509 0 0.297 0 0 0 1 0)"/>
 	  </LKStateSetValue>
 	  <LKStateSetValue targetId="#3" keyPath="fillColor">
 	    <value type="CGColor" value="0.09412 0.2471 0.8314"/>
@@ -67,9 +64,6 @@
 	  <LKStateTransitionElement key="fillColor" targetId="#3">
 	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="fillColor" duration="0.8" fillMode="backwards"/>
 	  </LKStateTransitionElement>
-	  <LKStateTransitionElement key="filters.vibrantColorMatrix.inputColorMatrix" targetId="#2">
-	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="filters.vibrantColorMatrix.inputColorMatrix" duration="0.8" fillMode="backwards"/>
-	  </LKStateTransitionElement>
 	</elements>
       </LKStateTransition>
       <LKStateTransition fromState="on" toState="*">
@@ -79,9 +73,6 @@
 	  </LKStateTransitionElement>
 	  <LKStateTransitionElement key="fillColor" targetId="#3">
 	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="fillColor" duration="0.8" fillMode="backwards"/>
-	  </LKStateTransitionElement>
-	  <LKStateTransitionElement key="filters.vibrantColorMatrix.inputColorMatrix" targetId="#2">
-	    <animation type="CASpringAnimation" damping="50" mass="2" stiffness="300" velocity="0" mica_autorecalculatesDuration="1" keyPath="filters.vibrantColorMatrix.inputColorMatrix" duration="0.8" fillMode="backwards"/>
 	  </LKStateTransitionElement>
 	</elements>
       </LKStateTransition>

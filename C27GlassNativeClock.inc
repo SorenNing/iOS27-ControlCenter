@@ -118,6 +118,20 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
                 if (subCenter) [sub addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
             }
         }
+        // Capsule sliders change cornerRadius by nearly 2x (34pt <-> 62pt) during
+        // expand/collapse; a fixed-radius 9-slice bitmap cannot follow dynamic capsule
+        // curvature and projects squarish ghost corners outside the capsule. Mute the
+        // 9-sliced edge rasters during capsule transitions and show a crisp border on
+        // _material.layer (which carries the exact lockstep C27SliderAnimationCapsuleRadius).
+        if (capsuleRadius) {
+            _shadeLayer.opacity=0;
+            _glowLayer.opacity=0;
+            _shadowLayer.opacity=0;
+#if TARGET_OS_IPHONE && defined(UIKIT_EXTERN)
+            _material.layer.borderWidth=0.5;
+            _material.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.28].CGColor;
+#endif
+        }
         [CATransaction commit];
         installed=YES;
     };
@@ -140,7 +154,18 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         for (NSString *part in @[@"root",@"rootCenter",@"size",@"center",@"radius"])
             [layer removeAnimationForKey:C27NativeClockKey(key,part)];
     [_nativeClockKeys removeObject:key];
-    if (!_nativeClockKeys.count) [_nativeClockSublayers removeAllObjects];
+    if (!_nativeClockKeys.count) {
+        [_nativeClockSublayers removeAllObjects];
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        _shadeLayer.opacity=1;
+        _glowLayer.opacity=1;
+        _shadowLayer.opacity=1;
+#if TARGET_OS_IPHONE && defined(UIKIT_EXTERN)
+        _material.layer.borderWidth=0;
+        _material.layer.borderColor=NULL;
+#endif
+        [CATransaction commit];
+    }
 }
 
 - (void)removeAllNativeClockAnimations {

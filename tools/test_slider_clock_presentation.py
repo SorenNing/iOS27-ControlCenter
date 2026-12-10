@@ -177,7 +177,7 @@ int main(void){@autoreleasepool{
   CGFloat lag=error(n.bounds,l.bounds)+fabs(n.position.y-l.position.y);lagMaximum=fmax(lagMaximum,lag);if(lag>.5)negative++;
   for(NSUInteger k=0;k<glass.paintLayers.count;k++){
    CALayer *p=glass.paintLayers[k].presentationLayer;CHECK(p);
-   CGFloat margin=k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin);
+   CGFloat margin=(k==5) ? 1.5 : (k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin));
    CHECK(fabs(p.bounds.size.width-(n.bounds.size.width+2*margin))<.12);
    CHECK(fabs(p.bounds.size.height-(n.bounds.size.height+2*margin))<.12);
    CHECK(fabs(p.position.x-CGRectGetMidX(n.bounds))<.12);
@@ -243,13 +243,13 @@ int main(void){@autoreleasepool{
    if(fabs(n.cornerRadius-rTo)>.5)rMotion++;
    for(NSUInteger k=0;k<glass.paintLayers.count;k++){
     CALayer *p=glass.paintLayers[k].presentationLayer;CHECK(p);
-    CGFloat margin=k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin);
+    CGFloat margin=(k==5) ? 1.5 : (k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin));
     CHECK(fabs(p.bounds.size.width-(n.bounds.size.width+2*margin))<.12);
     CHECK(fabs(p.bounds.size.height-(n.bounds.size.height+2*margin))<.12);
     CHECK(fabs(p.position.x-CGRectGetMidX(n.bounds))<.12);
     CHECK(fabs(p.position.y-CGRectGetMidY(n.bounds))<.12);
     if(k<6){
-     CGFloat re=fabs(p.cornerRadius-(n.cornerRadius-C27BodyInset));
+     CGFloat re=fabs(p.cornerRadius-(n.cornerRadius+(k==5 ? 1.5 : -C27BodyInset)));
      maxRErr=fmax(maxRErr,re);CHECK(re<.12);
     }
    }

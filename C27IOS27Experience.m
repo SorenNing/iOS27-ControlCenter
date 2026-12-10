@@ -46,6 +46,7 @@ static Class gClsHACCShortcut;
 static Class gClsHACCStack;
 static Class gClsMTMaterial;
 static Class gClsGlassView;
+static Class gClsGalleryTile;
 
 // Cached Ivar handles (O(1) object_getIvar)
 static Ivar gIvShellPlus;
@@ -75,7 +76,7 @@ static BOOL gH_PromLayout, gH_PromUpdateStyle;
 static BOOL gH_EditBorderPulse, gH_EditBorderUpdate;
 static BOOL gH_ResizeInit, gH_ResizeRadius, gH_ResizeHighlight;
 static BOOL gH_BtnModSetExpanded, gH_BtnModLayout;
-static BOOL gH_HACCShortcutLayout, gH_HACCStackLayout;
+static BOOL gH_HACCShortcutLayout, gH_HACCStackLayout, gH_GalleryTileLayout;
 
 // Original IMP slots
 static IMP oShellLayout27;
@@ -85,7 +86,7 @@ static IMP oPromLayout27, oPromUpdateStyle27;
 static IMP oEditBorderPulse27, oEditBorderUpdate27;
 static IMP oResizeInit27, oResizeRadius27, oResizeHighlight27;
 static IMP oBtnModSetExpanded27, oBtnModLayout27;
-static IMP oHACCShortcutLayout27, oHACCStackLayout27;
+static IMP oHACCShortcutLayout27, oHACCStackLayout27, oGalleryTileLayout27;
 
 @interface C27ExpHeaderState : NSObject
 @property (nonatomic) CGRect lastBounds;
@@ -150,6 +151,8 @@ static void H_BtnModSetExpanded(id self, SEL cmd, BOOL expanded);
 static void H_BtnModLayout(id self, SEL cmd);
 static void H_HACCShortcutLayout(id self, SEL cmd);
 static void H_HACCStackLayout(id self, SEL cmd);
+static void C27ExpHideGallerySliderLabels(UIView *root, BOOL inSlider, NSUInteger depth);
+static void H_GalleryTileLayout(id self, SEL cmd);
 static void C27ExpInstallAllHooks(void);
 
 static Ivar C27ExpResolveObjIvar(Class cls, const char *name) {
@@ -185,6 +188,7 @@ static void C27ExpInitCachedMetadata(void) {
     if (!gClsHACCStack) gClsHACCStack = objc_getClass("HACCStackView");
     if (!gClsMTMaterial) gClsMTMaterial = objc_getClass("MTMaterialView");
     if (!gClsGlassView) gClsGlassView = objc_getClass("C27GlassView");
+    if (!gClsGalleryTile) gClsGalleryTile = objc_getClass("C27GalleryTileView");
 
     if (gClsShell && !gIvShellPlus) {
         gIvShellPlus = C27ExpResolveObjIvar(gClsShell, "_plus");
@@ -789,6 +793,9 @@ static void C27ExpFixHearingShortcut(UIViewController *vc, UIView *hostView) {
             if (C27ExpApplyHearingCardRadius(card)) {
                 changed = YES;
             }
+            if (gClsGlassView && !C27ExpFindDescendantOfClass(card, gClsGlassView, 5)) {
+                changed = YES;
+            }
         }
 
         [CATransaction commit];
@@ -855,6 +862,35 @@ static void H_HACCStackLayout(id self, SEL cmd) {
     }
 }
 
+static void C27ExpHideGallerySliderLabels(UIView *root, BOOL inSlider, NSUInteger depth) {
+    if (!root || depth > 8) return;
+    if (!inSlider) {
+        const char *name = class_getName([root class]);
+        if (name && (strstr(name, "SliderView") != NULL ||
+                     strcmp(name, "C27VolumeView") == 0 ||
+                     strcmp(name, "C27BrightnessView") == 0 ||
+                     strcmp(name, "MRUVolumeSlider") == 0)) {
+            inSlider = YES;
+        }
+    }
+    if (inSlider && [root isKindOfClass:UILabel.class]) {
+        if (!root.hidden || root.alpha > 0.01) {
+            root.hidden = YES;
+            root.alpha = 0.0;
+        }
+        return;
+    }
+    for (UIView *sub in root.subviews) {
+        C27ExpHideGallerySliderLabels(sub, inSlider, depth + 1);
+    }
+}
+
+static void H_GalleryTileLayout(id self, SEL cmd) {
+    if (oGalleryTileLayout27) ((void(*)(id, SEL))oGalleryTileLayout27)(self, cmd);
+    if (!NSThread.isMainThread) return;
+    C27ExpHideGallerySliderLabels((UIView *)self, NO, 0);
+}
+
 #pragma mark - Installer
 
 #define CC27_HOOK(guard, clsObj, selObj, retEnc, argArr, hookFn, origSlot) \
@@ -906,6 +942,7 @@ static void C27ExpInstallAllHooks(void) {
 
     CC27_HOOK(gH_BtnModSetExpanded, gClsBtnMod, sel_registerName("setExpanded:"), "v", @[@"B"], H_BtnModSetExpanded, oBtnModSetExpanded27);
     CC27_HOOK(gH_BtnModLayout, gClsBtnMod, @selector(layoutSubviews), "v", @[], H_BtnModLayout, oBtnModLayout27);
+    CC27_HOOK(gH_GalleryTileLayout, gClsGalleryTile, @selector(layoutSubviews), "v", @[], H_GalleryTileLayout, oGalleryTileLayout27);
     C27ExpInstallHearingHooksIfNeeded();
 
     if (gClsShell && gClsPageCtrl && gClsCCUIButton && gClsResize && gClsBtnMod) {

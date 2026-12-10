@@ -1,6 +1,6 @@
 {
   "sha256": {
-    ".github/workflows/build.yml": "34f034097e9c69b3ec77646b8d55f200fb952835fc50262469e0c3ceca08590c",
+    ".github/workflows/build.yml": "74c697d2113d62b19f1ae370fb2bfa4cb81be0784feecd95fecfe34480b6a734",
     ".gitignore": "3945b10ab016b1c9c53a18f492b7876cab70eb197360381ba3043068fa86c614",
     "C27CarrierNames.m": "ab019edd622da286a6ee52c5a02938a65c7e34abb7b0eade336f809114ad0098",
     "C27CellularRate.m": "b50718369b877ffe4ac66f3587650e1a9f5bb2b15125122c2b9899a09416955a",
@@ -19,7 +19,7 @@
     "C27GlassConnectivity.inc": "636ecd8d02841330b4d8d4d53ba4edf643a166e7c0d06f7e852970fa4e07a902",
     "C27GlassEditHandle.inc": "32cdb2c8463e260f5c0a6c059d45e5e5f7212867e3261cfc10fa32282e212fc5",
     "C27GlassHost.h": "cb83bddf4fec3e59b694466a89a33755ddf8a793d840600b19c644f786c0e634",
-    "C27GlassHost.m": "599249266ea69e513122dbb460bf8bb272f3e01403222ce80c6edd228338cee4",
+    "C27GlassHost.m": "114d04093e5e367e12fb3457bfa20368e9444b0f6b034527326d199715a46b19",
     "C27GlassMath.h": "efd02b1ffee38fe5493c3b362fd007405c2ccd9a330f6382e91a5c2aa6cd2178",
     "C27GlassNativeClock.inc": "2f1f9e52712f81cd143f5d4c9153e82de8e2d73b74689268e695d32edbf0df2c",
     "C27GlassOptions.inc": "9cc6c72c5b9ed461758aa0663f6f8742a9234865307393d66b1324b3d7a5e1cb",
@@ -33,7 +33,7 @@
     "C27GlyphSources.m": "8d24bce28e1f0b4ddc266ccc994b0d15907166a31db0b4b2df0ca552c4b1f305",
     "C27HookRuntime.h": "3bed204ca993e42e6a0edd2b418b15d31a736ca0bb08d7083d43c7ee380d09c7",
     "C27IOS27Experience.h": "f63e3b665be712256432ffb563f6aa1c091d2f04a066a651264de436a3789047",
-    "C27IOS27Experience.m": "1e1218d318a4a1f9f79f1bbb6b88073dd0e718ec193959925298b10da1c013d2",
+    "C27IOS27Experience.m": "033df91b0a61bad8485bec21606069439d331b199769c9f7f75dfd6dd4e76178",
     "C27Localization.h": "6289b29c18fad0099d5be735b162dbcc1258f00e2f4ffb7a8f89e77a707a6d64",
     "C27Localization.m": "29a1ba7a86f36355c2ba3f3dbe07600e9713757b1c4e99f6e4d0a02ebaa73eda",
     "C27NativeLayoutRestore.m": "83f8c37870d369050443ed77aecc0be5c245954ae58ab3adaf9cbc65a497c489",
@@ -125,9 +125,9 @@
     "Resources/c27DarkBackdrop.materialrecipe": "df9488660b4008f44e4b516b4a457c68a55a1cef8f7e9ea85cc1b40e1ff41526",
     "Resources/c27LightBackdrop.materialrecipe": "a0d3a90dd4fa08e8ae1b3e2a08c804af3bad5ee0fbfc162d93d704d9dbce1b0b",
     "Settings/C27EnableControl.h": "712138d4e4d03f6710228b1654dc5939f7ee2692809cb6a3eb79741252c93a99",
-    "Settings/C27EnableControl.m": "9a6fe727d3df2c92fd3cb7a4cf5499b6232c60f7d268f40ececbb8045d799110",
+    "Settings/C27EnableControl.m": "68b00b8cca6aa9cd27c3962cbbbc0a2cb9b41d30a87a97c08dca615f223533f6",
     "Settings/C27FourSettings.plist": "d2cdbe5bb992358f38ee58a518e855c8a8fc29efe71ea94ada7d8fe042023dfc",
-    "Settings/C27SettingsBridge.m": "19e3261c6aa821eede02274812827c23146c7babbedd8256c7b9065ae47cd656",
+    "Settings/C27SettingsBridge.m": "810e2b1ed08fc2dde83565dd5afd48342bf66009be8643e181b8cc30049656eb",
     "Tweak.m": "10cfa19c5f2b9a762a8d154fd03464f8efee6cb2e2bb6e3b03c794ed82dfca26",
     "Vendor/baseline-arm64.deb": "7968755fa82cc144c15c7b26253a44080439f24c37b9ae2eee1767b0443f6504",
     "Vendor/baseline-arm64e.deb": "200611c76e39a25f8a5c925e9f7161f1af02c507411966b1563d8aa4e8861b7f",
@@ -137,11 +137,11 @@
     "tools/fixtures/controlcenter-settings-17.2.1-abi.json": "0c8e8e1e839f52a103eacc3c0fe0b4bb2c1fc7df70dc0a615832399c89b50b0e",
     "tools/import_27_assets.py": "9e359c77c443fa35450b0c471ce2942f83ba8c6314944cb85f97e57a6cf0bfd3",
     "tools/macho_layout.py": "a0cb96f31b5b4d191b1854183bb96d05f438e206105cd4efe47131b2fe75b0e4",
-    "tools/package.py": "11b6aa79bc66b79fbacdea08965fffc68c8173e83b4a2799c1051613ebcaf8fa",
+    "tools/package.py": "14da09f82b1ddb0342780b3dcd938e54dc2af8ea58bcebb6770b0bb8dccbdeb9",
     "tools/patch_macho_c27.py": "b5bf6f6ac04c8ada4d39b2139782674fb1667d038f162fd91b64ed342ba322bf",
     "tools/prepare_core.py": "9a0da5c31aca46fa6b521819e817659e20afc410b0dfbb34b49865cf60f768bc",
     "tools/render_27_glyphs.m": "76d93445da8b89f8ed9f718cb20f22407783ca63185215351a4d1a2b743924be",
-    "tools/retained_modules.py": "f9e152f413a5a1f5bec1d9f388736a4261e1c59fd0bfeaa23f1b497915eb0194",
+    "tools/retained_modules.py": "84d998c03d0b3ab11b9a3c576b85259f39f440b78f0293866e855594dc1b7da3",
     "tools/sileo_icon.py": "808630fd4f72fa2334659fba90552663805dc024b8a9ef962a2d04f78a734612",
     "tools/slice_27_glyphs.py": "3b7245e41f6f83b7e35826458b9742dd5209cd4da3a4fd2632881a9b38a1a226",
     "tools/test_27_assets.py": "4f49c449449375eba5f49bf501af62eaa9360e6de3fe3153cf10700a61b0b5ef",
@@ -168,6 +168,6 @@
     "tools/test_slider_ownership.py": "36fa45b50895b675b77bf84eb96cb2b1d04bc51aac63a5a134d9637631511df5",
     "tools/test_slider_transition.py": "ab32fe8a8feeef9588808c51a17a0ac80abe6d8ad5e2f8111c1443f078feccdf",
     "tools/test_transition_raster.py": "f09c23352c6657674a95cecb59ccedfff315e821b68f402cf91568f91d56d29c",
-    "tools/verify_delivery.py": "f99986ee16308e6ff16ad445d89498b1cb488f328f4eed43ed5764b355e77a54"
+    "tools/verify_delivery.py": "d01b3ccaab71d85bc50ae93d8351148900230e4edfc999d12d78406f2cf4c9a2"
   }
 }

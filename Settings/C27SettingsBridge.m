@@ -128,7 +128,7 @@ static id C27NativeSpecifiers(id host,SEL command) {
             state.toggle=[gSpecifierClass preferenceSpecifierNamed:@"启用插件" target:state.control set:@selector(setEnabled:specifier:) get:@selector(readEnabled:) detail:Nil cell:6 edit:Nil];
             [state.toggle setProperty:@"Enabled" forKey:@"key"];
             [state.toggle setProperty:@"com.ning.ios27.controlcenter27" forKey:@"defaults"];
-            [state.toggle setProperty:@NO forKey:@"default"];
+            [state.toggle setProperty:@YES forKey:@"default"];
             [state.toggle setProperty:@"NingCC27Enable" forKey:@"id"];
         }
         if(!state.group || !state.toggle)return original;

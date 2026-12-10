@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.11 deb bytes, thin Mach-O architectures, zero C18, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.12 deb bytes, Mach-O architectures, postinst, zero C18, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -40,6 +40,8 @@ def verify():
             retained = verify_retained_entries(data, prefix)
             settings = verify_settings_entries(data, prefix, require_adapter=True)
             metadata = control["control"][1]
+            assert "postinst" in control and (control["postinst"][0].mode & 0o111) == 0o111, "Missing executable postinst"
+            assert b"com.ning.ios27.controlcenter27.plist" in control["postinst"][1]
             icon_report = verify_sileo_icon(data, prefix, metadata)
 
             assert f"Architecture: iphoneos-{arch}".encode() in metadata

@@ -23,15 +23,37 @@ from patch_macho_c27 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.11"
+VERSION = "2.0.12"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
-    "极简流畅版 iOS 27.3 液态玻璃控制中心：补齐听力展开 3 张卡片液态玻璃、"
-    "普通无根包恢复 Fat 双切片全面兼容 A12+ Dopamine 与 A11 无根、RootHide 保持精简单切片 arm64e、"
-    "保留多库分立加载、启用开关置顶与设置页开关防左偏、录屏麦克风与亮度副滑块/6圆钮液态玻璃、"
-    "GPU 抓屏降发热优化与 27.3 全量 368 个 SF Symbols 8 图标及 15 套 .ca 动画。"
+    "极简流畅版 iOS 27.3 液态玻璃控制中心：彻底修复听力展开 3 张卡片液态玻璃与双材质遮挡、"
+    "修复编辑控制库音量滑块 50% 标签截断、新增首次安装默认启用（免手动开开关即刻生效）、"
+    "普通无根 Fat 双切片兼容 A12+ Dopamine 与 A11 无根、RootHide 精简单切片 arm64e、"
+    "多库分立加载与 27.3 全量 368 个 SF Symbols 8 图标及 15 套 .ca 动画。"
+)
+POSTINST_SCRIPT = (
+    b"#!/bin/sh\n"
+    b"PREF_DIR=\"/var/mobile/Library/Preferences\"\n"
+    b"PREF_FILE=\"$PREF_DIR/com.ning.ios27.controlcenter27.plist\"\n"
+    b"if [ ! -f \"$PREF_FILE\" ]; then\n"
+    b"    mkdir -p \"$PREF_DIR\" 2>/dev/null || true\n"
+    b"    cat > \"$PREF_FILE\" << 'EOF'\n"
+    b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    b"<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    b"<plist version=\"1.0\">\n"
+    b"<dict>\n"
+    b"\t<key>Enabled</key>\n"
+    b"\t<true/>\n"
+    b"</dict>\n"
+    b"</plist>\n"
+    b"EOF\n"
+    b"    chown mobile:mobile \"$PREF_FILE\" 2>/dev/null || true\n"
+    b"    chmod 600 \"$PREF_FILE\" 2>/dev/null || true\n"
+    b"    killall cfprefsd 2>/dev/null || true\n"
+    b"fi\n"
+    b"exit 0\n"
 )
 CONFLICT_PACKAGE_IDS = ("com.dao.ccless", "com.evgeniy558.controlcenter18", "com.ning.controlcenter18")
 BASELINES = (
@@ -524,6 +546,12 @@ def main():
         new_control = remove_icon_field(new_control)
         verify_sileo_icon(data, prefix, new_control)
         replace_content(control, "control", new_control)
+        postinst_info = tarfile.TarInfo("postinst")
+        postinst_info.mode = 0o755
+        postinst_info.uid = postinst_info.gid = 0
+        postinst_info.uname, postinst_info.gname = "root", "wheel"
+        postinst_info.size = len(POSTINST_SCRIPT)
+        control["postinst"] = (postinst_info, POSTINST_SCRIPT)
         out = dist / f"{PACKAGE_ID}_{VERSION}_iphoneos-{arch}.deb"
         write_deb(out, serialize_release_control(control), compress_data(serialize(data)))
         print(out.relative_to(ROOT), out.stat().st_size, hashlib.sha256(out.read_bytes()).hexdigest())

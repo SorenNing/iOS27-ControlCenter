@@ -627,11 +627,11 @@ static UIView *C27GlassFindHearingStack(UIView *root, NSUInteger depth) {
         if (found) return found;
     }
     if (depth == 0) {
-        // Fallback: any UIStackView inside a UIScrollView of HACCShortcutViewController
+        // Fallback: first UIStackView inside UIScrollView of HACCShortcutViewController
         NSMutableArray<UIView *> *todo = [NSMutableArray arrayWithObject:root];
         NSUInteger budget = 64;
         while (todo.count && budget--) {
-            UIView *node = todo.lastObject; [todo removeLastObject];
+            UIView *node = todo.firstObject; [todo removeObjectAtIndex:0];
             if ([node isKindOfClass:UIStackView.class]) return node;
             for (UIView *sub in node.subviews) [todo addObject:sub];
         }
@@ -650,30 +650,51 @@ static BOOL C27GlassHearingHasContent(UIView *view, NSUInteger depth) {
     return NO;
 }
 
-static void C27GlassFindHearingSurface(UIView *node, CGFloat cw, CGFloat ch, NSUInteger depth,
-                                       UIView **outMat, UIVisualEffectView **outVev) {
-    if (!node || depth > 4 || *outMat) return;
+static void C27GlassCollectHearingSurfaces(UIView *node, CGFloat cw, CGFloat ch, NSUInteger depth,
+                                           NSMutableArray<UIView *> *mats,
+                                           NSMutableArray<UIVisualEffectView *> *vevs) {
+    if (!node || depth > 5) return;
     for (UIView *sub in node.subviews) {
         if ([sub isKindOfClass:C27GlassView.class] || sub.hidden || sub.alpha <= 0.01) continue;
         CGFloat sw = sub.bounds.size.width, sh = sub.bounds.size.height;
-        if (isfinite(sw) && isfinite(sh) && sw >= cw - 6.0 && sh >= ch - 6.0) {
-            if (C27GlassIsMaterial(sub)) { *outMat = sub; return; }
-            if (!*outVev && [sub isKindOfClass:UIVisualEffectView.class]) *outVev = (UIVisualEffectView *)sub;
-            C27GlassFindHearingSurface(sub, cw, ch, depth + 1, outMat, outVev);
-            if (*outMat) return;
+        if (isfinite(sw) && isfinite(sh) && sw >= cw - 12.0 && sh >= ch - 12.0) {
+            if (C27GlassIsMaterial(sub)) {
+                [mats addObject:sub];
+                continue;
+            }
+            if ([sub isKindOfClass:UIVisualEffectView.class]) {
+                [vevs addObject:(UIVisualEffectView *)sub];
+            }
+            C27GlassCollectHearingSurfaces(sub, cw, ch, depth + 1, mats, vevs);
         }
     }
 }
 
-static BOOL C27GlassVisitHearingCards(UIView *buttonMod, UIView *scope, NSMutableSet<UIView *> *seen) {
-    if (!buttonMod || buttonMod.bounds.size.width <= 120.0) return NO;
-    id vcObj = C27GlassIvar(buttonMod, "_vc");
-    if (![vcObj isKindOfClass:UIViewController.class]) return NO;
-    const char *vcName = class_getName([vcObj class]);
-    if (!vcName || strstr(vcName, "HACC") == NULL) return NO;
-    UIView *vcView = ((UIViewController *)vcObj).viewIfLoaded;
-    if (!vcView || ![vcView isDescendantOfView:buttonMod]) return NO;
-    UIView *stackView = C27GlassFindHearingStack(vcView, 0);
+static BOOL C27GlassIsHearingHostView(UIView *view) {
+    if (!view || view.bounds.size.width <= 120.0) return NO;
+    id nr = view.nextResponder;
+    if ([nr isKindOfClass:UIViewController.class]) {
+        const char *name = class_getName([nr class]);
+        if (name && (strstr(name, "HACCShortcut") != NULL || strstr(name, "HACCModule") != NULL)) return YES;
+    }
+    return NO;
+}
+
+static BOOL C27GlassVisitHearingCards(UIView *hostView, UIView *scope, NSMutableSet<UIView *> *seen) {
+    if (!hostView || hostView.bounds.size.width <= 120.0) return NO;
+    UIView *searchRoot = nil;
+    if (C27GlassIsHearingHostView(hostView)) {
+        searchRoot = hostView;
+    } else {
+        id vcObj = C27GlassIvar(hostView, "_vc");
+        if (![vcObj isKindOfClass:UIViewController.class]) return NO;
+        const char *vcName = class_getName([vcObj class]);
+        if (!vcName || strstr(vcName, "HACC") == NULL) return NO;
+        UIView *vcView = ((UIViewController *)vcObj).viewIfLoaded;
+        if (!vcView || ![vcView isDescendantOfView:hostView]) return NO;
+        searchRoot = vcView;
+    }
+    UIView *stackView = C27GlassFindHearingStack(searchRoot, 0);
     if (![stackView isKindOfClass:UIStackView.class]) return NO;
     UIStackView *stack = (UIStackView *)stackView;
     BOOL boundAny = NO;
@@ -682,16 +703,27 @@ static BOOL C27GlassVisitHearingCards(UIView *buttonMod, UIView *scope, NSMutabl
         CGFloat cw = card.bounds.size.width, ch = card.bounds.size.height;
         if (cw < 100.0 || ch < 24.0) continue;
         CGFloat r = MIN(ch * 0.5, 37.0);
-        UIView *mat = C27GlassIsMaterial(card) ? card : nil;
-        UIVisualEffectView *vev = [card isKindOfClass:UIVisualEffectView.class] ? (UIVisualEffectView *)card : nil;
-        if (!mat) {
-            C27GlassFindHearingSurface(card, cw, ch, 0, &mat, &vev);
-        }
-        if (mat) {
-            BOOL noContent = !C27GlassHearingHasContent(mat, 0);
-            C27GlassBind(mat, scope, noContent, !noContent, r, seen);
-            boundAny = boundAny || [seen containsObject:mat];
-        } else if (vev) {
+        NSMutableArray<UIView *> *mats = [NSMutableArray array];
+        NSMutableArray<UIVisualEffectView *> *vevs = [NSMutableArray array];
+        if (C27GlassIsMaterial(card)) [mats addObject:card];
+        else if ([card isKindOfClass:UIVisualEffectView.class]) [vevs addObject:(UIVisualEffectView *)card];
+        C27GlassCollectHearingSurfaces(card, cw, ch, 0, mats, vevs);
+        if (mats.count > 0) {
+            UIView *primary = mats.firstObject;
+            BOOL noContent = !C27GlassHearingHasContent(primary, 0);
+            C27GlassBind(primary, scope, noContent, !noContent, r, seen);
+            C27GlassBinding *pb = objc_getAssociatedObject(primary, &bindingKey);
+            BOOL ready = pb && pb.glass.ready;
+            for (NSUInteger i = 1; i < mats.count; i++) {
+                UIView *extraMat = mats[i];
+                if (!C27GlassHearingHasContent(extraMat, 0)) {
+                    C27GlassSuppressSurface(extraMat, ready);
+                    [seen addObject:extraMat];
+                }
+            }
+            boundAny = boundAny || [seen containsObject:primary];
+        } else if (vevs.count > 0) {
+            UIVisualEffectView *vev = vevs.firstObject;
             BOOL noContent = !C27GlassHearingHasContent(vev.contentView, 0);
             UIView *anchor = noContent ? (UIView *)vev : vev.contentView;
             C27GlassBind(anchor, scope, noContent, !noContent, r, seen);
@@ -729,6 +761,9 @@ static void C27GlassWalk(UIView *view, UIView *scope, BOOL slider,
             }
         }
         return;
+    }
+    if (C27GlassIsHearingHostView(view)) {
+        if (C27GlassVisitHearingCards(view,scope,seen)) return;
     }
     if (C27GlassIs(view,"C27ButtonModuleView")) {
         C27GlassVisitBrightnessOptions(view,scope,seen);
@@ -967,6 +1002,21 @@ void C27GlassRefreshModules(id shell) {
                 [content isDescendantOfView:shellRoot] && ![content isDescendantOfView:wrapper]) {
                 NSUInteger expandedBudget=2048;
                 C27GlassWalk(content,content,NO,seen,0,&expandedBudget);
+            }
+        }
+        if (c27RefreshExpanded && shellRoot) {
+            // Expanded Hearing module can live inside C27ModuleContainerViewController
+            // under shellRoot outside wrapper/content; scan for HACCShortcutViewController.
+            NSMutableArray<UIView *> *haccTodo = [NSMutableArray arrayWithObject:shellRoot];
+            NSUInteger haccBudget = 256;
+            while (haccTodo.count && haccBudget--) {
+                UIView *node = haccTodo.firstObject; [haccTodo removeObjectAtIndex:0];
+                if (!node || node.hidden || node.alpha <= 0.01 || [node isKindOfClass:C27GlassView.class]) continue;
+                if (C27GlassIsHearingHostView(node)) {
+                    C27GlassVisitHearingCards(node, node, seen);
+                    continue;
+                }
+                for (UIView *sub in node.subviews) [haccTodo addObject:sub];
             }
         }
         C27GlassVisitPanels(shell,shellRoot,seen);

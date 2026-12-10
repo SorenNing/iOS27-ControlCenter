@@ -5,7 +5,7 @@
 - (id)readEnabled:(__unused id)specifier {
     CFPreferencesAppSynchronize(CFSTR("com.ning.ios27.controlcenter27"));
     id value=CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("Enabled"),CFSTR("com.ning.ios27.controlcenter27")));
-    return [value isKindOfClass:NSNumber.class]?@([value boolValue]):@NO;
+    return [value isKindOfClass:NSNumber.class]?@([value boolValue]):@YES;
 }
 - (void)setEnabled:(id)value specifier:(__unused id)specifier {
     if(![value isKindOfClass:NSNumber.class])return;

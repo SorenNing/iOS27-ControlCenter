@@ -74,6 +74,15 @@ static BOOL C27GlassLayerInFlight(CALayer *layer) {
         !CATransform3DEqualToTransform(p.sublayerTransform,layer.sublayerTransform) ||
         fabs(p.cornerRadius-layer.cornerRadius)>0.01;
 }
+static BOOL C27GlassLayerVisuallySettled(CALayer *layer) {
+    CALayer *p = layer.presentationLayer;
+    if (!p) return YES;
+    return fabs(p.bounds.size.width - layer.bounds.size.width) <= 0.6 &&
+           fabs(p.bounds.size.height - layer.bounds.size.height) <= 0.6 &&
+           fabs(p.position.x - layer.position.x) <= 0.6 &&
+           fabs(p.position.y - layer.position.y) <= 0.6 &&
+           fabs(p.cornerRadius - layer.cornerRadius) <= 0.6;
+}
 static BOOL C27GlassIs(id view, const char *name) {
     if (!view || !name) return NO;
     // Cache hot class pointers once resolved non-Nil to avoid thousands of
@@ -1642,8 +1651,8 @@ static void C27MediaClockLayerAdded(CALayer *source, CAAnimation *animation, NSS
     if (ok) {
         const NSUInteger epoch = ++clock.settleEpoch;
         __weak C27MediaNativeClock *weakClock = clock;
-        const int64_t checksMs[3] = {380, 620, 920};
-        for (NSUInteger i = 0; i < 3; i++) {
+        const int64_t checksMs[4] = {220, 320, 480, 750};
+        for (NSUInteger i = 0; i < 4; i++) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, checksMs[i] * NSEC_PER_MSEC),
                            dispatch_get_main_queue(), ^{
                 C27MediaNativeClock *live = weakClock;
@@ -1653,6 +1662,8 @@ static void C27MediaClockLayerAdded(CALayer *source, CAAnimation *animation, NSS
                 if (!C27SliderClockHasGeometry(src) || !C27GlassLayerInFlight(src)) {
                     [live.binding.glass reconcileNativeClockWithSource:src];
                     C27MediaClockSyncModel(live, NO);
+                } else if (C27GlassLayerVisuallySettled(src)) {
+                    [live.binding.glass settleTransitionRimEarly];
                 }
             });
         }

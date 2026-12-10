@@ -548,15 +548,15 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _transitionShadeLayer=[CALayer layer];
     _transitionShadeLayer.actions=actions;
     _transitionShadeLayer.backgroundColor=NULL;
-    _transitionShadeLayer.borderWidth=1.0;
-    _transitionShadeLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.36].CGColor;
+    _transitionShadeLayer.borderWidth=2.0;
+    _transitionShadeLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.34].CGColor;
     _transitionShadeLayer.opacity=0;
     _transitionShadeLayer.hidden=YES;
     _transitionShadeMask=[CAGradientLayer layer];
     _transitionShadeMask.actions=actions;
     _transitionShadeMask.startPoint=CGPointMake(0.0,0.5);
     _transitionShadeMask.endPoint=CGPointMake(1.0,0.5);
-    _transitionShadeMask.locations=@[@0.0,@0.16,@0.84,@1.0];
+    _transitionShadeMask.locations=@[@0.0,@0.18,@0.82,@1.0];
     _transitionShadeMask.colors=@[
         (__bridge id)[UIColor colorWithWhite:1.0 alpha:1.0].CGColor,
         (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
@@ -574,14 +574,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _transitionInnerGlowLayer=[CALayer layer];
     _transitionInnerGlowLayer.actions=actions;
     _transitionInnerGlowLayer.backgroundColor=NULL;
-    _transitionInnerGlowLayer.borderWidth=2.8;
-    _transitionInnerGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
+    _transitionInnerGlowLayer.borderWidth=3.6;
+    _transitionInnerGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.09].CGColor;
     [_transitionRimGroup addSublayer:_transitionInnerGlowLayer];
     _transitionRimLayer=[CALayer layer];
     _transitionRimLayer.actions=actions;
     _transitionRimLayer.backgroundColor=NULL;
-    _transitionRimLayer.borderWidth=1.05;
-    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.29].CGColor;
+    _transitionRimLayer.borderWidth=1.25;
+    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.34].CGColor;
     [_transitionRimGroup addSublayer:_transitionRimLayer];
     _transitionRimMask=[CAGradientLayer layer];
     _transitionRimMask.actions=actions;
@@ -692,9 +692,9 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         }
         return;
     }
-    CGFloat rimAlpha = _desiredSpec.dark ? 0.33 : 0.29;
-    CGFloat innerAlpha = _desiredSpec.dark ? 0.095 : 0.075;
-    CGFloat shadeAlpha = _desiredSpec.dark ? 0.52 : 0.36;
+    CGFloat rimAlpha = _desiredSpec.dark ? 0.48 : 0.34;
+    CGFloat innerAlpha = _desiredSpec.dark ? 0.15 : 0.09;
+    CGFloat shadeAlpha = _desiredSpec.dark ? 0.72 : 0.34;
     if (_transitionRimActive == active) {
         if (active) {
             _transitionRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:rimAlpha].CGColor;
@@ -764,26 +764,26 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             CABasicAnimation *fadeIn = [CABasicAnimation animationWithKeyPath:@"opacity"];
             fadeIn.fromValue = @0.0;
             fadeIn.toValue = @1.0;
-            fadeIn.duration = 0.08;
-            fadeIn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            fadeIn.duration = 0.12;
+            fadeIn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
             [_shadeLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
             [_glowLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
             [_shadowLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
             CABasicAnimation *fadeOut = [CABasicAnimation animationWithKeyPath:@"opacity"];
             fadeOut.fromValue = @1.0;
             fadeOut.toValue = @0.0;
-            fadeOut.duration = 0.08;
-            fadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            fadeOut.duration = 0.12;
+            fadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
             [_transitionRimGroup addAnimation:fadeOut forKey:@"c27.rim.fade"];
             [_transitionShadeLayer addAnimation:[fadeOut copy] forKey:@"c27.rim.fade"];
             CABasicAnimation *shFadeOut = [CABasicAnimation animationWithKeyPath:@"opacity"];
             shFadeOut.fromValue = @0.018;
             shFadeOut.toValue = @0.0;
-            shFadeOut.duration = 0.08;
-            shFadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            shFadeOut.duration = 0.12;
+            shFadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
             [_transitionShadowLayer addAnimation:shFadeOut forKey:@"c27.rim.fade"];
             __weak C27GlassView *weakSelf = self;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 90 * NSEC_PER_MSEC),
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 130 * NSEC_PER_MSEC),
                            dispatch_get_main_queue(), ^{
                 C27GlassView *view = weakSelf;
                 if (!view || view->_transitionRimEpoch != epoch || view->_transitionRimActive) return;
@@ -801,6 +801,19 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         }
     }
     [CATransaction commit];
+}
+
+- (void)settleTransitionRimEarly {
+    if (!_transitionRimActive) return;
+    if (_installedRaster && !_installedCompact && _desiredSpec.width > 0 &&
+        fabs(_installedSpec.width - _desiredSpec.width) <= 1.0 &&
+        fabs(_installedSpec.height - _desiredSpec.height) <= 1.0 &&
+        fabs(_installedSpec.radius - _desiredSpec.radius) <= 1.0) {
+        _radiusChangedInTransition = NO;
+        [self c27SetTransitionRimActive:NO animated:YES];
+    } else if (_desiredKey && ![_attemptedKey isEqualToString:_desiredKey]) {
+        [self c27ScheduleImmediate:YES];
+    }
 }
 
 - (void)c27SyncBackdropActive {
@@ -877,6 +890,17 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     // Now Playing 40pt<->22pt), mute mismatched 9-slice rasters and show the
     // lockstep plusL transition rim so edges stay continuous without ghosting.
     BOOL radiusMismatch = _installedRaster && fabs(_installedSpec.radius - spec.radius) > 1.5;
+    if (_installedRaster && (radiusMismatch || _transitionRimActive || _radiusChangedInTransition)) {
+        // While the live GPU transition rim owns the border during a radius
+        // jump, skip rendering a throwaway compact sprite and pre-render the
+        // true full-resolution destination SDF in the background so it is
+        // ready the instant visual motion settles (~220ms).
+        [self c27SetTransitionRimActive:YES animated:NO];
+        [self c27RetargetRaster:spec];
+        [self c27SetReady:YES];
+        [self c27ScheduleImmediate:YES];
+        return;
+    }
     if ([self c27InstallCompact:spec key:key]) {
         if (radiusMismatch && fabs(_installedSpec.radius - spec.radius) > 1.5) {
             [self c27SetTransitionRimActive:YES animated:NO];
@@ -1134,11 +1158,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         if (_transitionShadowLayer.cornerCurve!=curve) _transitionShadowLayer.cornerCurve=curve;
     }
     if (_transitionShadeLayer) {
-        if (!CGRectEqualToRect(_transitionShadeLayer.frame,body)) _transitionShadeLayer.frame=body;
-        if (fabs(_transitionShadeLayer.cornerRadius-radius)>1e-4) _transitionShadeLayer.cornerRadius=radius;
+        const CGFloat shadeOutset = C27BodyInset + 1.5;
+        CGRect shadeFrame = CGRectInset(body, -shadeOutset, -shadeOutset);
+        CGFloat shadeRadius = radius + shadeOutset;
+        if (!CGRectEqualToRect(_transitionShadeLayer.frame,shadeFrame)) _transitionShadeLayer.frame=shadeFrame;
+        if (fabs(_transitionShadeLayer.cornerRadius-shadeRadius)>1e-4) _transitionShadeLayer.cornerRadius=shadeRadius;
         if (_transitionShadeLayer.cornerCurve!=curve) _transitionShadeLayer.cornerCurve=curve;
         if (_transitionShadeMask) {
-            CGRect maskBounds=CGRectMake(0,0,body.size.width,body.size.height);
+            CGRect maskBounds=CGRectMake(0,0,shadeFrame.size.width,shadeFrame.size.height);
             if (!CGRectEqualToRect(_transitionShadeMask.frame,maskBounds)) _transitionShadeMask.frame=maskBounds;
         }
     }

@@ -93,9 +93,10 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         if (center) { [layers addObject:layer]; [animations addObject:center];
             [keys addObject:C27NativeClockKey(key,@"center")]; }
         if (i<bodies.count && layer!=_transitionRimGroup) {
+            const CGFloat rInset = (layer == _transitionShadeLayer) ? 0.0 : C27BodyInset;
             CAAnimation *radius=C27SliderMapAnimation(animation,
                 capsuleRadius ? C27SliderAnimationCapsuleRadius : C27SliderAnimationRadius,
-                0,C27BodyInset,source,&supported);
+                0,rInset,source,&supported);
             if (!supported) return NO;
             if (radius) { [layers addObject:layer]; [animations addObject:radius];
                 [keys addObject:C27NativeClockKey(key,@"radius")]; }

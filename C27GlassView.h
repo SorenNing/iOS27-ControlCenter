@@ -44,6 +44,8 @@ API_AVAILABLE(ios(13.0))
 - (void)removeNativeClockAnimationForKey:(NSString *)key;
 - (void)removeAllNativeClockAnimations;
 - (void)reconcileNativeClockWithSource:(nullable CALayer *)source;
+/** Crossfade smoothly back to the full SDF raster once visual motion has settled. */
+- (void)settleTransitionRimEarly;
 
 /** YES only after the Light material and decorative layers are installed.
  * After the initial raster, a current-radius optical sprite follows active resizing.

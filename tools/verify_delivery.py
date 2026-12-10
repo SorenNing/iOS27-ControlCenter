@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.19 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.20 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -149,6 +149,7 @@ def verify():
                 b"glassBackdropSuspended",
                 b"setGlassBackdropSuspended:",
                 b"reconcileNativeClockWithSource:",
+                b"settleTransitionRimEarly",
                 b"_transitionShadowLayer",
                 b"_transitionShadeLayer",
                 b"_transitionRimGroup",

@@ -311,8 +311,8 @@ static void C27SliderClockAdded(CALayer *source,CAAnimation *animation,NSString 
     clock.writing=NO;
     __weak UIView *weakSlider = clock.slider;
     __weak C27SliderNativeClock *weakClock = clock;
-    const int64_t settleMs[2] = {420, 740};
-    for (NSUInteger i = 0; i < 2; i++) {
+    const int64_t settleMs[3] = {240, 380, 620};
+    for (NSUInteger i = 0; i < 3; i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, settleMs[i] * NSEC_PER_MSEC),
                        dispatch_get_main_queue(), ^{
             UIView *liveSlider = weakSlider;
@@ -322,6 +322,8 @@ static void C27SliderClockAdded(CALayer *source,CAAnimation *animation,NSString 
             if (!liveSel || liveSel.binding != liveClock.binding) return;
             if (!C27SliderClockHasGeometry(liveClock.source)) {
                 C27SliderFinishNativeClock(liveSlider, liveSel);
+            } else if (C27GlassLayerVisuallySettled(liveClock.source)) {
+                [liveClock.binding.glass settleTransitionRimEarly];
             }
         });
     }

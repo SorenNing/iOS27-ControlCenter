@@ -46,9 +46,9 @@ def test():
   assert control_version(baseline_metadata)==b'1.0'
   # Round-trip the exact control archive that the packager passes to write_deb.
   release_metadata=archive(serialize_release_control(control))['control'][1]
-  assert control_version(release_metadata)==b'2.0.19'
+  assert control_version(release_metadata)==b'2.0.20'
   assert control['control'][1]==baseline_metadata
-  assert (b'\n'+release_metadata).replace(b'\nVersion: 2.0.19\n',b'\nVersion: 1.0\n',1)==b'\n'+baseline_metadata
+  assert (b'\n'+release_metadata).replace(b'\nVersion: 2.0.20\n',b'\nVersion: 1.0\n',1)==b'\n'+baseline_metadata
   for metadata in (prefix+'Library/ControlCenter/Bundles/CCSIM.bundle/Info.plist',):
    assert plistlib.loads(data[metadata][1])['CFBundleShortVersionString']=='1.0'
   # Poison the input with a removed module registration and ensure failure.

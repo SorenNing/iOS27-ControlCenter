@@ -114,20 +114,32 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         [_nativeClockKeys addObject:key];
         for (NSUInteger i=0;i<layers.count;i++) [layers[i] addAnimation:animations[i] forKey:keys[i]];
         if (subSize || subCenter) {
+            if (_transitionRimMask) {
+                if (!_nativeClockSublayers) _nativeClockSublayers=[NSHashTable weakObjectsHashTable];
+                [_nativeClockSublayers addObject:_transitionRimMask];
+                if (subSize) [_transitionRimMask addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
+                if (subCenter) [_transitionRimMask addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
+            }
             for (CALayer *sub in _material.layer.sublayers) {
                 if (!C27NativeClockFullSublayer(sub,_material.layer)) continue;
                 if (!_nativeClockSublayers) _nativeClockSublayers=[NSHashTable weakObjectsHashTable];
                 [_nativeClockSublayers addObject:sub];
                 if (subSize) [sub addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
                 if (subCenter) [sub addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
+                for (CALayer *nested in sub.sublayers) {
+                    if (!C27NativeClockFullSublayer(nested,sub)) continue;
+                    [_nativeClockSublayers addObject:nested];
+                    if (subSize) [nested addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
+                    if (subCenter) [nested addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
+                }
             }
         }
         // Whenever cornerRadius changes during expand/collapse (capsule sliders
-        // 34pt<->62pt or Now Playing 40pt<->22pt), fixed-radius 9-slice bitmaps
-        // cannot match the live curvature. Swap to the 120Hz lockstep plusL
-        // _transitionRimLayer so edges remain bright and crisp without ghosting.
+        // 34pt<->62pt or Now Playing 42pt<->31pt), fixed-radius 9-slice bitmaps
+        // cannot match the live curvature. Swap smoothly to the 120Hz lockstep
+        // top/bottom-masked _transitionRimLayer so edges never flash or ghost.
         if (radiusTransition) {
-            [self c27SetTransitionRimActive:YES animated:NO];
+            [self c27SetTransitionRimActive:YES animated:YES];
         }
         [CATransaction commit];
         installed=YES;
@@ -145,6 +157,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     NSMutableSet<CALayer *> *layers=[NSMutableSet setWithObjects:self.layer,
         _material.layer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer,_shadeLayer,_glowLayer,_shadowLayer,nil];
     if (_gaussianLayer) [layers addObject:_gaussianLayer];
+    if (_transitionRimMask) [layers addObject:_transitionRimMask];
     if (_material.layer.sublayers.count) [layers addObjectsFromArray:_material.layer.sublayers];
     if (_nativeClockSublayers.count) [layers addObjectsFromArray:_nativeClockSublayers.allObjects];
     for (CALayer *layer in layers)
@@ -153,7 +166,9 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     [_nativeClockKeys removeObject:key];
     if (!_nativeClockKeys.count) {
         [_nativeClockSublayers removeAllObjects];
-        [self c27SetTransitionRimActive:NO animated:YES];
+        if (!_followingTransition) {
+            [self c27SetTransitionRimActive:NO animated:YES];
+        }
     }
 }
 

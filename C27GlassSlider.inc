@@ -383,7 +383,7 @@ static void C27SliderSyncGeometry(UIView *slider) {
                         }
                     }
                 }
-                CAFrameRateRange range=needsHighRate ? CAFrameRateRangeDefault : CAFrameRateRangeMake(15, 30, 20);
+                CAFrameRateRange range=needsHighRate ? CAFrameRateRangeMake(60, 120, 120) : CAFrameRateRangeMake(15, 30, 20);
                 if (c27SliderLink.preferredFrameRateRange.preferred!=range.preferred)
                     c27SliderLink.preferredFrameRateRange=range;
             }

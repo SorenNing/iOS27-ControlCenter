@@ -98,8 +98,8 @@ static inline BOOL C27FillMaskSyncGeometry(CALayer *mask, CALayer *refLayer, CAL
     if (usePresentation) {
         CALayer *rp = refLayer.presentationLayer;
         CALayer *fp = fillLayer.presentationLayer;
-        if ((rp == nil) != (fp == nil)) return NO;
-        if (rp) { rLayer = rp; fLayer = fp; }
+        rLayer = rp ?: refLayer;
+        fLayer = fp ?: fillLayer;
     }
     CGRect refBounds = rLayer.bounds;
     if (!C27FillMaskFiniteRect(refBounds)) return NO;

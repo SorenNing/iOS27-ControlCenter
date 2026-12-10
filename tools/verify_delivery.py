@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.14 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.15 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform

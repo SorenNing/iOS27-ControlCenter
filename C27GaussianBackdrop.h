@@ -54,7 +54,7 @@ static inline CALayer *C27CreateGaussianBackdrop(void) {
         [layer setValue:@0.25 forKey:@"scale"];
         [layer setValue:@YES forKey:@"windowServerAware"];
         if ([layer respondsToSelector:NSSelectorFromString(@"setReducesCaptureBitDepth:")])
-            [layer setValue:@YES forKey:@"reducesCaptureBitDepth"];
+            [layer setValue:@NO forKey:@"reducesCaptureBitDepth"];
         if ([layer respondsToSelector:NSSelectorFromString(@"setMarginWidth:")])
             [layer setValue:@0.0 forKey:@"marginWidth"];
         if ([layer respondsToSelector:NSSelectorFromString(@"setIgnoresScreenClip:")])

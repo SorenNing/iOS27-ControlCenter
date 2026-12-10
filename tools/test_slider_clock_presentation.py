@@ -58,12 +58,13 @@ static void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
 @interface C27GlassView : NSObject {
  TestPlate *_material;
  CALayer *_gaussianLayer,*_neutralTintLayer,*_warmTintLayer,*_transitionRimLayer,*_shadeLayer,*_glowLayer,*_shadowLayer;
+ CAGradientLayer *_transitionRimMask;
  CAShapeLayer *_resizeRim,*_resizeShadow;
  NSObject *_installedRaster;
  C27GlassSpec _desiredSpec,_installedSpec;
  NSMutableSet<NSString *> *_nativeClockKeys;
  NSHashTable<CALayer *> *_nativeClockSublayers;
- BOOL _transitionRimActive;
+ BOOL _transitionRimActive, _followingTransition;
 }
 @property(nonatomic,strong) CALayer *layer;
 @property(nonatomic,strong) NSObject *window;

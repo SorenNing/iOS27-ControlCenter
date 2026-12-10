@@ -19,8 +19,8 @@ static const CGFloat C27EdgeMargin = 2.0;
 static const CGFloat C27ShadowMargin = 17.0; /* ceil(3*2.8 + 8.03) */
 static const size_t C27MaxDimension = 2048;
 static const size_t C27MaxPixels = 1024 * 1024;
-static const NSUInteger C27CacheLimit = 16 * 1024 * 1024;
-static const NSUInteger C27CacheEntries = 24;
+static const NSUInteger C27CacheLimit = 24 * 1024 * 1024;
+static const NSUInteger C27CacheEntries = 48;
 
 typedef struct {
     CGFloat width, height, radius, scale, shadowScale;
@@ -439,6 +439,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     UIVisualEffectView *_material;
     CALayer *_gaussianLayer;
     CALayer *_neutralTintLayer, *_warmTintLayer, *_transitionRimLayer, *_shadowLayer, *_shadeLayer, *_glowLayer;
+    CAGradientLayer *_transitionRimMask;
     CAShapeLayer *_resizeRim, *_resizeShadow;
     C27GlassRequest *_activeRequest;
     C27GlassRaster *_installedRaster;
@@ -529,10 +530,22 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _transitionRimLayer.actions=actions;
     _transitionRimLayer.backgroundColor=NULL;
     _transitionRimLayer.borderWidth=1.0;
-    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.40].CGColor;
+    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
     _transitionRimLayer.compositingFilter=@"plusL";
     _transitionRimLayer.opacity=0;
     _transitionRimLayer.hidden=YES;
+    _transitionRimMask=[CAGradientLayer layer];
+    _transitionRimMask.actions=actions;
+    _transitionRimMask.startPoint=CGPointMake(0.5,0.0);
+    _transitionRimMask.endPoint=CGPointMake(0.5,1.0);
+    _transitionRimMask.locations=@[@0.0,@0.18,@0.82,@1.0];
+    _transitionRimMask.colors=@[
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:1.0].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:1.0].CGColor
+    ];
+    _transitionRimLayer.mask=_transitionRimMask;
     [self.layer addSublayer:_transitionRimLayer];
     _resizeShadow=[CAShapeLayer layer];
     _resizeShadow.fillColor=UIColor.blackColor.CGColor;
@@ -609,9 +622,16 @@ static NSString *C27SpecKey(C27GlassSpec s) {
 }
 
 - (void)c27SetTransitionRimActive:(BOOL)active animated:(BOOL)animated {
+    // Never reveal a stale-radius 9-slice raster before the target-radius
+    // raster has been installed; keep the lockstep transition rim active until
+    // c27Install: delivers the matching curvature.
+    if (!active && _installedRaster && _desiredSpec.width > 0 &&
+        fabs(_installedSpec.radius - _desiredSpec.radius) > 1.0) {
+        return;
+    }
     if (_transitionRimActive == active) {
         if (active) {
-            CGFloat rimAlpha = _desiredSpec.dark ? 0.44 : 0.38;
+            CGFloat rimAlpha = _desiredSpec.dark ? 0.24 : 0.20;
             _transitionRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:rimAlpha].CGColor;
         }
         return;
@@ -624,7 +644,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     [_shadowLayer removeAnimationForKey:@"c27.rim.fade"];
     [_transitionRimLayer removeAnimationForKey:@"c27.rim.fade"];
     if (active) {
-        CGFloat rimAlpha = _desiredSpec.dark ? 0.44 : 0.38;
+        CGFloat rimAlpha = _desiredSpec.dark ? 0.24 : 0.20;
         _transitionRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:rimAlpha].CGColor;
         _transitionRimLayer.hidden = NO;
         _transitionRimLayer.opacity = 1;
@@ -632,7 +652,23 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         _glowLayer.opacity = 0;
         _shadowLayer.opacity = 0;
         _material.layer.borderWidth = 0.5;
-        _material.layer.borderColor = [UIColor colorWithWhite:0.0 alpha:0.14].CGColor;
+        _material.layer.borderColor = [UIColor colorWithWhite:0.0 alpha:0.08].CGColor;
+        if (animated && self.window && !self.hidden) {
+            CABasicAnimation *fadeOut = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            fadeOut.fromValue = @1.0;
+            fadeOut.toValue = @0.0;
+            fadeOut.duration = 0.06;
+            fadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            [_shadeLayer addAnimation:fadeOut forKey:@"c27.rim.fade"];
+            [_glowLayer addAnimation:fadeOut forKey:@"c27.rim.fade"];
+            [_shadowLayer addAnimation:fadeOut forKey:@"c27.rim.fade"];
+            CABasicAnimation *fadeIn = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            fadeIn.fromValue = @0.0;
+            fadeIn.toValue = @1.0;
+            fadeIn.duration = 0.06;
+            fadeIn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            [_transitionRimLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
+        }
     } else {
         _shadeLayer.opacity = 1;
         _glowLayer.opacity = 1;
@@ -644,7 +680,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             CABasicAnimation *fadeIn = [CABasicAnimation animationWithKeyPath:@"opacity"];
             fadeIn.fromValue = @0.0;
             fadeIn.toValue = @1.0;
-            fadeIn.duration = 0.11;
+            fadeIn.duration = 0.09;
             fadeIn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
             [_shadeLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
             [_glowLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
@@ -652,7 +688,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             CABasicAnimation *fadeOut = [CABasicAnimation animationWithKeyPath:@"opacity"];
             fadeOut.fromValue = @1.0;
             fadeOut.toValue = @0.0;
-            fadeOut.duration = 0.11;
+            fadeOut.duration = 0.09;
             fadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
             [_transitionRimLayer addAnimation:fadeOut forKey:@"c27.rim.fade"];
         } else {
@@ -977,6 +1013,10 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         if (!CGRectEqualToRect(_transitionRimLayer.frame,body)) _transitionRimLayer.frame=body;
         if (fabs(_transitionRimLayer.cornerRadius-radius)>1e-4) _transitionRimLayer.cornerRadius=radius;
         if (_transitionRimLayer.cornerCurve!=curve) _transitionRimLayer.cornerCurve=curve;
+        if (_transitionRimMask) {
+            CGRect maskBounds=CGRectMake(0,0,body.size.width,body.size.height);
+            if (!CGRectEqualToRect(_transitionRimMask.frame,maskBounds)) _transitionRimMask.frame=maskBounds;
+        }
     }
 }
 
@@ -1175,9 +1215,6 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     }
     if (_shadowLayer.hidden || _shadeLayer.hidden || _glowLayer.hidden)
         _shadowLayer.hidden = _shadeLayer.hidden = _glowLayer.hidden = NO;
-    if (!_nativeClockKeys.count && !_followingTransition) {
-        [self c27SetTransitionRimActive:NO animated:NO];
-    }
     if (self.hidden || !self.window || self.alpha <= 0.01) {
         C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
         C27SetBackdropLayersEnabled(_material.layer, NO, 3);
@@ -1190,6 +1227,9 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _installedKey = key;
     _installedSpec = s;
     _installedBounds = self.bounds;
+    if (!_nativeClockKeys.count && !_followingTransition && _transitionRimActive) {
+        [self c27SetTransitionRimActive:NO animated:YES];
+    }
     /* Full-layer atomic installation precedes the observable readiness event.
      * This means configured, not a promise about compositor presentation time. */
     [self c27SetReady:YES];

@@ -23,14 +23,15 @@ from patch_macho_c27 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.14"
+VERSION = "2.0.15"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
-    "极简流畅版 iOS 27.3 液态玻璃控制中心：彻底修复听力展开 3 卡内部三层材质遮挡、"
-    "修复定时器与字体大小分段滑块横线伸出胶囊圆角、升级音量/亮度与音乐播放器展开收起 120Hz 连续亮边过渡、"
-    "全面优化流畅度与 GPU/内存发热开销、彻底删除 CC+ CPU 模块并保留首次安装默认启用与 27.3 全量图标。"
+    "极简流畅版 iOS 27.3 液态玻璃控制中心：根治音乐播放器收起后卡死 42pt 圆角露方耳与氛围层曲率差、"
+    "将展开收起过渡亮边改为仅顶底柔光渐变并禁止旧半径光栅提前淡回消除全部边缘闪白、"
+    "修复 iOS 16/17 音量亮度展开白条遮罩右侧裁切与回跳、"
+    "两层同步毛玻璃子层动画与 60-120Hz 顺滑跟手、关闭降位深消除 P3 屏幕 5-bit 色带并优化 48 项光栅缓存。"
 )
 POSTINST_SCRIPT = (
     b"#!/bin/sh\n"

@@ -683,8 +683,12 @@ static void C27FillMaskLayerRemoved(CALayer *layer, NSString *key, BOOL all) {
         }];
         state.writing = NO;
         if (C27FillMaskResolveRef(state)) {
+            BOOL stillInFlight = C27GlassLayerInFlight(state.fillLayer) ||
+                                 C27GlassLayerInFlight(state.activeRefLayer);
             BOOL fallback = C27FillMaskStateNeedsFallback(state);
-            C27FillMaskApplyMaskModel(state, fallback);
+            if (fallback || !stillInFlight) {
+                C27FillMaskApplyMaskModel(state, fallback || stillInFlight);
+            }
         }
     }
 }

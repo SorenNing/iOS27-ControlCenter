@@ -1002,8 +1002,21 @@ static void C27GlassBindMedia(UIView *media, NSMutableSet<UIView *> *seen) {
     C27PillApplyNowPlayingRadius(media);
     C27GlassUpdateArtwork(media);
     UIView *surface=C27GlassIvar(media,"_material");
-    if (C27GlassDedicatedMaterial(surface) && [surface isDescendantOfView:media])
+    if (C27GlassDedicatedMaterial(surface) && [surface isDescendantOfView:media]) {
         C27GlassBind(surface,media,YES,NO,surface.layer.cornerRadius,seen);
+        // Keep _glowClip's corner curve matched to C27GlassView (G2 continuous
+        // on 2x2/4x2/expanded cards, circular on 1-row pill strips) so album
+        // ambient glow never leaks outside the 4 corners.
+        UIView *glowClip=C27GlassIvar(media,"_glowClip");
+        if ([glowClip isKindOfClass:UIView.class] && C27GlassFiniteRect(surface.bounds)) {
+            CGFloat r=surface.layer.cornerRadius>0 ? surface.layer.cornerRadius : C27GlassNativeRadius(surface);
+            BOOL cont=C27GlassShouldUseContinuous(surface.bounds.size.width,surface.bounds.size.height,r);
+            CALayerCornerCurve want=cont ? kCACornerCurveContinuous : kCACornerCurveCircular;
+            if (glowClip.layer.cornerCurve!=want) glowClip.layer.cornerCurve=want;
+            if (surface.layer.cornerCurve!=want) surface.layer.cornerCurve=want;
+        }
+        C27MediaClockAttach(media);
+    }
 }
 
 // Give the known uptime module one plate owner instead of walking every
@@ -1400,7 +1413,7 @@ static BOOL C27MediaClockIsActive(C27GlassBinding *binding) {
     return clock && clock.mirroredKeys.count > 0;
 }
 
-static void C27MediaClockSyncModel(C27MediaNativeClock *clock) {
+static void C27MediaClockSyncModel(C27MediaNativeClock *clock, BOOL keepTransition) {
     C27GlassBinding *binding = clock.binding;
     CALayer *source = clock.source;
     if (!clock || clock.writing || !binding || !source || binding.inside ||
@@ -1410,10 +1423,24 @@ static void C27MediaClockSyncModel(C27MediaNativeClock *clock) {
     if (!C27GlassFiniteRect(bounds) || !isfinite(radius) || radius < 0 ||
         !isfinite(source.position.x) || !isfinite(source.position.y) ||
         !C27SliderAffineFinite(source.transform)) return;
+    BOOL continuous = C27GlassShouldUseContinuous(bounds.size.width, bounds.size.height, radius);
+    BOOL inFlight = keepTransition || clock.mirroredKeys.count > 0 || C27SliderClockHasGeometry(source);
     clock.writing = YES;
     [UIView performWithoutAnimation:^{
         [CATransaction begin]; [CATransaction setDisableActions:YES];
-        [binding.glass prepareNativeClockBounds:bounds radius:radius];
+        if (binding.glass.glassContinuousCorners != continuous)
+            binding.glass.glassContinuousCorners = continuous;
+        UIView *glowClip = C27GlassIvar(binding.module, "_glowClip");
+        if ([glowClip isKindOfClass:UIView.class]) {
+            CALayerCornerCurve want = continuous ? kCACornerCurveContinuous : kCACornerCurveCircular;
+            if (glowClip.layer.cornerCurve != want) glowClip.layer.cornerCurve = want;
+        }
+        if (inFlight) {
+            [binding.glass prepareNativeClockBounds:bounds radius:radius];
+        } else {
+            [binding.glass followTransitionBounds:bounds radius:radius];
+            [binding.glass endTransitionGeometry];
+        }
         if (binding.glass.layer.speed != source.speed) binding.glass.layer.speed = source.speed;
         if (binding.glass.layer.timeOffset != source.timeOffset) binding.glass.layer.timeOffset = source.timeOffset;
         if (binding.glass.layer.beginTime != source.beginTime) binding.glass.layer.beginTime = source.beginTime;
@@ -1428,7 +1455,7 @@ static void C27MediaClockSyncModel(C27MediaNativeClock *clock) {
 static void C27MediaClockLayerChanged(CALayer *source) {
     C27MediaNativeClock *clock = objc_getAssociatedObject(source, &c27MediaClockLayerKey);
     if (!clock || clock.writing || !NSThread.isMainThread) return;
-    C27MediaClockSyncModel(clock);
+    C27MediaClockSyncModel(clock, NO);
 }
 
 static void C27MediaClockLayerAdded(CALayer *source, CAAnimation *animation, NSString *key) {
@@ -1436,7 +1463,7 @@ static void C27MediaClockLayerAdded(CALayer *source, CAAnimation *animation, NSS
     if (!clock || clock.writing || !NSThread.isMainThread || !key.length || !C27SliderAnimationHasGeometry(animation)) return;
     C27GlassBinding *binding = clock.binding;
     if (!binding || !binding.glass.ready) return;
-    C27MediaClockSyncModel(clock);
+    C27MediaClockSyncModel(clock, YES);
     clock.writing = YES;
     [UIView performWithoutAnimation:^{
         [CATransaction begin]; [CATransaction setDisableActions:YES];
@@ -1464,7 +1491,7 @@ static void C27MediaClockLayerRemoved(CALayer *source, NSString *key, BOOL all) 
         [clock.mirroredKeys removeObject:key];
     }
     clock.writing = NO;
-    C27MediaClockSyncModel(clock);
+    C27MediaClockSyncModel(clock, NO);
 }
 
 static void C27MediaClockDetachForBinding(C27GlassBinding *binding) {
@@ -1527,13 +1554,21 @@ static void C27MediaStop(void) {
     UIView *anchor=C27GlassIvar(C27MediaClosing,"_material");
     C27GlassBinding *binding=anchor ? objc_getAssociatedObject(anchor,&bindingKey) : nil;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
-    C27MediaClockDetachForBinding(binding);
     if (binding && binding.glass.superview==anchor.superview && C27GlassFiniteRect(anchor.bounds)) {
+        CGFloat r=anchor.layer.cornerRadius>0 ? anchor.layer.cornerRadius : C27GlassNativeRadius(anchor);
+        BOOL cont=C27GlassShouldUseContinuous(anchor.bounds.size.width,anchor.bounds.size.height,r);
+        if (binding.glass.glassContinuousCorners!=cont) binding.glass.glassContinuousCorners=cont;
+        UIView *glowClip=C27GlassIvar(C27MediaClosing,"_glowClip");
+        if ([glowClip isKindOfClass:UIView.class]) {
+            CALayerCornerCurve want=cont ? kCACornerCurveContinuous : kCACornerCurveCircular;
+            if (glowClip.layer.cornerCurve!=want) glowClip.layer.cornerCurve=want;
+        }
         binding.glass.layer.anchorPoint=anchor.layer.anchorPoint;
         binding.glass.layer.position=anchor.layer.position;
         binding.glass.layer.transform=anchor.layer.transform;
-        [binding.glass followTransitionBounds:anchor.bounds radius:anchor.layer.cornerRadius];
+        [binding.glass followTransitionBounds:anchor.bounds radius:r];
     }
+    C27MediaClockDetachForBinding(binding);
     C27MediaClosing=nil;
     C27MediaFinishing=NO; C27MediaSettledFrames=0;
     [C27MediaLink invalidate]; C27MediaLink=nil;

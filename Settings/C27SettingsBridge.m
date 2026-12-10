@@ -290,7 +290,7 @@ static void C27NativeInstall(void) {
     C27NativeRecoverPage();
 }
 static void C27NativeImageAdded(const struct mach_header *header,intptr_t slide){(void)header;(void)slide;C27NativeInstall();}
-void C27NativeSettingsInitialize(void) {
+__attribute__((constructor)) static void C27NativeInitialize(void) {
     @autoreleasepool {
         if(![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.Preferences"])return;
         _dyld_register_func_for_add_image(C27NativeImageAdded);C27NativeInstall();

@@ -7,8 +7,8 @@
 // changes the prefix; ordinary rootless uses /var/jb and rootful uses "".
 static inline int C27PowerInstallRoot(const char *image,char *root,size_t capacity) {
     static const char *const suffixes[]={
-        "/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib",
-        "/usr/lib/TweakInject/ControlCenter27.dylib"
+        "/Library/MobileSubstrate/DynamicLibraries/C27ConnectivityFive.dylib",
+        "/usr/lib/TweakInject/C27ConnectivityFive.dylib"
     };
     if (!image || image[0]!='/' || !root || !capacity) return 0;
     size_t length=strlen(image);

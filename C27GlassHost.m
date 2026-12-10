@@ -788,7 +788,7 @@ static NSString *C27GlassBackdropGroupFor(UIView *anchor, UIView *module, BOOL i
     BOOL isConnOuter=NO;
     for (UIView *p=anchor; p; p=p.superview) {
         if (p==drag || p==rsz || p==rszf || C27GlassIs(p,"C27ScaledHostView") ||
-            C27GlassIs(p,"C27ResizeHandle")) return nil;
+            C27GlassIs(p,"C27BackgroundHolder") || C27GlassIs(p,"C27ResizeHandle")) return nil;
         if (C27GlassIs(p,"C27ConnectivityView")) {
             conn=p;
             isConnOuter=(anchor==C27GlassIvar(p,"_backgroundMaterial"));
@@ -1034,6 +1034,21 @@ static IMP relayoutOriginal, expandOriginal, collapseOriginal, finishOriginal;
 static IMP editingOriginal, resizeChangedOriginal, resizeFinishOriginal;
 static IMP dragFinishOriginal, dragPressOriginal;
 static IMP moduleSizeOriginal, moduleResizeContentOriginal;
+static IMP bgHolderLayoutOriginal, roundBtnSelectedOriginal;
+static void C27GlassBgHolderLayout(UIView *view,SEL cmd) {
+    if (bgHolderLayoutOriginal) ((void(*)(id,SEL))bgHolderLayoutOriginal)(view,cmd);
+    if (!NSThread.isMainThread || !C27FiveIsPresented()) return;
+    if (!view.hidden && view.alpha>0.01) C27GlassQueueRefresh();
+}
+static void C27GlassRoundBtnSelected(UIView *view,SEL cmd,BOOL selected) {
+    BOOL changed=NO;
+    if ([view isKindOfClass:UIControl.class]) changed=(((UIControl *)view).selected!=selected);
+    if (roundBtnSelectedOriginal) ((void(*)(id,SEL,BOOL))roundBtnSelectedOriginal)(view,cmd,selected);
+    if (changed && NSThread.isMainThread && C27FiveIsPresented()) {
+        UIView *root=C27GlassIvar(C27FiveLiveShell(),"_root");
+        if (root && [view isDescendantOfView:root]) C27GlassQueueRefresh();
+    }
+}
 static void C27GlassRelayout(id shell,SEL cmd) {
     if (relayoutOriginal) ((void(*)(id,SEL))relayoutOriginal)(shell,cmd);
     C27GlassRefreshLive();
@@ -1214,6 +1229,17 @@ void C27GlassInstall(void) {
         if (moduleInstalled[i] || !C27HookCanInstall(moduleClass,moduleHooks[i].sel,moduleHooks[i].ret,moduleHooks[i].types)) continue;
         moduleInstalled[i]=YES;
         MSHookMessageEx(moduleClass,moduleHooks[i].sel,moduleHooks[i].hook,moduleHooks[i].original);
+    }
+    static BOOL bgHolderInstalled, roundBtnInstalled;
+    Class bgHolderClass=objc_getClass("C27BackgroundHolder");
+    if (!bgHolderInstalled && C27HookCanInstall(bgHolderClass,@selector(layoutSubviews),"v",@[])) {
+        bgHolderInstalled=YES;
+        MSHookMessageEx(bgHolderClass,@selector(layoutSubviews),(IMP)C27GlassBgHolderLayout,&bgHolderLayoutOriginal);
+    }
+    Class roundBtnClass=objc_getClass("CCUIRoundButton");
+    if (!roundBtnInstalled && C27HookCanInstall(roundBtnClass,@selector(setSelected:),"v",@[@"B"])) {
+        roundBtnInstalled=YES;
+        MSHookMessageEx(roundBtnClass,@selector(setSelected:),(IMP)C27GlassRoundBtnSelected,&roundBtnSelectedOriginal);
     }
     static BOOL installed[sizeof(targets)/sizeof(*targets)];
     for (NSUInteger i=0;i<sizeof(targets)/sizeof(*targets);i++) {

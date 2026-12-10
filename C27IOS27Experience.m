@@ -1,6 +1,7 @@
 #import "C27IOS27Experience.h"
 #import "C27HookRuntime.h"
 #import "C27Five.h"
+#import "C27GlassHost.h"
 #import "C27Symbols27.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
@@ -8,6 +9,7 @@
 #import <math.h>
 #import <stddef.h>
 #import <stdint.h>
+#import <string.h>
 
 extern void MSHookMessageEx(Class, SEL, IMP, IMP *);
 
@@ -24,10 +26,12 @@ static char kCC27HeaderGrayKey;
 static char kCC27HeaderStateKey;
 static char kCC27ResizeRimKey;
 static char kCC27ResizeStateKey;
+static char kCC27HearingWidthKey;
 
 static BOOL gExpHooksFullyInstalled = NO;
 static BOOL gExpRetryScheduled = NO;
 static int gExpRetryCount = 0;
+static BOOL gHearingLayoutBusy = NO;
 
 // Cached classes (resolved once at install; zero objc_getClass in hot paths)
 static Class gClsShell;
@@ -37,6 +41,11 @@ static Class gClsCCUIButton;
 static Class gClsProm;
 static Class gClsEditBorder;
 static Class gClsResize;
+static Class gClsBtnMod;
+static Class gClsHACCShortcut;
+static Class gClsHACCStack;
+static Class gClsMTMaterial;
+static Class gClsGlassView;
 
 // Cached Ivar handles (O(1) object_getIvar)
 static Ivar gIvShellPlus;
@@ -48,6 +57,7 @@ static Ivar gIvResizeMaterial;
 static Ivar gIvResizeWhiteTint;
 static Ivar gIvResizeContent;
 static Ivar gIvResizeShape;
+static Ivar gIvBtnModVC;
 
 // Cached selectors
 static SEL gSelIsActive;
@@ -55,6 +65,7 @@ static SEL gSelImageView;
 static SEL gSelIndicatorViews;
 static SEL gSelIsScrubbing;
 static SEL gSelHighlighted;
+static SEL gSelIdentifier;
 
 // Hook installation guards (strict one-time protection)
 static BOOL gH_ShellLayout;
@@ -63,6 +74,8 @@ static BOOL gH_PageIndSetActive, gH_PageIndVibrant, gH_PageIndLayout;
 static BOOL gH_PromLayout, gH_PromUpdateStyle;
 static BOOL gH_EditBorderPulse, gH_EditBorderUpdate;
 static BOOL gH_ResizeInit, gH_ResizeRadius, gH_ResizeHighlight;
+static BOOL gH_BtnModSetExpanded, gH_BtnModLayout;
+static BOOL gH_HACCShortcutLayout, gH_HACCStackLayout;
 
 // Original IMP slots
 static IMP oShellLayout27;
@@ -71,6 +84,8 @@ static IMP oPageIndSetActive27, oPageIndVibrant27, oPageIndLayout27;
 static IMP oPromLayout27, oPromUpdateStyle27;
 static IMP oEditBorderPulse27, oEditBorderUpdate27;
 static IMP oResizeInit27, oResizeRadius27, oResizeHighlight27;
+static IMP oBtnModSetExpanded27, oBtnModLayout27;
+static IMP oHACCShortcutLayout27, oHACCStackLayout27;
 
 @interface C27ExpHeaderState : NSObject
 @property (nonatomic) CGRect lastBounds;
@@ -126,6 +141,15 @@ static void H_EditBorderUpdate(id self, SEL cmd, CGRect bounds, CGFloat radius);
 static id H_ResizeInit(id self, SEL cmd, CGFloat radius);
 static void H_ResizeRadius(id self, SEL cmd, CGFloat radius);
 static void H_ResizeHighlight(id self, SEL cmd, BOOL highlighted);
+static BOOL C27ExpIsHearingButtonModule(id mod);
+static UIView *C27ExpFindDescendantOfClass(UIView *root, Class cls, NSUInteger maxDepth);
+static BOOL C27ExpApplyHearingCardRadius(UIView *card);
+static void C27ExpFixHearingShortcut(UIViewController *vc, UIView *hostView);
+static void C27ExpInstallHearingHooksIfNeeded(void);
+static void H_BtnModSetExpanded(id self, SEL cmd, BOOL expanded);
+static void H_BtnModLayout(id self, SEL cmd);
+static void H_HACCShortcutLayout(id self, SEL cmd);
+static void H_HACCStackLayout(id self, SEL cmd);
 static void C27ExpInstallAllHooks(void);
 
 static Ivar C27ExpResolveObjIvar(Class cls, const char *name) {
@@ -147,6 +171,7 @@ static void C27ExpInitCachedMetadata(void) {
     if (!gSelIndicatorViews) gSelIndicatorViews = sel_registerName("indicatorViews");
     if (!gSelIsScrubbing) gSelIsScrubbing = sel_registerName("isScrubbing");
     if (!gSelHighlighted) gSelHighlighted = sel_registerName("highlighted");
+    if (!gSelIdentifier) gSelIdentifier = sel_registerName("identifier");
 
     if (!gClsShell) gClsShell = objc_getClass("C27Shell");
     if (!gClsPageCtrl) gClsPageCtrl = objc_getClass("C27PageControl");
@@ -155,10 +180,18 @@ static void C27ExpInitCachedMetadata(void) {
     if (!gClsProm) gClsProm = objc_getClass("C27ProminentButton");
     if (!gClsEditBorder) gClsEditBorder = objc_getClass("C27EditBorderView");
     if (!gClsResize) gClsResize = objc_getClass("C27ResizeHandle");
+    if (!gClsBtnMod) gClsBtnMod = objc_getClass("C27ButtonModuleView");
+    if (!gClsHACCShortcut) gClsHACCShortcut = objc_getClass("HACCShortcutViewController");
+    if (!gClsHACCStack) gClsHACCStack = objc_getClass("HACCStackView");
+    if (!gClsMTMaterial) gClsMTMaterial = objc_getClass("MTMaterialView");
+    if (!gClsGlassView) gClsGlassView = objc_getClass("C27GlassView");
 
     if (gClsShell && !gIvShellPlus) {
         gIvShellPlus = C27ExpResolveObjIvar(gClsShell, "_plus");
         gIvShellPower = C27ExpResolveObjIvar(gClsShell, "_power");
+    }
+    if (gClsBtnMod && !gIvBtnModVC) {
+        gIvBtnModVC = C27ExpResolveObjIvar(gClsBtnMod, "_vc");
     }
     if (gClsPageCtrl && !gIvPageCtrlIndicators) {
         gIvPageCtrlIndicators = C27ExpResolveObjIvar(gClsPageCtrl, "_indicators");
@@ -532,6 +565,294 @@ static void H_ResizeHighlight(id self, SEL cmd, BOOL highlighted) {
     C27ExpStyleResizeHandle((UIView *)self);
 }
 
+#pragma mark - Hearing Expanded Width & Card Corner Repair
+
+static BOOL C27ExpIsHearingButtonModule(id mod) {
+    if (!mod) return NO;
+    id vc = C27ExpFastIvar(mod, gIvBtnModVC);
+    if (vc) {
+        if (gClsHACCShortcut && [vc isKindOfClass:gClsHACCShortcut]) return YES;
+        const char *vcName = class_getName([vc class]);
+        if (vcName && strstr(vcName, "HACC") != NULL) return YES;
+    }
+    if (gSelIdentifier && [mod respondsToSelector:gSelIdentifier]) {
+        id ident = ((id(*)(id, SEL))objc_msgSend)(mod, gSelIdentifier);
+        if ([ident isKindOfClass:NSString.class]) {
+            NSString *s = (NSString *)ident;
+            if ([s rangeOfString:@"hearing" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                return YES;
+            }
+        }
+    }
+    return NO;
+}
+
+static UIView *C27ExpFindDescendantOfClass(UIView *root, Class cls, NSUInteger maxDepth) {
+    if (!root || !cls) return nil;
+    if ([root isKindOfClass:cls]) return root;
+    if (maxDepth == 0) return nil;
+    for (UIView *sub in root.subviews) {
+        UIView *found = C27ExpFindDescendantOfClass(sub, cls, maxDepth - 1);
+        if (found) return found;
+    }
+    return nil;
+}
+
+static BOOL C27ExpApplyHearingCardRadius(UIView *card) {
+    if (!card || card.hidden || card.alpha <= 0.01) return NO;
+    CGRect b = card.bounds;
+    CGFloat w = b.size.width, h = b.size.height;
+    if (!isfinite(w) || !isfinite(h) || w < 40.0 || h < 24.0) return NO;
+
+    CGFloat r = MIN(h * 0.5, 37.0);
+    CALayerCornerCurve curve = (r >= h * 0.5 - 0.5) ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    BOOL changed = NO;
+
+    if (fabs(card.layer.cornerRadius - r) > 0.25 || !card.clipsToBounds ||
+        ![card.layer.cornerCurve isEqualToString:curve]) {
+        card.layer.cornerRadius = r;
+        card.layer.cornerCurve = curve;
+        card.clipsToBounds = YES;
+        changed = YES;
+    }
+
+    NSArray<UIView *> *level1 = card.subviews;
+    for (UIView *sub in level1) {
+        if (!sub || (gClsGlassView && [sub isKindOfClass:gClsGlassView])) continue;
+        if (gClsMTMaterial && [sub isKindOfClass:gClsMTMaterial] &&
+            sub.translatesAutoresizingMaskIntoConstraints &&
+            fabs(sub.bounds.size.height - h) <= 4.0 && sub.bounds.size.width < w - 4.0) {
+            sub.frame = b;
+            changed = YES;
+        }
+        CGFloat sw = sub.bounds.size.width, sh = sub.bounds.size.height;
+        if (isfinite(sw) && isfinite(sh) && sw >= w - 6.0 && sh >= h - 6.0) {
+            if (fabs(sub.layer.cornerRadius - r) > 0.25 || !sub.clipsToBounds ||
+                ![sub.layer.cornerCurve isEqualToString:curve]) {
+                sub.layer.cornerRadius = r;
+                sub.layer.cornerCurve = curve;
+                sub.clipsToBounds = YES;
+                changed = YES;
+            }
+            for (UIView *sub2 in sub.subviews) {
+                if (!sub2 || (gClsGlassView && [sub2 isKindOfClass:gClsGlassView])) continue;
+                CGFloat sw2 = sub2.bounds.size.width, sh2 = sub2.bounds.size.height;
+                if (isfinite(sw2) && isfinite(sh2) && sw2 >= w - 6.0 && sh2 >= h - 6.0) {
+                    if (fabs(sub2.layer.cornerRadius - r) > 0.25 || !sub2.clipsToBounds ||
+                        ![sub2.layer.cornerCurve isEqualToString:curve]) {
+                        sub2.layer.cornerRadius = r;
+                        sub2.layer.cornerCurve = curve;
+                        sub2.clipsToBounds = YES;
+                        changed = YES;
+                    }
+                }
+            }
+        }
+    }
+    return changed;
+}
+
+static void C27ExpFixHearingShortcut(UIViewController *vc, UIView *hostView) {
+    if (gHearingLayoutBusy || !NSThread.isMainThread) return;
+    if (!gClsHACCShortcut) gClsHACCShortcut = objc_getClass("HACCShortcutViewController");
+    if (!gClsHACCStack) gClsHACCStack = objc_getClass("HACCStackView");
+    if (!gClsMTMaterial) gClsMTMaterial = objc_getClass("MTMaterialView");
+    if (!gClsGlassView) gClsGlassView = objc_getClass("C27GlassView");
+
+    UIView *vcView = (vc && [vc isKindOfClass:UIViewController.class]) ? vc.viewIfLoaded : nil;
+    if (!vcView && hostView) {
+        id ivVC = C27ExpFastIvar(hostView, gIvBtnModVC);
+        if ([ivVC isKindOfClass:UIViewController.class]) {
+            vc = (UIViewController *)ivVC;
+            vcView = vc.viewIfLoaded;
+        }
+    }
+    if (!vcView) return;
+
+    UIScrollView *scroll = (UIScrollView *)C27ExpFindDescendantOfClass(vcView, UIScrollView.class, 4);
+    UIStackView *stack = nil;
+    if (scroll && gClsHACCStack) {
+        stack = (UIStackView *)C27ExpFindDescendantOfClass(scroll, gClsHACCStack, 4);
+    }
+    if (!stack && scroll) {
+        stack = (UIStackView *)C27ExpFindDescendantOfClass(scroll, UIStackView.class, 4);
+    }
+    if (!stack) {
+        stack = (UIStackView *)C27ExpFindDescendantOfClass(vcView, gClsHACCStack ? gClsHACCStack : UIStackView.class, 5);
+    }
+    if (![stack isKindOfClass:UIStackView.class]) return;
+
+    CGFloat targetW = 0.0;
+    if (hostView && isfinite(hostView.bounds.size.width)) targetW = MAX(targetW, hostView.bounds.size.width);
+    if (isfinite(vcView.bounds.size.width)) targetW = MAX(targetW, vcView.bounds.size.width);
+    if (vcView.superview && isfinite(vcView.superview.bounds.size.width)) targetW = MAX(targetW, vcView.superview.bounds.size.width);
+    if (scroll && isfinite(scroll.bounds.size.width)) targetW = MAX(targetW, scroll.bounds.size.width);
+    if (!isfinite(targetW) || targetW <= 120.0) return;
+
+    BOOL changed = NO;
+    gHearingLayoutBusy = YES;
+    @try {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+
+        if (vcView.translatesAutoresizingMaskIntoConstraints &&
+            vcView.bounds.size.width < targetW - 1.0 &&
+            vcView.superview && vcView.superview.bounds.size.width >= targetW - 1.0) {
+            CGRect vf = vcView.frame;
+            vf.origin.x = 0.0;
+            vf.size.width = targetW;
+            vcView.frame = vf;
+            changed = YES;
+        }
+        if (scroll && scroll.translatesAutoresizingMaskIntoConstraints &&
+            scroll.bounds.size.width < targetW - 1.0) {
+            CGRect scf = scroll.frame;
+            scf.origin.x = 0.0;
+            scf.size.width = targetW;
+            scroll.frame = scf;
+            changed = YES;
+        }
+
+        if (stack.alignment != UIStackViewAlignmentFill) {
+            stack.alignment = UIStackViewAlignmentFill;
+            changed = YES;
+        }
+
+        NSMutableArray<UIView *> *constraintOwners = [NSMutableArray arrayWithObject:stack];
+        if (scroll) [constraintOwners addObject:scroll];
+        [constraintOwners addObject:vcView];
+        for (UIView *card in stack.arrangedSubviews) {
+            if (card) [constraintOwners addObject:card];
+        }
+        for (UIView *owner in constraintOwners) {
+            for (NSLayoutConstraint *c in owner.constraints) {
+                if (c.active && c.firstAttribute == NSLayoutAttributeWidth &&
+                    c.secondItem == nil && c.relation == NSLayoutRelationEqual &&
+                    c.constant > 1.0 && c.constant < targetW - 2.0) {
+                    c.constant = targetW;
+                    changed = YES;
+                }
+            }
+        }
+
+        if (!stack.translatesAutoresizingMaskIntoConstraints) {
+            NSLayoutConstraint *wc = objc_getAssociatedObject(stack, &kCC27HearingWidthKey);
+            if (!wc) {
+                wc = [stack.widthAnchor constraintEqualToConstant:targetW];
+                wc.priority = 999;
+                wc.active = YES;
+                objc_setAssociatedObject(stack, &kCC27HearingWidthKey, wc, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                changed = YES;
+            } else {
+                if (!wc.active) { wc.active = YES; changed = YES; }
+                if (fabs(wc.constant - targetW) > 0.5) { wc.constant = targetW; changed = YES; }
+            }
+        }
+
+        if (fabs(stack.frame.size.width - targetW) > 1.0) {
+            CGSize fitted = [stack systemLayoutSizeFittingSize:CGSizeMake(targetW, 0.0)
+                                 withHorizontalFittingPriority:UILayoutPriorityRequired
+                                       verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+            CGFloat targetH = MAX(stack.frame.size.height, isfinite(fitted.height) ? fitted.height : 0.0);
+            CGRect sf = stack.frame;
+            sf.origin.x = 0.0;
+            sf.size.width = targetW;
+            if (targetH > sf.size.height) sf.size.height = targetH;
+            stack.frame = sf;
+            if (scroll) {
+                CGSize cs = scroll.contentSize;
+                if (fabs(cs.width - targetW) > 1.0 || cs.height < targetH) {
+                    scroll.contentSize = CGSizeMake(targetW, MAX(cs.height, targetH));
+                }
+            }
+            [stack setNeedsLayout];
+            [stack layoutIfNeeded];
+            changed = YES;
+        }
+
+        for (UIView *card in stack.arrangedSubviews) {
+            if (!card || card.hidden || card.alpha <= 0.01) continue;
+            if (card.bounds.size.width < targetW - 2.0) {
+                [card setNeedsLayout];
+                [card layoutIfNeeded];
+                if (card.bounds.size.width < targetW - 2.0 && card.translatesAutoresizingMaskIntoConstraints) {
+                    CGRect cf = card.frame;
+                    cf.origin.x = 0.0;
+                    cf.size.width = targetW;
+                    card.frame = cf;
+                    [card layoutIfNeeded];
+                    changed = YES;
+                }
+            }
+            if (C27ExpApplyHearingCardRadius(card)) {
+                changed = YES;
+            }
+        }
+
+        [CATransaction commit];
+    } @finally {
+        gHearingLayoutBusy = NO;
+    }
+
+    if (changed) {
+        C27GlassRefreshModules(C27FiveLiveShell());
+    }
+}
+
+static void H_BtnModSetExpanded(id self, SEL cmd, BOOL expanded) {
+    if (oBtnModSetExpanded27) ((void(*)(id, SEL, BOOL))oBtnModSetExpanded27)(self, cmd, expanded);
+    if (!expanded || !NSThread.isMainThread || !C27ExpIsHearingButtonModule(self)) return;
+    C27ExpInstallHearingHooksIfNeeded();
+    C27ExpFixHearingShortcut(C27ExpFastIvar(self, gIvBtnModVC), (UIView *)self);
+    __weak UIView *weakSelf = (UIView *)self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        C27ExpInstallHearingHooksIfNeeded();
+        C27ExpFixHearingShortcut(C27ExpFastIvar(strongSelf, gIvBtnModVC), strongSelf);
+    });
+}
+
+static void H_BtnModLayout(id self, SEL cmd) {
+    if (oBtnModLayout27) ((void(*)(id, SEL))oBtnModLayout27)(self, cmd);
+    if (!NSThread.isMainThread) return;
+    UIView *v = (UIView *)self;
+    if (v.bounds.size.width <= 120.0 || !C27ExpIsHearingButtonModule(self)) return;
+    C27ExpInstallHearingHooksIfNeeded();
+    C27ExpFixHearingShortcut(C27ExpFastIvar(self, gIvBtnModVC), v);
+}
+
+static void H_HACCShortcutLayout(id self, SEL cmd) {
+    if (oHACCShortcutLayout27) ((void(*)(id, SEL))oHACCShortcutLayout27)(self, cmd);
+    if (!NSThread.isMainThread) return;
+    UIViewController *vc = (UIViewController *)self;
+    UIView *host = nil;
+    for (UIView *p = vc.viewIfLoaded.superview; p; p = p.superview) {
+        if (gClsBtnMod && [p isKindOfClass:gClsBtnMod]) { host = p; break; }
+    }
+    C27ExpFixHearingShortcut(vc, host);
+}
+
+static void H_HACCStackLayout(id self, SEL cmd) {
+    if (oHACCStackLayout27) ((void(*)(id, SEL))oHACCStackLayout27)(self, cmd);
+    if (!NSThread.isMainThread) return;
+    UIView *v = (UIView *)self;
+    UIViewController *vc = nil;
+    UIView *host = nil;
+    for (UIView *p = v.superview; p; p = p.superview) {
+        if (!vc && gClsHACCShortcut && [p.nextResponder isKindOfClass:gClsHACCShortcut]) {
+            vc = (UIViewController *)p.nextResponder;
+        }
+        if (gClsBtnMod && [p isKindOfClass:gClsBtnMod]) {
+            host = p;
+            break;
+        }
+    }
+    if (vc || host) {
+        C27ExpFixHearingShortcut(vc, host);
+    }
+}
+
 #pragma mark - Installer
 
 #define CC27_HOOK(guard, clsObj, selObj, retEnc, argArr, hookFn, origSlot) \
@@ -541,6 +862,15 @@ static void H_ResizeHighlight(id self, SEL cmd, BOOL highlighted) {
             MSHookMessageEx((clsObj), (selObj), (IMP)(hookFn), &(origSlot)); \
         } \
     } while (0)
+
+static void C27ExpInstallHearingHooksIfNeeded(void) {
+    if (!gClsHACCShortcut) gClsHACCShortcut = objc_getClass("HACCShortcutViewController");
+    if (!gClsHACCStack) gClsHACCStack = objc_getClass("HACCStackView");
+    if (!gClsMTMaterial) gClsMTMaterial = objc_getClass("MTMaterialView");
+    if (!gClsGlassView) gClsGlassView = objc_getClass("C27GlassView");
+    CC27_HOOK(gH_HACCShortcutLayout, gClsHACCShortcut, @selector(viewDidLayoutSubviews), "v", @[], H_HACCShortcutLayout, oHACCShortcutLayout27);
+    CC27_HOOK(gH_HACCStackLayout, gClsHACCStack, @selector(layoutSubviews), "v", @[], H_HACCStackLayout, oHACCStackLayout27);
+}
 
 static void C27ExpInstallAllHooks(void) {
     if (gExpHooksFullyInstalled) return;
@@ -572,7 +902,11 @@ static void C27ExpInstallAllHooks(void) {
     CC27_HOOK(gH_ResizeRadius, gClsResize, sel_registerName("setIconCornerRadius:"), "v", @[@"d"], H_ResizeRadius, oResizeRadius27);
     CC27_HOOK(gH_ResizeHighlight, gClsResize, @selector(setHighlighted:), "v", @[@"B"], H_ResizeHighlight, oResizeHighlight27);
 
-    if (gClsShell && gClsPageCtrl && gClsCCUIButton && gClsResize) {
+    CC27_HOOK(gH_BtnModSetExpanded, gClsBtnMod, sel_registerName("setExpanded:"), "v", @[@"B"], H_BtnModSetExpanded, oBtnModSetExpanded27);
+    CC27_HOOK(gH_BtnModLayout, gClsBtnMod, @selector(layoutSubviews), "v", @[], H_BtnModLayout, oBtnModLayout27);
+    C27ExpInstallHearingHooksIfNeeded();
+
+    if (gClsShell && gClsPageCtrl && gClsCCUIButton && gClsResize && gClsBtnMod) {
         gExpHooksFullyInstalled = YES;
         return;
     }

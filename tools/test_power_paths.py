@@ -11,8 +11,8 @@ code = r'''
 int main(void) {
     char root[512], path[512];
     const char *suffixes[] = {
-        "/Library/MobileSubstrate/DynamicLibraries/ControlCenter27.dylib",
-        "/usr/lib/TweakInject/ControlCenter27.dylib"
+        "/Library/MobileSubstrate/DynamicLibraries/C27ConnectivityFive.dylib",
+        "/usr/lib/TweakInject/C27ConnectivityFive.dylib"
     };
     const char *roots[] = {"", "/var/jb", "/var/containers/Bundle/Application/.jbroot-ABC"};
     for (unsigned s = 0; s < sizeof(suffixes) / sizeof(*suffixes); ++s) {

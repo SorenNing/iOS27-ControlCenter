@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.8 deb bytes, thin Mach-O architectures, zero C18, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.10 deb bytes, thin Mach-O architectures, zero C18, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -103,12 +103,7 @@ def verify():
                     assert any(pack_bytes[off:off + nbytes]), (sym, field, "empty alpha")
 
             folder = prefix + "Library/MobileSubstrate/DynamicLibraries/"
-            dyn_files = sorted(n[len(folder):] for n, (i, _) in data.items() if n.startswith(folder) and i.isfile())
-            assert dyn_files == ["ControlCenter27.dylib", "ControlCenter27.plist"], f"Expected single switch only, got {dyn_files}"
-            plugins_dir = app_sup + "PlugIns/"
-            for p_dylib in ("ControlCenter27Core.dylib", "ControlCenter27Settings.dylib", "ControlCenter27Modules.dylib", "ControlCenter27Favorite.dylib"):
-                assert plugins_dir + p_dylib in data, f"Missing relocated {p_dylib}"
-            companion = data[folder + "ControlCenter27.dylib"][1]
+            companion = data[folder + "C27ConnectivityFive.dylib"][1]
             for filename in ("GlassPlatter-LICENSE", "GlassPlatter-NOTICE"):
                 assert data[prefix + "usr/share/doc/" + PACKAGE_ID + "/" + filename][1] == (ROOT / filename).read_bytes()
             for recipe_name in ("c27LightBackdrop.materialrecipe", "c27DarkBackdrop.materialrecipe"):
@@ -144,27 +139,27 @@ def verify():
                 b"C27ExpHeaderState",
                 b"C27ExpPillState",
                 b"C27ExpResizeState",
-                b"C27NativeSettingsInitialize",
-                b"C27EnableNativeListController",
-                b"_identifierAtIndexPath:",
             ):
-                assert required in companion, f"Required token {required!r} missing from ControlCenter27.dylib"
+                assert required in companion, f"Required token {required!r} missing from C27ConnectivityFive.dylib"
 
+            adapter = data[folder + "C27FourSettings.dylib"][1]
             for token in (b"C27PRootListController", b"C27PHeaderView", b"openDeveloper:", b"savePreset:", b"importPreset:", b"showLogs:"):
-                assert token not in companion
+                assert token not in adapter
+            for token in (b"C27EnableNativeListController", b"_identifierAtIndexPath:", b"preferenceSpecifierNamed:target:set:get:detail:cell:edit:"):
+                assert token in adapter
 
             helper = prefix + "usr/libexec/C27PowerHelper"
             want_sub = 0x80000002 if arch == "arm64e" else 0
             core_names = [
                 folder + "ControlCenter27.dylib",
-                plugins_dir + "ControlCenter27Core.dylib",
-                plugins_dir + "ControlCenter27Modules.dylib",
-                plugins_dir + "ControlCenter27Settings.dylib",
+                folder + "ControlCenter27Modules.dylib",
+                folder + "C27ConnectivityFive.dylib",
+                folder + "C27FourSettings.dylib",
                 helper,
             ]
             # Verify ALL Mach-O files in the deb are thin, valid, strictly codesigned, and zero-C18
             all_machos = [n for n, (i, c) in sorted(data.items()) if i.isfile() and c and is_macho(c)]
-            assert len(all_machos) >= 28, f"Expected >=28 Mach-O binaries, got {len(all_machos)}"
+            assert len(all_machos) >= 29, f"Expected >=29 Mach-O binaries, got {len(all_machos)}"
             programs = []
             for index, name in enumerate(all_machos):
                 content = data[name][1]
@@ -183,9 +178,6 @@ def verify():
                 out = Path(temporary) / f"{arch}-{index:02d}-{Path(name).name}"
                 out.write_bytes(content)
                 subprocess.run(["codesign", "--verify", "--strict", "--verbose=2", str(out)], check=True)
-                if name.startswith(plugins_dir):
-                    otool_out = subprocess.run(["otool", "-L", str(out)], check=True, capture_output=True, text=True).stdout
-                    assert ".jbroot" not in otool_out, f"Relocated plugin still references .jbroot: {name}\n{otool_out}"
                 if name == helper:
                     entitlements = subprocess.run(["codesign", "-d", "--entitlements", ":-", str(out)], check=True, capture_output=True).stdout
                     actual = plistlib.loads(entitlements)

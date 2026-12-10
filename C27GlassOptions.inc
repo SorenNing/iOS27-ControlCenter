@@ -21,7 +21,11 @@ static char c27OptionColorKey, c27OptionRegistryKey;
 static BOOL C27OptionRound(UIView *v) {
     if (!C27GlassFiniteRect(v.bounds) || !isfinite(v.layer.cornerRadius)) return NO;
     CGFloat w=v.bounds.size.width,h=v.bounds.size.height;
-    return fabs(w-h)<=2 && w>=28 && w<=110 && v.layer.cornerRadius>=MIN(w,h)*0.45-1;
+    if (fabs(w-h)>2 || w<28 || w>110) return NO;
+    if (v.layer.cornerRadius>=MIN(w,h)*0.45-1) return YES;
+    UIView *p=v.superview;
+    return p && C27GlassIs(p,"CCUIRoundButton") &&
+        (p.clipsToBounds || p.layer.masksToBounds || p.layer.cornerRadius>=MIN(w,h)*0.45-1);
 }
 static BOOL C27OptionCapsuleSlider(UIView *v) {
     if (!C27GlassFiniteRect(v.bounds) || !isfinite(v.layer.cornerRadius)) return NO;
@@ -29,11 +33,25 @@ static BOOL C27OptionCapsuleSlider(UIView *v) {
     return w>=36 && w<=140 && h>=80 && h>w*1.4 &&
         (v.layer.cornerRadius>=w*0.35 || v.clipsToBounds || v.layer.masksToBounds);
 }
+static BOOL C27OptionInsideHearing(UIView *v) {
+    for (UIView *p=v;p;p=p.superview) {
+        if (C27GlassIs(p,"HACCStackView") || C27GlassIs(p,"HACCStatusView")) return YES;
+        id next=p.nextResponder;
+        if (C27GlassIs(next,"HACCShortcutViewController") || C27GlassIs(next,"HACCContentViewController")) return YES;
+    }
+    return NO;
+}
+static BOOL C27OptionRootAttached(UIView *root,UIView *owner) {
+    if (!root || !owner) return NO;
+    if ([root isDescendantOfView:owner]) return YES;
+    UIView *shellRoot=C27GlassIvar(C27FiveLiveShell(),"_root");
+    return shellRoot && [root isDescendantOfView:shellRoot] && !root.hidden && root.alpha>0.01;
+}
 static BOOL C27OptionAvailable(UIView *v,UIView *root,UIView *scope) {
     if (!root || !scope || ![v isDescendantOfView:root] ||
         !C27GlassVisibleInModule(root,scope) || !C27GlassVisibleInModule(v,scope)) return NO;
     for (UIView *p=v;p;p=p.superview) {
-        if (p.hidden || ([p isKindOfClass:UIControl.class] && ((UIControl *)p).selected)) return NO;
+        if (p.hidden || p.alpha<=0.01 || ([p isKindOfClass:UIControl.class] && ((UIControl *)p).selected)) return NO;
         if (p==scope) return YES;
     }
     return NO;
@@ -41,8 +59,9 @@ static BOOL C27OptionAvailable(UIView *v,UIView *root,UIView *scope) {
 static BOOL C27OptionEligible(C27OptionColorLease *lease) {
     UIView *v=lease.surface;
     BOOL isRound=C27OptionRound(v), isCapsule=!isRound && C27OptionCapsuleSlider(v);
-    if (!lease.owner || ![lease.root isDescendantOfView:lease.owner] ||
-        !C27OptionAvailable(v,lease.root,lease.scope) || (!isRound && !isCapsule)) return NO;
+    if (!lease.owner || !C27OptionRootAttached(lease.root,lease.owner) ||
+        !C27OptionAvailable(v,lease.root,lease.scope) || (!isRound && !isCapsule) ||
+        C27OptionInsideHearing(v)) return NO;
     if (lease.material) {
         C27GlassBinding *b=lease.binding;
         return C27GlassDedicatedMaterial(v) && (!v.layer.mask ||
@@ -102,7 +121,10 @@ static void C27OptionPlate(UIView *v,UIView *owner,UIView *root,UIView *scope,BO
         if (material) [seen addObject:v];
         return;
     }
-    C27GlassBind(v,scope,material,!material,v.layer.cornerRadius,seen);
+    CGFloat radius=v.layer.cornerRadius;
+    if (radius<=0 && (C27OptionRound(v) || C27OptionCapsuleSlider(v)))
+        radius=MIN(v.bounds.size.width,v.bounds.size.height)*0.5;
+    C27GlassBind(v,scope,material,!material,radius,seen);
     C27GlassBinding *b=objc_getAssociatedObject(v,&bindingKey);
     if (!b || ![seen containsObject:v]) { C27OptionRelease(lease); return; }
     lease.binding=b;
@@ -193,23 +215,35 @@ static void C27GlassVisitBrightnessOptions(UIView *owner,UIView *scope,NSMutable
     C27OptionRegistry *registry=objc_getAssociatedObject(owner,&c27OptionRegistryKey);
     NSHashTable<UIView *> *previous=registry.anchors;
     // viewIfLoaded must not create controllers, trigger privacy prompts or start recording.
+    // _C27SetSliderBackgroundShown attaches _holder / _background.view directly under
+    // shellRoot (owner.superview.superview) while expanded, so accept both owner and shellRoot.
+    UIView *shellRoot=C27GlassIvar(C27FiveLiveShell(),"_root");
     const char *names[]={"_background","_vc"};
     UIView *loadedContents[2]={nil,nil};
     for (NSUInteger i=0;i<2;i++) {
         UIViewController *vc=C27GlassIvar(owner,names[i]);
         if (![vc isKindOfClass:UIViewController.class]) continue;
         UIView *content=vc.viewIfLoaded;
-        if (content && [content isDescendantOfView:owner]) loadedContents[i]=content;
+        if (content && ([content isDescendantOfView:owner] ||
+            (shellRoot && [content isDescendantOfView:shellRoot] && !content.hidden && content.alpha>0.01)))
+            loadedContents[i]=content;
     }
     UIView *holder=C27GlassIvar(owner,"_holder");
-    BOOL hasHolder=C27GlassIs(holder,"C27BackgroundHolder") && [holder isDescendantOfView:owner];
+    BOOL hasHolder=C27GlassIs(holder,"C27BackgroundHolder") &&
+        ([holder isDescendantOfView:owner] ||
+         (shellRoot && [holder isDescendantOfView:shellRoot] && !holder.hidden && holder.alpha>0.01));
     if (!previous.count && !loadedContents[0] && !loadedContents[1] && !hasHolder) return;
     NSMutableSet<UIView *> *current=[NSMutableSet set];
     for (NSUInteger i=0;i<2;i++) {
-        if (loadedContents[i]) C27GlassWalkOptions(loadedContents[i],owner,scope,seen,current);
+        UIView *content=loadedContents[i];
+        if (!content) continue;
+        UIView *effScope=[content isDescendantOfView:scope] ? scope : content;
+        C27GlassWalkOptions(content,owner,effScope,seen,current);
     }
-    if (hasHolder)
-        C27GlassWalkOptions(holder,owner,scope,seen,current);
+    if (hasHolder) {
+        UIView *effScope=[holder isDescendantOfView:scope] ? scope : holder;
+        C27GlassWalkOptions(holder,owner,effScope,seen,current);
+    }
     // The host intentionally retains unseen attached bindings during reparenting.
     // Reconcile OUR previous local anchors explicitly, including replaced/unloaded
     // controllers, removed background children and budget/pruning exclusions.

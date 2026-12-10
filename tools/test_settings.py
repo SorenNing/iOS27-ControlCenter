@@ -12,8 +12,8 @@ def verify_settings_entries(entries,prefix,require_adapter=False):
   assert b'C27PRootListController' not in content,'old root-page class returned'
  if require_adapter:
   base=prefix+'Library/MobileSubstrate/DynamicLibraries/'
-  assert entries[base+'ControlCenter27.dylib'][0].mode==0o755
-  injection=plistlib.loads(entries[base+'ControlCenter27.plist'][1]);assert injection=={'Filter':{'Bundles':['com.apple.springboard','com.apple.Preferences','ru.yandex.mobile.music']}}
+  assert entries[base+'C27FourSettings.dylib'][0].mode==0o755
+  injection=plistlib.loads(entries[base+'C27FourSettings.plist'][1]);assert injection=={'Filter':{'Bundles':['com.apple.Preferences']}}
  return {'old_settings_bundle_and_entry_absent':True,'old_root_class_absent':True,'enable_only_adapter_required':require_adapter}
 
 def main():
@@ -32,7 +32,7 @@ def main():
  assert 'state.published=result' in bridge and 'object_setIvar(host,ivar,result)' in bridge
  assert bridge.count('[result insertObject:state.toggle atIndex:0];')==1
  assert bridge.count('[result insertObject:state.group atIndex:0];')==1
- assert 'void C27NativeSettingsInitialize(void)' in bridge
+ assert '__attribute__((constructor)) static void C27NativeInitialize(void)' in bridge
  for token in ('specifierAtIndexPath:', 'CCUISettingsListCell', 'propertyForKey:@"cellClass"', 'C27NativeSafeIdentifier', 'identifiers.count'):
   assert token in bridge,token
  identifier=bridge.split('static id C27NativeIdentifier(',1)[1].split('static void C27NativeSelection(',1)[0]

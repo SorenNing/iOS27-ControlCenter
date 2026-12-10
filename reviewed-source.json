@@ -168,6 +168,6 @@
     "tools/test_slider_ownership.py": "36fa45b50895b675b77bf84eb96cb2b1d04bc51aac63a5a134d9637631511df5",
     "tools/test_slider_transition.py": "ab32fe8a8feeef9588808c51a17a0ac80abe6d8ad5e2f8111c1443f078feccdf",
     "tools/test_transition_raster.py": "4c24f2b90a4bdf189ba4bf5f1516fb5009e13f99d4f0726579dcfe6697fdc6d4",
-    "tools/verify_delivery.py": "a084365dc3b8a46011aac2e958eae290e44366a40b1835bca00be63abea4412c"
+    "tools/verify_delivery.py": "2f2685548d22521c7b73d16191e72d51bb19f96ed6241c8447d0285e1c123eec"
   }
 }

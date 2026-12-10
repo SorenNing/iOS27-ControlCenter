@@ -84,24 +84,24 @@ with tempfile.TemporaryDirectory() as tmp:
 renderer = (root/'C27GlassView.m').read_text()
 assert 'effectWithStyle:UIBlurEffectStyleLight' in renderer
 assert 'SystemChromeMaterial' not in renderer
-assert '[self c27Preview:spec]' in renderer and '_resizeShadow.shadowPath' in renderer
-assert '[view c27Revoke]' in renderer
+assert '[self c27LayoutBody:body radius:clampedRadius continuous:continuous dark:dark]' in renderer
+assert '[self c27Revoke]' in renderer
 host = (root/'C27GlassHost.m').read_text()
 assert '_expandedModule' in host and 'ControlCenterModuleBackground' in host
 assert 'anchor.layer.mask==b.blank' in host
 assert 'MSHookMessageEx(materialClass' not in host
 print('GLASS_INTEGRATION_SOURCE_OK (not UIKit runtime verification)')
 
-# Lock the three ported raster effects separately from the configurable tint.
-import hashlib
-assert 'static C27EdgePixel C27EvaluateEdge' in renderer and 'C27GlassRoundedRectAxis' in (root/'C27GlassMath.h').read_text()
-assert 'C27RenderShadow' in renderer and 'BYTE_EXACT_PRODUCTION_OK' in (root/'tools/test_glass_performance.py').read_text()
+# Route A: live GPU CoreAnimation layers with zero CPU rasterizer and zero bitmap cache.
+assert 'C27RenderEdges' not in renderer and 'C27RenderShadow' not in renderer
+assert 'C27RasterQueue' not in renderer and 'CGImageCreate' not in renderer
+assert 'C27GlassRoundedRectAxis' in (root/'C27GlassMath.h').read_text()
 assert '_tintLayer' not in renderer and 'colorWithRed:0.38 green:0.43 blue:0.52' not in renderer
 assert 'tint.backgroundColor=[UIColor colorWithWhite:0.40 alpha:' not in host
 for name,call in [('Slider','C27GlassVisitSlider(view,scope,seen)'),('Connectivity','C27GlassVisitConnectivity(view,scope,seen)'),('Panels','C27GlassVisitPanels(shell,shellRoot,seen)')]:
     assert '#include "C27Glass'+name+'.inc"' in host and call in host
 assert 'finishingCollapse=YES' in host
-print('SIX_FIX_INTEGRATION_AND_ORIGINAL_RASTERS_OK')
+print('SIX_FIX_INTEGRATION_AND_ROUTE_A_OK')
 
 panels=(root/'C27GlassPanels.inc').read_text()
 assert 'C27PanelRetainWhileAttached' in panels and 'C27PanelRetainWhileAttached(b,shellRoot)' in host
@@ -123,8 +123,8 @@ assert 'if ([content isDescendantOfView:shellRoot]) C27GlassBindMedia(content,se
 assert 'C27GlassBindRound(node,view,seen);' in connectivity
 assert host.index('C27GlassIs(b.module,"C27ConnectivityView")') < host.index('CAAnimation *animation=[a.layer')
 follow=renderer.split('- (void)followTransitionBounds:',1)[1].split('- (void)endTransitionGeometry',1)[0]
-assert follow.index('!C27MakeSpec(') < follow.index('[super setBounds:bounds]')
-assert '[self c27Install:cached spec:spec key:key]' in follow and '_installedRaster' in follow
+assert follow.index('!C27ValidGeometry(') < follow.index('[super setBounds:bounds]')
+assert '[self c27LayoutBody:body radius:clampedRadius continuous:continuous dark:dark]' in follow
 print('ROUND_STATE_AND_MEDIA_HANDOFF_OK (source guards)')
 
 slider = (root/'C27GlassSlider.inc').read_text()
@@ -133,8 +133,8 @@ assert 'C27SliderSyncGeometry' in slider and 'C27SliderStopObserving' in host
 assert '_handleFluidSliderInteractionUpdate:' in slider and 'layoutElasticContentViews' in slider
 assert 'primarySlider' in slider and 'b.sliderTrack' in host
 assert 'C27GlassRefreshRound(view)' in host and 'C27MediaClosing==content && C27MediaLink' in host
-assert 'C27GlassShouldUseContinuous(spec.width,spec.height,spec.radius)' in renderer
-assert 'kCACornerCurveContinuous' in renderer and 'C27GlassContinuousRectSDF' in renderer
+assert 'C27GlassShouldUseContinuous(bounds.size.width, bounds.size.height, clampedRadius)' in renderer
+assert 'kCACornerCurveContinuous' in renderer and 'kCACornerCurveCircular' in renderer
 print('SLIDER_AND_FOUR_FIX_GUARDS_OK')
 
 # Native expansion can reparent the track backdrop independently of the
@@ -187,31 +187,30 @@ assert 'C27SliderOwnsReparentedBinding' in external and 'c27SliderAnimating' not
 assert 'CACurrentMediaTime()' not in external
 print('SLIDER_REPARENT_HANDOFF_GUARDS_OK (source scope; native animation not simulated)')
 
-assert 'colorWithWhite:0.40 alpha:0.30' in renderer and '_neutralTintLayer' in renderer
-assert 'kCACornerCurveCircular' in renderer and '_material.layer.cornerCurve=continuous' not in renderer
-assert 'C27LookupCachedRaster' in renderer and 'C27CacheEntries = 48' in renderer
-assert '_transitionRimLayer' in renderer and '_transitionRimMask' in renderer and 'c27SetTransitionRimActive:' in renderer
+assert 'colorWithWhite:0.40 alpha:0.28' in renderer and '_neutralTintLayer' in renderer
+assert '_outerRimLayer' in renderer and '_highlightGroupLayer' in renderer
+assert '_innerGlowLayer' in renderer and '_topHighlightLayer' in renderer and '_highlightMask' in renderer
+assert '_transitionRimLayer' not in renderer and 'C27CreateGaussianBackdrop' not in renderer
 assert 'C27MediaClockAttach' in host and 'C27GlassMuteHearingCardSurfaces' in host
+assert '{"C27FocusButton", "_normal", NO}' not in host and 'C27GlassIs(view, "C27FocusButton")' in host
+assert 'C27GlassShellIsScrolling' in host and 'C27GlassRefreshSingleModule' in host
+exp_src = (root/'C27IOS27Experience.m').read_text()
+assert 'H_ModActivationStyle' in exp_src and 'C27FastExpandDelegate' in exp_src
 assert 'C27PillFiniteLineRect' in (root/'C27GlassPillRadius.inc').read_text()
 assert 'setValue:@YES forKey:@"reducesCaptureBitDepth"' not in (root/'C27GaussianBackdrop.h').read_text()
 assert 'trimMemoryCaches' in renderer and 'trimMemoryCaches' in host
 assert 'C27GlassSuppressSurface' in host and 'p.clipsToBounds=NO' in host
-print('ALL_MODULES_EDGE_FLASH_AND_TINT_OK')
+print('ALL_MODULES_ROUTE_A_ZERO_FLASH_AND_FAST_EXPAND_OK')
 
-assert 'C27GlowProfile(depth / 1.35, dark) * (1.30 * 1.40 * 1.50)' in renderer
-assert 'colorWithRed:0.46 green:0.44 blue:0.41 alpha:0.10' in renderer
-assert 'CALayer *tints[2]={_neutralTintLayer,_warmTintLayer};' in renderer
-assert '_warmTintLayer.hidden=YES' in renderer
-refresh=renderer.split('- (void)c27RefreshGeometry {',1)[1].split('- (void)c27LayoutTints:',1)[0]
-assert 'if (_installedRaster) [self c27RetargetRaster:spec]' in refresh
-assert 'if (!sameGeometry) [self c27Preview:spec]' not in refresh
-retarget=renderer.split('- (void)c27RetargetRaster:(C27GlassSpec)s {',1)[1].split('- (void)c27Preview:',1)[0]
-assert 'C27GlassStretchInset' in retarget and 'contentsCenter' in retarget
-assert '_shadowLayer.hidden=_shadeLayer.hidden=_glowLayer.hidden=NO' in retarget
+assert 'colorWithRed:0.46 green:0.44 blue:0.41 alpha:0.09' in renderer
+assert '_warmTintLayer.hidden = YES;' in renderer
+refresh=renderer.split('- (void)c27RefreshGeometry {',1)[1].split('#include "C27GlassNativeClock.inc"',1)[0]
+assert '_layoutValid && _ready && _materialConfigured' in refresh
+assert '[self c27LayoutBody:body radius:clampedRadius continuous:continuous dark:dark];' in refresh
 end=renderer.split('- (void)endTransitionGeometry {',1)[1].split('- (void)setBounds:',1)[0]
-assert '[self c27ScheduleImmediate:YES]' in end
-assert renderer.count('[self c27LayoutTints:body radius:')==3
-print('TRANSITION_FINAL_HANDOFF_NINESLICE_WARM_TINT_OK (source + geometry, not device)')
+assert '[self c27RefreshGeometry];' in end
+assert renderer.count('[self c27LayoutBody:body radius:clampedRadius continuous:continuous dark:dark];')==2
+print('ROUTE_A_TRANSITION_HANDOFF_AND_WARM_TINT_OK (source + geometry, not device)')
 finish=host.split('static void C27GlassFinish(',1)[1].split('static void C27GlassEditing',1)[0]
 assert 'C27MediaStop();' not in finish and 'C27MediaFinishing=YES' in finish
 assert 'C27MediaSettledFrames>=2' in host
@@ -222,20 +221,17 @@ stop=slider.split('static void C27SliderStopObserving(void) {',1)[1].split('stat
 assert stop.index('C27SliderAlignLayer(slider,selection,NO)') < stop.index('if (selection.followingGeometry)')
 print('MEDIA_SLIDER_SETTLED_HANDOFF_OK (production helper execution + source guards)')
 
-compact=renderer.split('- (BOOL)c27InstallCompact:(C27GlassSpec)target',1)[1].split('- (void)c27LayoutTints:',1)[0]
-assert 'source=target' in compact and 'C27GlassCompactExtent' in compact
-assert 'source.radius=' not in compact and 'source.scale=' not in compact
-assert '[self c27InstallCompact:spec key:key]' in follow
-assert '_installedCompact' in renderer
+assert 'c27InstallCompact' not in renderer and '_installedCompact' not in renderer
 assert 'C27SliderBeginShellTransition(shell,module);' in host
-expand=host.split('static void C27GlassExpand(',1)[1].split('// The native animator',1)[0]
+expand=host.split('static void C27GlassExpand(',1)[1].split('// Native CAAnimation clock',1)[0]
 assert expand.index('C27SliderBeginShellTransition')<expand.index('if (expandOriginal)')
+assert 'C27GlassRefreshSingleModule(shell, module);' in expand
 assert 'C27GlassGeometryAnimation' in host and 'v=v.superview' in host
 assert 'C27SliderObservedAnchor(anchor)' in host
 assert '(CGRect){CGPointZero,bounds.size}' in slider
 assert 'glass.layer.position=CGPointMake(CGRectGetMidX(bounds),CGRectGetMidY(bounds))' in slider
 assert 'glass.layer.transform=CATransform3DIdentity' in slider
-print('PRECOMMIT_PARENT_CHAIN_CURRENT_RADIUS_OK (not device)')
+print('PRECOMMIT_PARENT_CHAIN_LIVE_GPU_RADIUS_OK (not device)')
 
 # Edit-mode outlines are NOT the optical rim or either accessory control.
 edit=host.split('static void C27GlassUpdateEditBorder(',1)[1].split('static void C27GlassBind(',1)[0]

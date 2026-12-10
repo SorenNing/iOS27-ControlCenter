@@ -32,56 +32,37 @@ static inline void C27SetBackdropLayersEnabled(CALayer *root, BOOL enabled, NSUI
     }
 }
 
-// Private compositor path: configuration success is not proof of rendering.
-// Always keep the existing UIKit Light material if this is unavailable.
-static inline CALayer *C27CreateGaussianBackdrop(void) {
-    @try {
-        Class layerClass=NSClassFromString(@"CABackdropLayer");
-        Class filterClass=NSClassFromString(@"CAFilter");
-        SEL factory=NSSelectorFromString(@"filterWithType:");
-        if (!layerClass || ![layerClass isSubclassOfClass:CALayer.class] ||
-            !filterClass || ![filterClass respondsToSelector:factory]) return nil;
-        id filter=((id(*)(id,SEL,id))objc_msgSend)(filterClass,factory,@"gaussianBlur");
-        if (!filter) return nil;
-        [filter setValue:@12.0 forKey:@"inputRadius"];
-        [filter setValue:@YES forKey:@"inputNormalizeEdges"];
-        CALayer *layer=[[layerClass alloc] init];
-        if (!layer || ![layer respondsToSelector:NSSelectorFromString(@"setScale:")] ||
-            ![layer respondsToSelector:NSSelectorFromString(@"setWindowServerAware:")]) return nil;
-        // 0.25 matches Apple CoreMaterial/UIBlurEffect scale for r>=10pt blurs:
-        // 4x fewer pixels and 2x narrower kernel (~8x less GPU work), with
-        // Nyquist error <1e-170 for a 12pt Gaussian blur over Light material.
-        [layer setValue:@0.25 forKey:@"scale"];
-        [layer setValue:@YES forKey:@"windowServerAware"];
-        if ([layer respondsToSelector:NSSelectorFromString(@"setReducesCaptureBitDepth:")])
-            [layer setValue:@NO forKey:@"reducesCaptureBitDepth"];
-        if ([layer respondsToSelector:NSSelectorFromString(@"setMarginWidth:")])
-            [layer setValue:@0.0 forKey:@"marginWidth"];
-        if ([layer respondsToSelector:NSSelectorFromString(@"setIgnoresScreenClip:")])
-            [layer setValue:@NO forKey:@"ignoresScreenClip"];
-        layer.filters=@[filter];
-        if (layer.filters.count!=1 || layer.filters.firstObject!=filter) return nil;
-        layer.opaque=NO;
-        layer.backgroundColor=nil;
-        layer.masksToBounds=YES;
-        layer.cornerCurve=kCACornerCurveCircular;
-        layer.hidden=YES;
-        C27SetGaussianBackdropEnabled(layer,NO);
-        layer.actions=@{@"bounds":NSNull.null,@"position":NSNull.null,
-            @"cornerRadius":NSNull.null,@"hidden":NSNull.null};
-        // Do not share a groupName or attach filters to the host/content tree.
-        return layer;
-    } @catch (__unused NSException *exception) {
-        return nil;
+// Configure UIVisualEffectView's shared native CABackdropLayer for crisp P3
+// color fidelity (no 5-bit BGR5A1 banding) and minimal overdraw margins.
+// Single shared backdrop per Z-plane (via _setGroupName:); no second per-card
+// Gaussian CABackdropLayer is created.
+static inline BOOL C27ConfigureMaterialBackdrop(CALayer *root, NSUInteger maxDepth) {
+    if (!root) return NO;
+    static Class backdropCls;
+    static SEL selReduce, selMargin, selClip;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        backdropCls = NSClassFromString(@"CABackdropLayer");
+        selReduce = sel_registerName("setReducesCaptureBitDepth:");
+        selMargin = sel_registerName("setMarginWidth:");
+        selClip = sel_registerName("setIgnoresScreenClip:");
+    });
+    if (!backdropCls) return NO;
+    if ([root isKindOfClass:backdropCls]) {
+        @try {
+            if ([root respondsToSelector:selReduce])
+                [root setValue:@NO forKey:@"reducesCaptureBitDepth"];
+            if ([root respondsToSelector:selMargin])
+                [root setValue:@0.0 forKey:@"marginWidth"];
+            if ([root respondsToSelector:selClip])
+                [root setValue:@NO forKey:@"ignoresScreenClip"];
+        } @catch (__unused NSException *exception) {}
+        return YES;
     }
-}
-
-static inline void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius) {
-    if (!layer) return;
-    // Called inside the same disabled-actions transaction as the Light plate.
-    if (!CGRectEqualToRect(layer.frame,body)) layer.frame=body;
-    CGFloat r=MAX(radius,0);
-    if (fabs(layer.cornerRadius-r)>1e-4) layer.cornerRadius=r;
-    if (layer.hidden) layer.hidden=NO;
-    C27SetGaussianBackdropEnabled(layer,YES);
+    if (!maxDepth) return NO;
+    BOOL configured = NO;
+    for (CALayer *sub in root.sublayers) {
+        if (C27ConfigureMaterialBackdrop(sub, maxDepth - 1)) configured = YES;
+    }
+    return configured;
 }

@@ -4,13 +4,12 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 host=(root/'C27GlassHost.m').read_text(); art=(root/'C27GlassArtwork.inc').read_text()
 view=(root/'C27GlassView.m').read_text(); gaussian=(root/'C27GaussianBackdrop.h').read_text()
-# A native backdrop belongs only to each module plate and has a safe Light fallback.
-assert 'C27CreateGaussianBackdrop()' in view and 'insertSublayer:_gaussianLayer above:_material.layer' in view
-assert 'C27LayoutGaussianBackdrop(_gaussianLayer,body,radius);' in view
-assert 'C27LayoutGaussianBackdrop' in gaussian and 'layer.filters=@[filter]' in gaussian
-assert 'inputRadius' in gaussian and 'inputNormalizeEdges' in gaussian
-assert 'Always keep the existing UIKit Light material if this is unavailable.' in gaussian
-assert 'full-screen' in view and 'No foreground-content' in view
+# Route A: single shared UIKit Light material per Z-plane; no second per-card CABackdropLayer.
+assert 'C27ConfigureMaterialBackdrop(_material.layer, 3)' in view
+assert 'C27CreateGaussianBackdrop' not in view and 'C27CreateGaussianBackdrop' not in gaussian
+assert 'C27ConfigureMaterialBackdrop' in gaussian and 'reducesCaptureBitDepth' in gaussian
+assert 'marginWidth' in gaussian and 'ignoresScreenClip' in gaussian
+assert 'Zero second per-card CABackdropLayer' in view
 # Suppress only the editor's dedicated paint child; accessory views/gestures untouched.
 edit=host.split('static void C27GlassUpdateEditBorder(',1)[1].split('static void C27GlassInstallEditBorders(',1)[0]
 assert 'C27GlassSuppressSurface(C27GlassIvar(view,"_border"),active)' in edit

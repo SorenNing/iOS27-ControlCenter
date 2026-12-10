@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.15 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.16 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -138,6 +138,10 @@ def verify():
                 b"C27Symbols27Install",
                 b"Symbols27",
                 b"C27IOS27ExperienceInstall",
+                b"C27FastExpandDelegate",
+                b"C27GlassRefreshSingleModule",
+                b"C27GlassShellIsScrolling",
+                b"c27LayoutBody:radius:continuous:dark:",
                 b"C27PageControl",
                 b"C27ExpHeaderState",
                 b"C27ExpPillState",

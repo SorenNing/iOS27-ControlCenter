@@ -32,7 +32,7 @@ assert '[clock.source removeAllAnimations]' not in release
 assert 'C27SliderReleaseNativeClock(b);' in definition(h,'C27GlassDetach')
 assert '[layers[i] addAnimation:animations[i] forKey:keys[i]]' in v
 assert v.index('NSMutableArray<CALayer *>')<v.index('[self prepareNativeClockBounds:self.bounds')<v.index('[layers[i] addAnimation:')
-for layer in ('_material.layer','_gaussianLayer','_neutralTintLayer','_warmTintLayer','_shadeLayer','_glowLayer','_shadowLayer'):assert layer in v
+for layer in ('_material.layer','_neutralTintLayer','_warmTintLayer','_outerRimLayer','_highlightGroupLayer','_innerGlowLayer','_topHighlightLayer','_highlightMask'):assert layer in v
 assert 'inside ? C27SliderAnimationZeroCenter' in v
 assert 'copy.delegate=nil' in m and 'copy.additive=YES' in m
 assert 'frames.path || !frames.values.count' in m
@@ -41,8 +41,8 @@ assert 'C27SliderAdoptNativeClock(slider,selection);' in definition(s,'C27Slider
 assert '#include "C27SliderClock.inc"' in s and '#include "C27GlassNativeClock.inc"' in (R/'C27GlassView.m').read_text()
 assert 'C27SliderInstallNativeClock();' in definition(s,'C27GlassInstallSliders')
 assert 'C27SliderNativeClockSync(slider,selection)' in s
-assert 'colorWithWhite:0.40 alpha:0.30' in (R/'C27GlassView.m').read_text()
-assert 'colorWithRed:0.46 green:0.44 blue:0.41 alpha:0.10' in (R/'C27GlassView.m').read_text()
+assert 'colorWithWhite:0.40 alpha:0.28' in (R/'C27GlassView.m').read_text()
+assert 'colorWithRed:0.46 green:0.44 blue:0.41 alpha:0.09' in (R/'C27GlassView.m').read_text()
 assert 'C27SliderSpringRadiusSafe' in m and 'C27SliderValuesNearEqual' in m
 assert 'if (a.additive) return NO;' in m
 assert '[UIView performWithoutAnimation:' in c and '[UIView performWithoutAnimation:' in v and '[UIView performWithoutAnimation:' in s

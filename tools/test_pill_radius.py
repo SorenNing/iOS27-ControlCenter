@@ -108,7 +108,8 @@ assert 'C27GlassSetBackdropPaused' in host and 'C27GlassBackdropGroupFor' in hos
 assert 'C27GlassQueueCoalescedRefresh' in host
 assert 'glassBackdropGroupName' in (ROOT / 'C27GlassView.m').read_text()
 assert 'C27SetGaussianBackdropEnabled' in (ROOT / 'C27GaussianBackdrop.h').read_text()
-assert '@0.25' in (ROOT / 'C27GaussianBackdrop.h').read_text()
+assert 'C27ConfigureMaterialBackdrop' in (ROOT / 'C27GaussianBackdrop.h').read_text()
+assert 'reducesCaptureBitDepth' in (ROOT / 'C27GaussianBackdrop.h').read_text()
 assert 'valueIndicatorClippingView' in inc
 assert 'kCACornerCurveCircular' in inc
 assert 'C27PillUpdateSliderFillMask' in inc

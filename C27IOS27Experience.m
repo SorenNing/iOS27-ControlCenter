@@ -27,6 +27,7 @@ static char kCC27HeaderStateKey;
 static char kCC27ResizeRimKey;
 static char kCC27ResizeStateKey;
 static char kCC27HearingWidthKey;
+static char kCC27FastExpandKey;
 
 static BOOL gExpHooksFullyInstalled = NO;
 static BOOL gExpRetryScheduled = NO;
@@ -48,10 +49,13 @@ static Class gClsMTMaterial;
 static Class gClsGlassView;
 static Class gClsGalleryTile;
 static Class gClsVolView;
+static Class gClsModView;
 
 // Cached Ivar handles (O(1) object_getIvar)
 static Ivar gIvShellPlus;
 static Ivar gIvShellPower;
+static Ivar gIvShellScroll;
+static Ivar gIvShellExpanded;
 static Ivar gIvPageCtrlIndicators;
 static Ivar gIvPageIndImageView;
 static Ivar gIvEditBorderInner;
@@ -63,6 +67,7 @@ static Ivar gIvBtnModVC;
 static Ivar gIvVolBg;
 static Ivar gIvVolVC;
 static Ivar gIvVolView;
+static Ivar gIvModClickInter;
 
 // Cached selectors
 static SEL gSelIsActive;
@@ -82,6 +87,7 @@ static BOOL gH_ResizeInit, gH_ResizeRadius, gH_ResizeHighlight;
 static BOOL gH_BtnModSetExpanded, gH_BtnModLayout;
 static BOOL gH_HACCShortcutLayout, gH_HACCStackLayout, gH_GalleryTileLayout;
 static BOOL gH_VolSetExpanded, gH_VolRefresh;
+static BOOL gH_ModActivationStyle, gH_ModInstallClick, gH_ModDidMoveWindow;
 
 // Original IMP slots
 static IMP oShellLayout27;
@@ -93,6 +99,7 @@ static IMP oResizeInit27, oResizeRadius27, oResizeHighlight27;
 static IMP oBtnModSetExpanded27, oBtnModLayout27;
 static IMP oHACCShortcutLayout27, oHACCStackLayout27, oGalleryTileLayout27;
 static IMP oVolSetExpanded27, oVolRefresh27;
+static IMP oModActivationStyle27, oModInstallClick27, oModDidMoveWindow27;
 
 @interface C27ExpHeaderState : NSObject
 @property (nonatomic) CGRect lastBounds;
@@ -163,6 +170,12 @@ static BOOL C27ExpReadVolumeLevel(id volView, float *outVal);
 static void C27ExpSyncVolumeHeader(id volView);
 static void H_VolViewSetExpanded(id self, SEL cmd, BOOL expanded);
 static void H_VolViewRefresh(id self, SEL cmd);
+static void C27ExpCancelControlHighlight(UIView *root, NSUInteger depth);
+static BOOL C27ExpShellAllowsFastExpand(id shell);
+static void C27ExpAttachFastExpand(UIView *moduleView);
+static NSInteger H_ModActivationStyle(id self, SEL cmd, id interaction);
+static void H_ModInstallClick(id self, SEL cmd);
+static void H_ModDidMoveWindow(id self, SEL cmd);
 static void C27ExpInstallAllHooks(void);
 
 static Ivar C27ExpResolveObjIvar(Class cls, const char *name) {
@@ -200,10 +213,16 @@ static void C27ExpInitCachedMetadata(void) {
     if (!gClsGlassView) gClsGlassView = objc_getClass("C27GlassView");
     if (!gClsGalleryTile) gClsGalleryTile = objc_getClass("C27GalleryTileView");
     if (!gClsVolView) gClsVolView = objc_getClass("C27VolumeView");
+    if (!gClsModView) gClsModView = objc_getClass("C27ModuleView");
 
     if (gClsShell && !gIvShellPlus) {
         gIvShellPlus = C27ExpResolveObjIvar(gClsShell, "_plus");
         gIvShellPower = C27ExpResolveObjIvar(gClsShell, "_power");
+        gIvShellScroll = C27ExpResolveObjIvar(gClsShell, "_scroll");
+        gIvShellExpanded = C27ExpResolveObjIvar(gClsShell, "_expandedModule");
+    }
+    if (gClsModView && !gIvModClickInter) {
+        gIvModClickInter = C27ExpResolveObjIvar(gClsModView, "_clickInteraction");
     }
     if (gClsBtnMod && !gIvBtnModVC) {
         gIvBtnModVC = C27ExpResolveObjIvar(gClsBtnMod, "_vc");
@@ -981,6 +1000,140 @@ static void H_VolViewRefresh(id self, SEL cmd) {
     C27ExpSyncVolumeHeader(self);
 }
 
+#pragma mark - Fast Long-Press Module Expansion
+
+static void C27ExpCancelControlHighlight(UIView *root, NSUInteger depth) {
+    if (!root || depth > 6) return;
+    if ([root isKindOfClass:UIControl.class]) {
+        UIControl *ctrl = (UIControl *)root;
+        if (ctrl.highlighted) ctrl.highlighted = NO;
+    }
+    for (UIView *sub in root.subviews) {
+        C27ExpCancelControlHighlight(sub, depth + 1);
+    }
+}
+
+static BOOL C27ExpShellAllowsFastExpand(id shell) {
+    if (!shell) return NO;
+    if (C27FiveBool(shell, sel_registerName("isEditing"))) return NO;
+    if (C27ExpFastIvar(shell, gIvShellExpanded) != nil) return NO;
+    id scrollObj = C27ExpFastIvar(shell, gIvShellScroll);
+    if ([scrollObj isKindOfClass:UIScrollView.class]) {
+        UIScrollView *sv = (UIScrollView *)scrollObj;
+        if (sv.dragging || sv.decelerating) return NO;
+        UIGestureRecognizerState panState = sv.panGestureRecognizer.state;
+        if (panState == UIGestureRecognizerStateBegan || panState == UIGestureRecognizerStateChanged) return NO;
+    }
+    return YES;
+}
+
+@interface C27FastExpandDelegate : NSObject <UIGestureRecognizerDelegate>
++ (instancetype)shared;
+- (void)handleFastExpand:(UILongPressGestureRecognizer *)gr;
+@end
+
+@implementation C27FastExpandDelegate
+
++ (instancetype)shared {
+    static C27FastExpandDelegate *inst;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ inst = [self new]; });
+    return inst;
+}
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gr {
+    UIView *mod = gr.view;
+    if (!mod || !mod.window || !gClsModView || ![mod isKindOfClass:gClsModView]) return NO;
+    if (C27FiveBool(mod, sel_registerName("isEditing"))) return NO;
+    id shell = C27FiveLiveShell();
+    if (!C27ExpShellAllowsFastExpand(shell)) return NO;
+    id clickInter = C27ExpFastIvar(mod, gIvModClickInter);
+    SEL shouldSel = sel_registerName("clickPresentationInteractionShouldBegin:");
+    if (C27HookCanInstall(object_getClass(mod), shouldSel, "B", @[@"@"])) {
+        if (!((BOOL(*)(id, SEL, id))objc_msgSend)(mod, shouldSel, clickInter)) return NO;
+    } else {
+        return NO;
+    }
+    return YES;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gr
+shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+    (void)gr;
+    if (!other) return NO;
+    if ([other isKindOfClass:UIPanGestureRecognizer.class] || [other.view isKindOfClass:UIScrollView.class]) {
+        return other.state == UIGestureRecognizerStatePossible;
+    }
+    const char *clsName = class_getName([other class]);
+    if (clsName && (strstr(clsName, "Click") != NULL || strstr(clsName, "TouchDuration") != NULL)) {
+        return YES;
+    }
+    return NO;
+}
+
+- (void)handleFastExpand:(UILongPressGestureRecognizer *)gr {
+    if (gr.state != UIGestureRecognizerStateBegan) return;
+    UIView *mod = gr.view;
+    if (!mod || !mod.window || !gClsModView || ![mod isKindOfClass:gClsModView]) return;
+    if (C27FiveBool(mod, sel_registerName("isEditing"))) return;
+    id shell = C27FiveLiveShell();
+    if (!C27ExpShellAllowsFastExpand(shell)) return;
+    id clickInter = C27ExpFastIvar(mod, gIvModClickInter);
+    SEL shouldSel = sel_registerName("clickPresentationInteractionShouldBegin:");
+    if (C27HookCanInstall(object_getClass(mod), shouldSel, "B", @[@"@"])) {
+        if (!((BOOL(*)(id, SEL, id))objc_msgSend)(mod, shouldSel, clickInter)) return;
+    } else {
+        return;
+    }
+    if (clickInter) {
+        SEL cancelSel = sel_registerName("cancelInteraction");
+        if (C27HookCanInstall(object_getClass(clickInter), cancelSel, "v", @[])) {
+            ((void(*)(id, SEL))objc_msgSend)(clickInter, cancelSel);
+        }
+    }
+    C27ExpCancelControlHighlight(mod, 0);
+    SEL expandSel = sel_registerName("_expandFromClickInteraction:");
+    if (C27HookCanInstall(object_getClass(mod), expandSel, "v", @[@"@"])) {
+        ((void(*)(id, SEL, id))objc_msgSend)(mod, expandSel, clickInter);
+    }
+}
+
+@end
+
+static void C27ExpAttachFastExpand(UIView *moduleView) {
+    if (!NSThread.isMainThread || !moduleView || !gClsModView || ![moduleView isKindOfClass:gClsModView]) return;
+    if (objc_getAssociatedObject(moduleView, &kCC27FastExpandKey)) return;
+    UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc]
+        initWithTarget:[C27FastExpandDelegate shared]
+                action:@selector(handleFastExpand:)];
+    lp.minimumPressDuration = 0.22;
+    lp.allowableMovement = 8.0;
+    lp.cancelsTouchesInView = YES;
+    lp.delaysTouchesBegan = NO;
+    lp.delegate = [C27FastExpandDelegate shared];
+    [moduleView addGestureRecognizer:lp];
+    objc_setAssociatedObject(moduleView, &kCC27FastExpandKey, lp, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSInteger H_ModActivationStyle(id self, SEL cmd, id interaction) {
+    (void)self; (void)cmd; (void)interaction; (void)oModActivationStyle27;
+    // Override closed-source heavy long-press (2) with default snappy style (0).
+    return 0;
+}
+
+static void H_ModInstallClick(id self, SEL cmd) {
+    if (oModInstallClick27) ((void(*)(id, SEL))oModInstallClick27)(self, cmd);
+    if (!NSThread.isMainThread) return;
+    C27ExpAttachFastExpand((UIView *)self);
+}
+
+static void H_ModDidMoveWindow(id self, SEL cmd) {
+    if (oModDidMoveWindow27) ((void(*)(id, SEL))oModDidMoveWindow27)(self, cmd);
+    if (!NSThread.isMainThread) return;
+    UIView *v = (UIView *)self;
+    if (v.window) C27ExpAttachFastExpand(v);
+}
+
 #pragma mark - Installer
 
 #define CC27_HOOK(guard, clsObj, selObj, retEnc, argArr, hookFn, origSlot) \
@@ -1035,9 +1188,22 @@ static void C27ExpInstallAllHooks(void) {
     CC27_HOOK(gH_GalleryTileLayout, gClsGalleryTile, @selector(layoutSubviews), "v", @[], H_GalleryTileLayout, oGalleryTileLayout27);
     CC27_HOOK(gH_VolSetExpanded, gClsVolView, sel_registerName("setExpanded:"), "v", @[@"B"], H_VolViewSetExpanded, oVolSetExpanded27);
     CC27_HOOK(gH_VolRefresh, gClsVolView, sel_registerName("refresh"), "v", @[], H_VolViewRefresh, oVolRefresh27);
+
+    if (!gH_ModActivationStyle && gClsModView) {
+        SEL actSel = sel_registerName("activationStyleForClickPresentationInteraction:");
+        if (C27HookCanInstall(gClsModView, actSel, "q", @[@"@"]) ||
+            C27HookCanInstall(gClsModView, actSel, "Q", @[@"@"]) ||
+            C27HookCanInstall(gClsModView, actSel, "i", @[@"@"])) {
+            gH_ModActivationStyle = YES;
+            MSHookMessageEx(gClsModView, actSel, (IMP)H_ModActivationStyle, &oModActivationStyle27);
+        }
+    }
+    CC27_HOOK(gH_ModInstallClick, gClsModView, sel_registerName("installClickInteraction"), "v", @[], H_ModInstallClick, oModInstallClick27);
+    CC27_HOOK(gH_ModDidMoveWindow, gClsModView, @selector(didMoveToWindow), "v", @[], H_ModDidMoveWindow, oModDidMoveWindow27);
+
     C27ExpInstallHearingHooksIfNeeded();
 
-    if (gClsShell && gClsPageCtrl && gClsCCUIButton && gClsResize && gClsBtnMod) {
+    if (gClsShell && gClsPageCtrl && gClsCCUIButton && gClsResize && gClsBtnMod && gClsModView) {
         gExpHooksFullyInstalled = YES;
         return;
     }

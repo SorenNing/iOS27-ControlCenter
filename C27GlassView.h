@@ -2,17 +2,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/** Standalone, noninteractive visual renderer (iOS 13+).
+/** Standalone, noninteractive native GPU liquid-glass renderer (iOS 13+).
  * Does not hook anything or modify its host/superview's size, radius or background.
  * All UIKit use, including property access, must occur on the main thread.
  * The caller retains its original background until ready becomes YES. ready is
- * KVO-observable; it becomes NO on invalid geometry, failure, or detachment.
- * Cold preparation is asynchronous. Active transitions use a bounded sprite
- * rendered at the current radius and sampling scale, rather than an old contour.
- * Changes notify the binding through readinessChanged.
- * Material is UIBlurEffectStyleLight with three independently owned tint layers.
- * An optional transparent native Gaussian backdrop is confined to this plate;
- * unsupported hosts keep Light. Configuration is not compositor verification.
+ * KVO-observable; it becomes NO on invalid geometry or detachment.
+ * Static and expand/collapse transitions share the exact same live CoreAnimation
+ * layer stack (single shared UIBlurEffectStyleLight + dual tint + horizontal-masked
+ * outer contour + dual-stage top/bottom plusL highlights) with zero CPU rasterization,
+ * zero second per-card Gaussian backdrop pass, and zero layer swapping.
  */
 API_AVAILABLE(ios(13.0))
 @interface C27GlassView : UIView
@@ -20,7 +18,6 @@ API_AVAILABLE(ios(13.0))
 /** Outer contour radius in points, clamped to half the shorter side.
  * Default CGFLOAT_MAX means a capsule, or a circle for square bounds.
  * Nonfinite assignments restore that default; negative values become zero.
- * Geometry is in points, independently of raster sampling resolution.
  */
 @property(nonatomic) CGFloat glassCornerRadius;
 /** Match the native continuous/circular contour. */
@@ -29,7 +26,7 @@ API_AVAILABLE(ios(13.0))
 @property(nonatomic, copy, nullable) NSString *glassBackdropGroupName;
 - (void)followTransitionBounds:(CGRect)bounds radius:(CGFloat)radius;
 - (void)endTransitionGeometry;
-/** Native slider geometry is mirrored in the source addAnimation transaction.
+/** Native slider/media geometry is mirrored in the source addAnimation transaction.
  * The model stays at the native model endpoint; no presentation-to-model replay.
  * Unsupported animation representations return NO before any owned layer write.
  */
@@ -42,15 +39,13 @@ API_AVAILABLE(ios(13.0))
 - (void)removeNativeClockAnimationForKey:(NSString *)key;
 - (void)removeAllNativeClockAnimations;
 
-/** YES only after the Light material and decorative layers are installed.
- * After the initial raster, a current-radius optical sprite follows active resizing.
+/** YES only after the Light material and live GPU rim layers are laid out in a window.
  * Never signals readiness from init.
- * An oversized or failed raster leaves this NO; the host background is untouched.
  */
 @property(nonatomic, readonly) BOOL ready;
 /** Called on the main thread when rendering becomes ready or is revoked. */
 @property(nonatomic, copy, nullable) void (^readinessChanged)(C27GlassView *view);
-/** Release unused global raster cache entries under memory pressure. */
+/** No-op compatibility hook (zero CPU raster cache is retained). */
 + (void)trimMemoryCaches;
 
 @end

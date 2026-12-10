@@ -1,5 +1,7 @@
 // Methods of C27GlassView. Explicit animations are installed in the SAME CA
 // transaction as the native layer; no presentation sample is replayed here.
+// Route A: every layer in the glass stack is a live GPU CALayer interpolated
+// directly by CoreAnimation at 120Hz with zero layer swapping or raster swaps.
 static NSString *C27NativeClockKey(NSString *key, NSString *part) {
     return [@"c27.slider.clock." stringByAppendingString:
         [NSString stringWithFormat:@"%@.%@",part,key]];
@@ -17,10 +19,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     __block BOOL ok=NO;
     void (^work)(void)=^{
         [self followTransitionBounds:bounds radius:radius];
-        if (!_installedRaster || !self.ready || !CGRectEqualToRect(self.bounds,bounds)) return;
-        // Even a cached full raster must use its optical cap insets while its
-        // actual layers run native bounds animations (never stretch whole corners).
-        [self c27RetargetRaster:_desiredSpec];
+        if (!self.ready || !CGRectEqualToRect(self.bounds,bounds)) return;
 #if TARGET_OS_IPHONE && defined(UIKIT_EXTERN)
         [_material layoutIfNeeded];
 #endif
@@ -42,7 +41,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
 - (BOOL)copyNativeClockAnimation:(CAAnimation *)animation forKey:(NSString *)key
                       fromLayer:(CALayer *)source inside:(BOOL)inside
                   capsuleRadius:(BOOL)capsuleRadius {
-    if (!key.length || !source || !_installedRaster || !self.ready) return NO;
+    if (!key.length || !source || !self.ready) return NO;
     // For capsule sliders, ignore standalone native cornerRadius animations
     // (which can carry iOS's 35% radius) so body cornerRadius stays locked to
     // 0.5 * shortSide of bounds in exact lockstep with the white fill mask.
@@ -67,14 +66,17 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         if (center) { [layers addObject:self.layer]; [animations addObject:center];
             [keys addObject:C27NativeClockKey(key,@"rootCenter")]; }
     }
-    NSArray<CALayer *> *bodies=_gaussianLayer ?
-        @[_material.layer,_gaussianLayer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer] :
-        @[_material.layer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer];
-    NSArray<CALayer *> *all=[bodies arrayByAddingObjectsFromArray:@[_shadeLayer,_glowLayer,_shadowLayer]];
-    for (NSUInteger i=0;i<all.count;i++) {
-        CALayer *layer=all[i];
-        CGFloat outset=i<bodies.count ? -C27BodyInset : (layer==_shadowLayer ? C27ShadowMargin : C27EdgeMargin);
-        CAAnimation *size=C27SliderMapAnimation(animation,C27SliderAnimationBounds,outset,0,source,&supported);
+    // Direct body sublayers of self.layer (all at body frame; first 4 carry cornerRadius).
+    NSArray<CALayer *> *bodies=@[
+        _material.layer,
+        _neutralTintLayer,
+        _warmTintLayer,
+        _outerRimLayer,
+        _highlightGroupLayer
+    ];
+    for (NSUInteger i=0;i<bodies.count;i++) {
+        CALayer *layer=bodies[i];
+        CAAnimation *size=C27SliderMapAnimation(animation,C27SliderAnimationBounds,-C27BodyInset,0,source,&supported);
         if (!supported) return NO;
         CAAnimation *center=C27SliderMapAnimation(animation,
             inside ? C27SliderAnimationZeroCenter : C27SliderAnimationCenter,0,0,source,&supported);
@@ -83,7 +85,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
             [keys addObject:C27NativeClockKey(key,@"size")]; }
         if (center) { [layers addObject:layer]; [animations addObject:center];
             [keys addObject:C27NativeClockKey(key,@"center")]; }
-        if (i<bodies.count) {
+        if (i<4) {
             CAAnimation *radius=C27SliderMapAnimation(animation,
                 capsuleRadius ? C27SliderAnimationCapsuleRadius : C27SliderAnimationRadius,
                 0,C27BodyInset,source,&supported);
@@ -92,16 +94,27 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
                 [keys addObject:C27NativeClockKey(key,@"radius")]; }
         }
     }
-    // UIVisualEffectView's internal backdrop/overlay subviews live at final model
-    // bounds; keep them animated in lockstep during collapse as well as expand.
+    // Local highlight rim sublayers (_innerGlowLayer, _topHighlightLayer) and
+    // _highlightMask live inside _highlightGroupLayer at (0, 0, body.w, body.h).
     CAAnimation *subSize=C27SliderMapAnimation(animation,C27SliderAnimationBounds,-C27BodyInset,0,source,&supported);
     if (!supported) return NO;
     CAAnimation *subCenter=C27SliderMapAnimation(animation,C27SliderAnimationZeroCenter,0,0,source,&supported);
     if (!supported) return NO;
+    CAAnimation *subRadius=C27SliderMapAnimation(animation,
+        capsuleRadius ? C27SliderAnimationCapsuleRadius : C27SliderAnimationRadius,
+        0,C27BodyInset,source,&supported);
+    if (!supported) return NO;
 
-    BOOL radiusTransition = capsuleRadius ||
-        C27SliderAnimationContainsPath(animation, @"cornerRadius") ||
-        (_installedRaster && fabs(_installedSpec.radius - _desiredSpec.radius) > 1.5);
+    CALayer *highlightRims[2]={_innerGlowLayer,_topHighlightLayer};
+    for (NSUInteger i=0;i<2;i++) {
+        CALayer *rim=highlightRims[i];
+        if (subSize) { [layers addObject:rim]; [animations addObject:[subSize copy]];
+            [keys addObject:C27NativeClockKey(key,@"size")]; }
+        if (subCenter) { [layers addObject:rim]; [animations addObject:[subCenter copy]];
+            [keys addObject:C27NativeClockKey(key,@"center")]; }
+        if (subRadius) { [layers addObject:rim]; [animations addObject:[subRadius copy]];
+            [keys addObject:C27NativeClockKey(key,@"radius")]; }
+    }
 
     __block BOOL installed=NO;
     void (^commitWork)(void)=^{
@@ -114,11 +127,11 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         [_nativeClockKeys addObject:key];
         for (NSUInteger i=0;i<layers.count;i++) [layers[i] addAnimation:animations[i] forKey:keys[i]];
         if (subSize || subCenter) {
-            if (_transitionRimMask) {
+            if (_highlightMask) {
                 if (!_nativeClockSublayers) _nativeClockSublayers=[NSHashTable weakObjectsHashTable];
-                [_nativeClockSublayers addObject:_transitionRimMask];
-                if (subSize) [_transitionRimMask addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
-                if (subCenter) [_transitionRimMask addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
+                [_nativeClockSublayers addObject:_highlightMask];
+                if (subSize) [_highlightMask addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
+                if (subCenter) [_highlightMask addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
             }
             for (CALayer *sub in _material.layer.sublayers) {
                 if (!C27NativeClockFullSublayer(sub,_material.layer)) continue;
@@ -134,13 +147,6 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
                 }
             }
         }
-        // Whenever cornerRadius changes during expand/collapse (capsule sliders
-        // 34pt<->62pt or Now Playing 42pt<->31pt), fixed-radius 9-slice bitmaps
-        // cannot match the live curvature. Swap smoothly to the 120Hz lockstep
-        // top/bottom-masked _transitionRimLayer so edges never flash or ghost.
-        if (radiusTransition) {
-            [self c27SetTransitionRimActive:YES animated:YES];
-        }
         [CATransaction commit];
         installed=YES;
     };
@@ -155,9 +161,9 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
 - (void)removeNativeClockAnimationForKey:(NSString *)key {
     if (!key.length) return;
     NSMutableSet<CALayer *> *layers=[NSMutableSet setWithObjects:self.layer,
-        _material.layer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer,_shadeLayer,_glowLayer,_shadowLayer,nil];
-    if (_gaussianLayer) [layers addObject:_gaussianLayer];
-    if (_transitionRimMask) [layers addObject:_transitionRimMask];
+        _material.layer,_neutralTintLayer,_warmTintLayer,
+        _outerRimLayer,_highlightGroupLayer,_innerGlowLayer,_topHighlightLayer,nil];
+    if (_highlightMask) [layers addObject:_highlightMask];
     if (_material.layer.sublayers.count) [layers addObjectsFromArray:_material.layer.sublayers];
     if (_nativeClockSublayers.count) [layers addObjectsFromArray:_nativeClockSublayers.allObjects];
     for (CALayer *layer in layers)
@@ -166,9 +172,6 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     [_nativeClockKeys removeObject:key];
     if (!_nativeClockKeys.count) {
         [_nativeClockSublayers removeAllObjects];
-        if (!_followingTransition) {
-            [self c27SetTransitionRimActive:NO animated:YES];
-        }
     }
 }
 

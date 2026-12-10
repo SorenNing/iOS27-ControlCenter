@@ -68,8 +68,8 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
             [keys addObject:C27NativeClockKey(key,@"rootCenter")]; }
     }
     NSArray<CALayer *> *bodies=_gaussianLayer ?
-        @[_material.layer,_gaussianLayer,_neutralTintLayer,_warmTintLayer] :
-        @[_material.layer,_neutralTintLayer,_warmTintLayer];
+        @[_material.layer,_gaussianLayer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer] :
+        @[_material.layer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer];
     NSArray<CALayer *> *all=[bodies arrayByAddingObjectsFromArray:@[_shadeLayer,_glowLayer,_shadowLayer]];
     for (NSUInteger i=0;i<all.count;i++) {
         CALayer *layer=all[i];
@@ -99,6 +99,10 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     CAAnimation *subCenter=C27SliderMapAnimation(animation,C27SliderAnimationZeroCenter,0,0,source,&supported);
     if (!supported) return NO;
 
+    BOOL radiusTransition = capsuleRadius ||
+        C27SliderAnimationContainsPath(animation, @"cornerRadius") ||
+        (_installedRaster && fabs(_installedSpec.radius - _desiredSpec.radius) > 1.5);
+
     __block BOOL installed=NO;
     void (^commitWork)(void)=^{
         [CATransaction begin]; [CATransaction setDisableActions:YES];
@@ -118,19 +122,12 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
                 if (subCenter) [sub addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
             }
         }
-        // Capsule sliders change cornerRadius by nearly 2x (34pt <-> 62pt) during
-        // expand/collapse; a fixed-radius 9-slice bitmap cannot follow dynamic capsule
-        // curvature and projects squarish ghost corners outside the capsule. Mute the
-        // 9-sliced edge rasters during capsule transitions and show a crisp border on
-        // _material.layer (which carries the exact lockstep C27SliderAnimationCapsuleRadius).
-        if (capsuleRadius) {
-            _shadeLayer.opacity=0;
-            _glowLayer.opacity=0;
-            _shadowLayer.opacity=0;
-#if TARGET_OS_IPHONE && defined(UIKIT_EXTERN)
-            _material.layer.borderWidth=0.5;
-            _material.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.28].CGColor;
-#endif
+        // Whenever cornerRadius changes during expand/collapse (capsule sliders
+        // 34pt<->62pt or Now Playing 40pt<->22pt), fixed-radius 9-slice bitmaps
+        // cannot match the live curvature. Swap to the 120Hz lockstep plusL
+        // _transitionRimLayer so edges remain bright and crisp without ghosting.
+        if (radiusTransition) {
+            [self c27SetTransitionRimActive:YES animated:NO];
         }
         [CATransaction commit];
         installed=YES;
@@ -146,7 +143,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
 - (void)removeNativeClockAnimationForKey:(NSString *)key {
     if (!key.length) return;
     NSMutableSet<CALayer *> *layers=[NSMutableSet setWithObjects:self.layer,
-        _material.layer,_neutralTintLayer,_warmTintLayer,_shadeLayer,_glowLayer,_shadowLayer,nil];
+        _material.layer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer,_shadeLayer,_glowLayer,_shadowLayer,nil];
     if (_gaussianLayer) [layers addObject:_gaussianLayer];
     if (_material.layer.sublayers.count) [layers addObjectsFromArray:_material.layer.sublayers];
     if (_nativeClockSublayers.count) [layers addObjectsFromArray:_nativeClockSublayers.allObjects];
@@ -156,15 +153,7 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
     [_nativeClockKeys removeObject:key];
     if (!_nativeClockKeys.count) {
         [_nativeClockSublayers removeAllObjects];
-        [CATransaction begin]; [CATransaction setDisableActions:YES];
-        _shadeLayer.opacity=1;
-        _glowLayer.opacity=1;
-        _shadowLayer.opacity=1;
-#if TARGET_OS_IPHONE && defined(UIKIT_EXTERN)
-        _material.layer.borderWidth=0;
-        _material.layer.borderColor=NULL;
-#endif
-        [CATransaction commit];
+        [self c27SetTransitionRimActive:NO animated:YES];
     }
 }
 

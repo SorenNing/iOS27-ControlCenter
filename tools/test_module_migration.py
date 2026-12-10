@@ -7,7 +7,7 @@ header=(ROOT/'C27RemovedModules.h').read_text();source=(ROOT/'C27FiveConfig.m').
 records=json.loads((ROOT/'Vendor/retained-seven.json').read_text())[0]
 removed=[m['identifier'] for m in records['removed_modules']];kept=[m['identifier'] for m in records['kept_modules']]
 rows={(int(n),int(h,16)) for n,h in re.findall(r'\{(\d+),UINT64_C\((0x[0-9a-f]+)\)\}',header)}
-assert len(removed)==22 and len(kept)==8 and len(rows)==25
+assert len(removed)==23 and len(kept)==7 and len(rows)==26
 @lru_cache(None)
 def matches(value):
  if not isinstance(value,str):return False

@@ -735,10 +735,17 @@ static BOOL C27PillSliderIsAnimating(UIView *slider, UIView *refView, UIView *fi
 
 static char c27PillStepMaskKey;
 
-// Clip CCUISteppedSliderView's discrete step segments (_stepBackgroundViews,
-// e.g. expanded Flashlight bottom "off" and top lit segments) to the exact
-// inset 50% circular capsule matching C27GlassView, without setting
-// clipsToBounds on the slider itself (preserving glass rim & outer shadow).
+static inline BOOL C27PillFiniteLineRect(CGRect r) {
+    return isfinite(r.origin.x) && isfinite(r.origin.y) &&
+           isfinite(r.size.width) && isfinite(r.size.height) &&
+           r.size.width >= 2.0 && r.size.height > 0.0;
+}
+
+// Clip CCUISteppedSliderView's discrete step segments (_stepBackgroundViews)
+// and thin horizontal step dividers (_separatorViews, e.g. Timer & Text Size
+// top/bottom hairlines that are 0.33pt-1.0pt tall) to the exact inset 50%
+// circular capsule matching C27GlassView, without setting clipsToBounds on
+// the slider itself (preserving glass rim & outer shadow).
 static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
     if (!NSThread.isMainThread || !C27GlassIs(slider, "CCUISteppedSliderView")) return;
     if (!C27PillSliderShouldBeCapsule(slider)) return;
@@ -764,12 +771,11 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
     UIView *fillView = C27PillSliderFillView(slider);
     UIView *glyphView = C27FiveObject(slider, sel_registerName("glyphContainerView"));
 
-    void (^applyCapsuleMask)(UIView *, BOOL) = ^(UIView *target, BOOL clearCornerRadius) {
-        if (![target isKindOfClass:UIView.class] || ![target isDescendantOfView:slider] ||
-            [target isKindOfClass:C27GlassView.class] || !C27GlassFiniteRect(target.bounds)) return;
-        CGRect capInTarget = [target convertRect:insetRef fromView:refView];
+    void (^applyLayerCapsuleMask)(CALayer *, BOOL) = ^(CALayer *targetLayer, BOOL clearCornerRadius) {
+        if (!targetLayer || !C27PillFiniteLineRect(targetLayer.bounds)) return;
+        CGRect capInTarget = [targetLayer convertRect:insetRef fromLayer:refView.layer];
         if (!C27GlassFiniteRect(capInTarget)) return;
-        CALayer *mask = objc_getAssociatedObject(target, &c27PillStepMaskKey);
+        CALayer *mask = objc_getAssociatedObject(targetLayer, &c27PillStepMaskKey);
         if (!mask) {
             mask = [CALayer layer];
             mask.backgroundColor = UIColor.blackColor.CGColor;
@@ -778,13 +784,19 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
                 @"bounds": NSNull.null, @"position": NSNull.null,
                 @"cornerRadius": NSNull.null, @"frame": NSNull.null
             };
-            objc_setAssociatedObject(target, &c27PillStepMaskKey, mask, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(targetLayer, &c27PillStepMaskKey, mask, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
-        if (clearCornerRadius && target.layer.cornerRadius != 0) target.layer.cornerRadius = 0;
+        if (clearCornerRadius && targetLayer.cornerRadius != 0) targetLayer.cornerRadius = 0;
         if (!CGRectEqualToRect(mask.frame, capInTarget)) mask.frame = capInTarget;
         if (fabs(mask.cornerRadius - insetPill) > 0.01) mask.cornerRadius = insetPill;
         if (mask.cornerCurve != kCACornerCurveCircular) mask.cornerCurve = kCACornerCurveCircular;
-        if (!target.layer.mask || target.layer.mask == mask) target.layer.mask = mask;
+        if (!targetLayer.mask || targetLayer.mask == mask) targetLayer.mask = mask;
+    };
+
+    void (^applyCapsuleMask)(UIView *, BOOL) = ^(UIView *target, BOOL clearCornerRadius) {
+        if (![target isKindOfClass:UIView.class] || ![target isDescendantOfView:slider] ||
+            [target isKindOfClass:C27GlassView.class] || !C27PillFiniteLineRect(target.bounds)) return;
+        applyLayerCapsuleMask(target.layer, clearCornerRadius);
     };
 
     [UIView performWithoutAnimation:^{
@@ -800,32 +812,57 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
                 applyCapsuleMask(sep, NO);
             }
         }
-        // Also mask any thin horizontal step separator hairlines (e.g. Timer 15m
-        // top/bottom dividers) and upgrade full-height clipping containers inside
-        // the stepped slider (excluding C27GlassView so outer rim/shadow stay unclipped).
+        // Traverse up to 3 levels inside the stepped slider to mask every thin
+        // horizontal divider view/layer (Timer & Text Size hairlines are 0.33-1pt
+        // tall) and upgrade full-height clipping wrappers, excluding C27GlassView.
+        NSMutableArray<UIView *> *queue = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *depths = [NSMutableArray array];
         for (UIView *sub in slider.subviews) {
-            if ([sub isKindOfClass:C27GlassView.class] || sub == refView || sub == fillView ||
-                sub == glyphView || !C27GlassFiniteRect(sub.bounds)) continue;
-            CGFloat sw = sub.bounds.size.width, sh = sub.bounds.size.height;
-            if (sh > 0.0 && sh <= 4.0 && sw >= refBounds.size.width * 0.65 &&
-                ![sub isKindOfClass:UILabel.class] && ![sub isKindOfClass:UIImageView.class]) {
-                applyCapsuleMask(sub, NO);
-                continue;
-            }
-            if (sub.layer.cornerRadius > 0 &&
-                fabs(sw - refBounds.size.width) <= 2.0 &&
-                fabs(sh - refBounds.size.height) <= 2.0) {
-                sub.layer.cornerCurve = kCACornerCurveCircular;
-                if (fabs(sub.layer.cornerRadius - fullPill) > 0.25) sub.layer.cornerRadius = fullPill;
-            }
-            for (UIView *child in sub.subviews) {
-                if ([child isKindOfClass:C27GlassView.class] || child == refView ||
-                    child == fillView || child == glyphView || !C27GlassFiniteRect(child.bounds)) continue;
-                CGFloat cw = child.bounds.size.width, ch = child.bounds.size.height;
-                if (ch > 0.0 && ch <= 4.0 && cw >= refBounds.size.width * 0.65 &&
-                    ![child isKindOfClass:UILabel.class] && ![child isKindOfClass:UIImageView.class]) {
-                    applyCapsuleMask(child, NO);
+            [queue addObject:sub];
+            [depths addObject:@1];
+        }
+        NSUInteger budget = 128;
+        while (queue.count && budget--) {
+            UIView *node = queue.firstObject; [queue removeObjectAtIndex:0];
+            NSUInteger depth = depths.firstObject.unsignedIntegerValue; [depths removeObjectAtIndex:0];
+            if ([node isKindOfClass:C27GlassView.class] || node == refView ||
+                node == fillView || node == glyphView) continue;
+            if (C27PillFiniteLineRect(node.bounds)) {
+                CGFloat sw = node.bounds.size.width, sh = node.bounds.size.height;
+                if (sh > 0.0 && sh <= 6.0 && sw >= refBounds.size.width * 0.50 &&
+                    ![node isKindOfClass:UILabel.class] && ![node isKindOfClass:UIImageView.class]) {
+                    applyCapsuleMask(node, NO);
+                    continue;
                 }
+                if (depth == 1 && node.layer.cornerRadius > 0 &&
+                    fabs(sw - refBounds.size.width) <= 2.0 &&
+                    fabs(sh - refBounds.size.height) <= 2.0) {
+                    node.layer.cornerCurve = kCACornerCurveCircular;
+                    if (fabs(node.layer.cornerRadius - fullPill) > 0.25) node.layer.cornerRadius = fullPill;
+                }
+            }
+            // Mask pure CALayer hairlines owned directly by this container.
+            for (CALayer *sublayer in node.layer.sublayers) {
+                if (sublayer.delegate && [sublayer.delegate isKindOfClass:UIView.class]) continue;
+                if (!C27PillFiniteLineRect(sublayer.bounds)) continue;
+                CGFloat lw = sublayer.bounds.size.width, lh = sublayer.bounds.size.height;
+                if (lh > 0.0 && lh <= 6.0 && lw >= refBounds.size.width * 0.50) {
+                    applyLayerCapsuleMask(sublayer, NO);
+                }
+            }
+            if (depth < 3) {
+                for (UIView *child in node.subviews) {
+                    [queue addObject:child];
+                    [depths addObject:@(depth + 1)];
+                }
+            }
+        }
+        for (CALayer *sublayer in slider.layer.sublayers) {
+            if (sublayer.delegate && [sublayer.delegate isKindOfClass:UIView.class]) continue;
+            if (!C27PillFiniteLineRect(sublayer.bounds)) continue;
+            CGFloat lw = sublayer.bounds.size.width, lh = sublayer.bounds.size.height;
+            if (lh > 0.0 && lh <= 6.0 && lw >= refBounds.size.width * 0.50) {
+                applyLayerCapsuleMask(sublayer, NO);
             }
         }
         [CATransaction commit];

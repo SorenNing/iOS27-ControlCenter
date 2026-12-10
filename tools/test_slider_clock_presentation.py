@@ -57,18 +57,20 @@ typedef struct {CGFloat width,height,radius,scale,shadowScale;size_t edgeWidth,e
 static void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius){layer.frame=body;layer.cornerRadius=MAX(radius,0);layer.hidden=NO;}
 @interface C27GlassView : NSObject {
  TestPlate *_material;
- CALayer *_gaussianLayer,*_neutralTintLayer,*_warmTintLayer,*_shadeLayer,*_glowLayer,*_shadowLayer;
+ CALayer *_gaussianLayer,*_neutralTintLayer,*_warmTintLayer,*_transitionRimLayer,*_shadeLayer,*_glowLayer,*_shadowLayer;
  CAShapeLayer *_resizeRim,*_resizeShadow;
  NSObject *_installedRaster;
  C27GlassSpec _desiredSpec,_installedSpec;
  NSMutableSet<NSString *> *_nativeClockKeys;
  NSHashTable<CALayer *> *_nativeClockSublayers;
+ BOOL _transitionRimActive;
 }
 @property(nonatomic,strong) CALayer *layer;
 @property(nonatomic,strong) NSObject *window;
 @property(nonatomic) BOOL ready;
 @property(nonatomic) CGFloat glassCornerRadius;
 @property(nonatomic) CGRect bounds;
+- (void)c27SetTransitionRimActive:(BOOL)active animated:(BOOL)animated;
 - (void)c27RetargetRaster:(C27GlassSpec)s;
 - (void)c27LayoutTints:(CGRect)body radius:(CGFloat)radius;
 - (void)followTransitionBounds:(CGRect)b radius:(CGFloat)r;
@@ -84,12 +86,22 @@ static void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
  if((self=[super init])){
   _layer=[CALayer layer];_material=[TestPlate new];_window=[NSObject new];_ready=YES;_installedRaster=[NSObject new];
   _gaussianLayer=[CALayer layer];_neutralTintLayer=[CALayer layer];_warmTintLayer=[CALayer layer];
+  _transitionRimLayer=[CALayer layer];
   _shadeLayer=[CALayer layer];_glowLayer=[CALayer layer];_shadowLayer=[CALayer layer];
   _resizeRim=[CAShapeLayer layer];_resizeShadow=[CAShapeLayer layer];
   for(CALayer *l in self.paintLayers){l.actions=@{@"bounds":NSNull.null,@"position":NSNull.null,@"cornerRadius":NSNull.null};[_layer addSublayer:l];}
  }return self;
 }
-- (NSArray<CALayer *> *)paintLayers{return @[_material.layer,_gaussianLayer,_neutralTintLayer,_warmTintLayer,_shadeLayer,_glowLayer,_shadowLayer];}
+- (void)c27SetTransitionRimActive:(BOOL)active animated:(BOOL)animated {
+ (void)animated;
+ _transitionRimActive=active;
+ _transitionRimLayer.hidden=!active;
+ _transitionRimLayer.opacity=active ? 1 : 0;
+ _shadeLayer.opacity=active ? 0 : 1;
+ _glowLayer.opacity=active ? 0 : 1;
+ _shadowLayer.opacity=active ? 0 : 1;
+}
+- (NSArray<CALayer *> *)paintLayers{return @[_material.layer,_gaussianLayer,_neutralTintLayer,_warmTintLayer,_transitionRimLayer,_shadeLayer,_glowLayer,_shadowLayer];}
 - (CALayer *)materialBackdropSublayer{return _material.backdropSublayer;}
 - (CGRect)bounds{return self.layer.bounds;}
 - (void)setBounds:(CGRect)b{self.layer.bounds=b;}

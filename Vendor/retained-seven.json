@@ -32,10 +32,6 @@
       {
         "bundle": "UptimeModule.bundle",
         "identifier": "com.mtac.uptimemodule"
-      },
-      {
-        "bundle": "cpuMagicCCBundle.bundle",
-        "identifier": "com.sop.cpumagicrootless"
       }
     ],
     "removed_modules": [
@@ -126,6 +122,10 @@
       {
         "bundle": "qszfb.bundle",
         "identifier": "com.zqbb.qszfb"
+      },
+      {
+        "bundle": "cpuMagicCCBundle.bundle",
+        "identifier": "com.sop.cpumagicrootless"
       }
     ],
     "removed_paths": [
@@ -217,6 +217,11 @@
       "var/jb/Library/ControlCenter/Bundles/YouTubeModule.bundle",
       "var/jb/Library/ControlCenter/Bundles/YouTubeModule.bundle/Assets.car",
       "var/jb/Library/ControlCenter/Bundles/YouTubeModule.bundle/Info.plist",
+      "var/jb/Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle",
+      "var/jb/Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/Info.plist",
+      "var/jb/Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/SettingsIcon@2x.png",
+      "var/jb/Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/SettingsIcon@3x.png",
+      "var/jb/Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/cpuMagicCCBundle",
       "var/jb/Library/ControlCenter/Bundles/qswx.bundle",
       "var/jb/Library/ControlCenter/Bundles/qswx.bundle/Info.plist",
       "var/jb/Library/ControlCenter/Bundles/qswx.bundle/SettingsIcon@2x.png",
@@ -391,10 +396,6 @@
       {
         "bundle": "UptimeModule.bundle",
         "identifier": "com.mtac.uptimemodule"
-      },
-      {
-        "bundle": "cpuMagicCCBundle.bundle",
-        "identifier": "com.sop.cpumagicrootless"
       }
     ],
     "removed_modules": [
@@ -485,6 +486,10 @@
       {
         "bundle": "qszfb.bundle",
         "identifier": "com.zqbb.qszfb"
+      },
+      {
+        "bundle": "cpuMagicCCBundle.bundle",
+        "identifier": "com.sop.cpumagicrootless"
       }
     ],
     "removed_paths": [
@@ -590,6 +595,12 @@
       "Library/ControlCenter/Bundles/YouTubeModule.bundle",
       "Library/ControlCenter/Bundles/YouTubeModule.bundle/Assets.car",
       "Library/ControlCenter/Bundles/YouTubeModule.bundle/Info.plist",
+      "Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle",
+      "Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/Info.plist",
+      "Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/SettingsIcon@2x.png",
+      "Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/SettingsIcon@3x.png",
+      "Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/cpuMagicCCBundle",
+      "Library/ControlCenter/Bundles/cpuMagicCCBundle.bundle/cpuMagicCCBundle.roothidepatch",
       "Library/ControlCenter/Bundles/qswx.bundle",
       "Library/ControlCenter/Bundles/qswx.bundle/Info.plist",
       "Library/ControlCenter/Bundles/qswx.bundle/SettingsIcon@2x.png",

@@ -189,7 +189,11 @@ print('SLIDER_REPARENT_HANDOFF_GUARDS_OK (source scope; native animation not sim
 
 assert 'colorWithWhite:0.40 alpha:0.30' in renderer and '_neutralTintLayer' in renderer
 assert 'kCACornerCurveCircular' in renderer and '_material.layer.cornerCurve=continuous' not in renderer
-assert 'C27LookupCachedRaster' in renderer and 'C27CacheEntries = 32' in renderer
+assert 'C27LookupCachedRaster' in renderer and 'C27CacheEntries = 24' in renderer
+assert '_transitionRimLayer' in renderer and 'c27SetTransitionRimActive:' in renderer
+assert 'C27MediaClockAttach' in host and 'C27GlassMuteHearingCardSurfaces' in host
+assert 'C27PillFiniteLineRect' in (root/'C27GlassPillRadius.inc').read_text()
+assert 'trimMemoryCaches' in renderer and 'trimMemoryCaches' in host
 assert 'C27GlassSuppressSurface' in host and 'p.clipsToBounds=NO' in host
 print('ALL_MODULES_EDGE_FLASH_AND_TINT_OK')
 

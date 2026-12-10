@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.13 deb bytes, Mach-O architectures, postinst, zero C18, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.14 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -54,9 +54,10 @@ def verify():
                 for cid in CONFLICT_PACKAGE_IDS:
                     assert cid.encode() in fields[field], (field, cid)
 
-            # Verify zero C18, Chinese-only lproj, zero .eps/.ai across entire deb payload
+            # Verify zero C18, zero CPU module, Chinese-only lproj, zero .eps/.ai across entire deb payload
             for name, (info, content) in data.items():
                 assert not FORBIDDEN_C18_RE.search(name.encode("utf-8")), f"Forbidden C18 path: {name}"
+                assert "cpumagic" not in name.lower(), f"Deleted CPU module leaked: {name}"
                 assert not is_non_chinese_lproj(name), f"Non-Chinese lproj: {name}"
                 if info.isfile():
                     assert not name.lower().endswith((".eps", ".ai")), f"Unused design source: {name}"
@@ -163,7 +164,7 @@ def verify():
             # - RootHide (arm64e): thin single-slice arm64e (0x80000002)
             # - Rootless (arm64): Fat (arm64 0x0 + arm64e 0x80000002) on all binaries (except single-slice CCSIMTool/CCSwitchDataModule)
             all_machos = [n for n, (i, c) in sorted(data.items()) if i.isfile() and c and is_macho(c)]
-            assert len(all_machos) >= 29, f"Expected >=29 Mach-O binaries, got {len(all_machos)}"
+            assert len(all_machos) >= 28, f"Expected >=28 Mach-O binaries, got {len(all_machos)}"
             programs = []
             for index, name in enumerate(all_machos):
                 content = data[name][1]

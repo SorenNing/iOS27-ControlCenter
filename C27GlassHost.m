@@ -1,6 +1,7 @@
 #import "C27GlassHost.h"
 #import "C27GlassView.h"
 #import "C27GlassMath.h"
+#import "C27GaussianBackdrop.h"
 #import "C27SliderGeometry.h"
 #import "C27SliderAnimation.h"
 #import "C27FillMaskAnimation.h"
@@ -201,6 +202,13 @@ static void C27FillMaskLayerChanged(CALayer *layer);
 static void C27FillMaskLayerAdded(CALayer *layer, CAAnimation *animation, NSString *key);
 static void C27FillMaskLayerRemoved(CALayer *layer, NSString *key, BOOL all);
 static BOOL C27FillMaskNeedsPresentation(UIView *slider);
+static BOOL C27MediaClockHasLayerHook(CALayer *layer);
+static void C27MediaClockLayerChanged(CALayer *layer);
+static void C27MediaClockLayerAdded(CALayer *layer, CAAnimation *animation, NSString *key);
+static void C27MediaClockLayerRemoved(CALayer *layer, NSString *key, BOOL all);
+static void C27MediaClockAttach(UIView *media);
+static void C27MediaClockDetachForBinding(C27GlassBinding *binding);
+static BOOL C27MediaClockIsActive(C27GlassBinding *binding);
 // Pause/resume underlying CABackdropLayer on masked-out native MTMaterialView /
 // UIVisualEffectView surfaces so backboardd skips ~22+ dead blur passes/frame
 // while the layer is already hidden behind a zero-bounds mask. Strictly reversible.
@@ -250,6 +258,7 @@ static void C27GlassRestoreMask(C27GlassBinding *b) {
 static void C27GlassDetach(C27GlassBinding *b) {
     if (!b) return;
     C27SliderReleaseNativeClock(b);
+    C27MediaClockDetachForBinding(b);
     C27GlassRestoreMask(b);
     if (b.restoreOwnedAppearance) b.restoreOwnedAppearance();
     b.restoreOwnedAppearance=nil;
@@ -654,18 +663,19 @@ static BOOL C27GlassHearingHasContent(UIView *view, NSUInteger depth) {
 static void C27GlassCollectHearingSurfaces(UIView *node, CGFloat cw, CGFloat ch, NSUInteger depth,
                                            NSMutableArray<UIView *> *mats,
                                            NSMutableArray<UIVisualEffectView *> *vevs) {
-    if (!node || depth > 5) return;
+    if (!node || depth > 8) return;
     for (UIView *sub in node.subviews) {
-        if ([sub isKindOfClass:C27GlassView.class] || sub.hidden || sub.alpha <= 0.01) continue;
+        if ([sub isKindOfClass:C27GlassView.class]) continue;
         CGFloat sw = sub.bounds.size.width, sh = sub.bounds.size.height;
-        if (isfinite(sw) && isfinite(sh) && sw >= cw * 0.85 && sh >= ch * 0.85) {
-            if (C27GlassIsMaterial(sub)) {
-                [mats addObject:sub];
-                continue;
-            }
-            if ([sub isKindOfClass:UIVisualEffectView.class]) {
-                [vevs addObject:(UIVisualEffectView *)sub];
-            }
+        BOOL fullCard = isfinite(sw) && isfinite(sh) && sw >= cw * 0.75 && sh >= ch * 0.75;
+        if (fullCard && C27GlassIsMaterial(sub)) {
+            [mats addObject:sub];
+        } else if (fullCard && [sub isKindOfClass:UIVisualEffectView.class]) {
+            [vevs addObject:(UIVisualEffectView *)sub];
+        }
+        // Always descend into visible containers (e.g. HACCStatusView -> UIStackView
+        // -> UIStackView -> MTMaterialView) even if intermediate wrappers are offset.
+        if (!sub.hidden && sub.alpha > 0.01) {
             C27GlassCollectHearingSurfaces(sub, cw, ch, depth + 1, mats, vevs);
         }
     }
@@ -683,7 +693,141 @@ static BOOL C27GlassIsHearingHostView(UIView *view) {
 }
 
 static char hearingHiddenKey;
+static char hearingMutedKey;
 static char hearingUnclippedKey;
+static char hearingBgColorKey;
+static char hearingReadyHookKey;
+
+static void C27GlassMuteHearingCardSurfaces(UIView *card, C27GlassBinding *pb,
+                                            NSArray<UIView *> *mats,
+                                            NSArray<UIVisualEffectView *> *vevs,
+                                            NSMutableSet<UIView *> *seen) {
+    if (!card || !pb) return;
+    BOOL ready = pb.glass.ready;
+    NSHashTable<UIView *> *hiddenTable = objc_getAssociatedObject(pb, &hearingHiddenKey);
+    NSHashTable<UIView *> *mutedTable = objc_getAssociatedObject(pb, &hearingMutedKey);
+    if (!hiddenTable) {
+        hiddenTable = [NSHashTable weakObjectsHashTable];
+        objc_setAssociatedObject(pb, &hearingHiddenKey, hiddenTable, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (!mutedTable) {
+        mutedTable = [NSHashTable weakObjectsHashTable];
+        objc_setAssociatedObject(pb, &hearingMutedKey, mutedTable, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (!objc_getAssociatedObject(pb, &hearingReadyHookKey)) {
+        objc_setAssociatedObject(pb, &hearingReadyHookKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak C27GlassBinding *weakPb = pb;
+        __weak UIView *weakCard = card;
+        void (^prevRestore)(void) = pb.restoreOwnedAppearance;
+        pb.restoreOwnedAppearance = ^{
+            for (UIView *v in hiddenTable.allObjects) {
+                v.hidden = NO;
+                C27SetBackdropLayersEnabled(v.layer, YES, 4);
+            }
+            [hiddenTable removeAllObjects];
+            SEL setWeight = sel_registerName("setWeighting:");
+            for (UIView *v in mutedTable.allObjects) {
+                C27SetBackdropLayersEnabled(v.layer, YES, 2);
+                if (C27GlassIsMaterial(v) && C27HookCanInstall(object_getClass(v), setWeight, "v", @[@"d"])) {
+                    ((void(*)(id, SEL, double))objc_msgSend)(v, setWeight, 1.0);
+                }
+            }
+            [mutedTable removeAllObjects];
+            C27GlassBinding *strongPb = weakPb;
+            UIView *strongCard = weakCard;
+            if (strongPb && strongCard) {
+                if ([objc_getAssociatedObject(strongPb, &hearingUnclippedKey) boolValue]) {
+                    strongCard.clipsToBounds = YES;
+                    objc_setAssociatedObject(strongPb, &hearingUnclippedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                UIColor *savedBg = objc_getAssociatedObject(strongPb, &hearingBgColorKey);
+                if (savedBg) {
+                    strongCard.backgroundColor = savedBg;
+                    objc_setAssociatedObject(strongPb, &hearingBgColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+            }
+            if (prevRestore) prevRestore();
+        };
+        void (^prevReady)(C27GlassView *) = pb.glass.readinessChanged;
+        pb.glass.readinessChanged = ^(C27GlassView *g) {
+            if (prevReady) prevReady(g);
+            C27GlassBinding *strongPb = weakPb;
+            UIView *strongCard = weakCard;
+            if (!strongPb || !strongCard || !g.ready) return;
+            NSMutableArray<UIView *> *rmats = [NSMutableArray array];
+            NSMutableArray<UIVisualEffectView *> *rvevs = [NSMutableArray array];
+            CGFloat cw = strongCard.bounds.size.width, ch = strongCard.bounds.size.height;
+            if (C27GlassIsMaterial(strongCard)) [rmats addObject:strongCard];
+            else if ([strongCard isKindOfClass:UIVisualEffectView.class]) [rvevs addObject:(UIVisualEffectView *)strongCard];
+            C27GlassCollectHearingSurfaces(strongCard, cw, ch, 0, rmats, rvevs);
+            C27GlassMuteHearingCardSurfaces(strongCard, strongPb, rmats, rvevs, nil);
+        };
+    }
+    if (ready) {
+        if (card.subviews.firstObject != pb.glass && pb.glass.superview == card) {
+            [card sendSubviewToBack:pb.glass];
+        }
+        if (card.clipsToBounds) {
+            card.clipsToBounds = NO;
+            objc_setAssociatedObject(pb, &hearingUnclippedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (card.backgroundColor && ![card.backgroundColor isEqual:UIColor.clearColor]) {
+            if (!objc_getAssociatedObject(pb, &hearingBgColorKey)) {
+                objc_setAssociatedObject(pb, &hearingBgColorKey, card.backgroundColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            card.backgroundColor = UIColor.clearColor;
+        }
+    }
+    SEL setWeight = sel_registerName("setWeighting:");
+    for (UIView *mat in mats) {
+        if (seen) [seen addObject:mat];
+        if (!ready) continue;
+        if (!C27GlassHearingHasContent(mat, 0)) {
+            // Unconditionally hide pure background MTMaterialView layers AND pause
+            // their internal CABackdropLayer; HearingUI can reset layer.mask so
+            // mask-only suppression leaks dark gray above C27GlassView.
+            if (!mat.hidden) {
+                mat.hidden = YES;
+                [hiddenTable addObject:mat];
+            }
+            C27SetBackdropLayersEnabled(mat.layer, NO, 4);
+        } else {
+            // Material wraps live labels/icons: strip only its dark material fill.
+            if (C27HookCanInstall(object_getClass(mat), setWeight, "v", @[@"d"])) {
+                ((void(*)(id, SEL, double))objc_msgSend)(mat, setWeight, 0.0);
+            }
+            C27SetBackdropLayersEnabled(mat.layer, NO, 2);
+            if (mat.backgroundColor && ![mat.backgroundColor isEqual:UIColor.clearColor]) {
+                mat.backgroundColor = UIColor.clearColor;
+            }
+            [mutedTable addObject:mat];
+        }
+    }
+    for (UIVisualEffectView *vev in vevs) {
+        if (seen) [seen addObject:vev];
+        if (!ready) continue;
+        if (!C27GlassHearingHasContent(vev.contentView, 0)) {
+            if (!vev.hidden) {
+                vev.hidden = YES;
+                [hiddenTable addObject:vev];
+            }
+            C27SetBackdropLayersEnabled(vev.layer, NO, 4);
+        } else {
+            for (UIView *sub in vev.subviews) {
+                if (sub == vev.contentView || [sub isKindOfClass:C27GlassView.class]) continue;
+                if (!sub.hidden) {
+                    sub.hidden = YES;
+                    [hiddenTable addObject:sub];
+                }
+            }
+            C27SetBackdropLayersEnabled(vev.layer, NO, 2);
+            if (vev.backgroundColor && ![vev.backgroundColor isEqual:UIColor.clearColor]) {
+                vev.backgroundColor = UIColor.clearColor;
+            }
+            [mutedTable addObject:vev];
+        }
+    }
+}
 
 static BOOL C27GlassVisitHearingCards(UIView *hostView, UIView *scope, NSMutableSet<UIView *> *seen) {
     if (!hostView || hostView.bounds.size.width <= 120.0) return NO;
@@ -715,60 +859,7 @@ static BOOL C27GlassVisitHearingCards(UIView *hostView, UIView *scope, NSMutable
         C27GlassCollectHearingSurfaces(card, cw, ch, 0, mats, vevs);
         C27GlassBind(card, scope, NO, YES, r, seen);
         C27GlassBinding *pb = objc_getAssociatedObject(card, &bindingKey);
-        BOOL ready = pb && pb.glass.ready;
-        NSHashTable<UIView *> *hiddenTable = pb ? objc_getAssociatedObject(pb, &hearingHiddenKey) : nil;
-        if (pb && !hiddenTable) {
-            hiddenTable = [NSHashTable weakObjectsHashTable];
-            objc_setAssociatedObject(pb, &hearingHiddenKey, hiddenTable, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            __weak C27GlassBinding *weakPb = pb;
-            __weak UIView *weakCard = card;
-            void (^prevRestore)(void) = pb.restoreOwnedAppearance;
-            pb.restoreOwnedAppearance = ^{
-                for (UIView *v in hiddenTable.allObjects) v.hidden = NO;
-                [hiddenTable removeAllObjects];
-                C27GlassBinding *strongPb = weakPb;
-                UIView *strongCard = weakCard;
-                if (strongPb && strongCard && [objc_getAssociatedObject(strongPb, &hearingUnclippedKey) boolValue]) {
-                    strongCard.clipsToBounds = YES;
-                    objc_setAssociatedObject(strongPb, &hearingUnclippedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                }
-                if (prevRestore) prevRestore();
-            };
-        }
-        if (pb && ready && card.clipsToBounds) {
-            card.clipsToBounds = NO;
-            objc_setAssociatedObject(pb, &hearingUnclippedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        for (UIView *mat in mats) {
-            if (!C27GlassHearingHasContent(mat, 0)) {
-                C27GlassSuppressSurface(mat, ready);
-                if (ready) {
-                    C27GlassSuppression *sup = objc_getAssociatedObject(mat, &suppressionKey);
-                    if (!sup || !sup.ownsMask) {
-                        if (!mat.hidden) {
-                            mat.hidden = YES;
-                            [hiddenTable addObject:mat];
-                        }
-                    }
-                }
-                [seen addObject:mat];
-            }
-        }
-        for (UIVisualEffectView *vev in vevs) {
-            if (!C27GlassHearingHasContent(vev.contentView, 0)) {
-                C27GlassSuppressSurface(vev, ready);
-                if (ready) {
-                    C27GlassSuppression *sup = objc_getAssociatedObject(vev, &suppressionKey);
-                    if (!sup || !sup.ownsMask) {
-                        if (!vev.hidden) {
-                            vev.hidden = YES;
-                            [hiddenTable addObject:vev];
-                        }
-                    }
-                }
-                [seen addObject:vev];
-            }
-        }
+        C27GlassMuteHearingCardSurfaces(card, pb, mats, vevs, seen);
         boundAny = boundAny || [seen containsObject:card];
     }
     return boundAny;
@@ -1253,27 +1344,170 @@ static void C27GlassExpand(id shell,SEL cmd,id module) {
     // Arm before native setters execute inside the still-uncommitted animator.
     C27GlassDetachGroupForModule(module);
     C27SliderBeginShellTransition(shell,module);
+    UIView *expContent = C27FiveObject(module, sel_registerName("contentView"));
+    if (C27GlassIs(expContent, "C27NowPlayingView")) C27MediaClockAttach(expContent);
     if (expandOriginal) ((void(*)(id,SEL,id))expandOriginal)(shell,cmd,module);
     C27ExpInstallHearingHooksIfNeeded();
     C27GlassRefreshLive();
-    const NSUInteger gen = C27FivePresentationGeneration();
-    const int64_t delaysMs[2] = {100, 280};
-    for (NSUInteger i = 0; i < 2; i++) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delaysMs[i] * NSEC_PER_MSEC),
-                       dispatch_get_main_queue(), ^{
-            if (gen != C27FivePresentationGeneration()) return;
-            id live = C27FiveLiveShell();
-            if (!live) return;
-            UIView *expContainer = C27GlassIvar(live, "_expandedContainer");
-            if (C27GlassIvar(live, "_expandedModule") || (expContainer && expContainer.subviews.count > 0)) {
-                C27GlassRefreshModules(live);
-            }
-        });
+    // Only schedule delayed Hearing card rescans when expanding non-slider/non-media
+    // modules (Hearing lazily constructs HACCShortcutViewController after expand).
+    if (!C27GlassIs(expContent, "C27BrightnessView") &&
+        !C27GlassIs(expContent, "C27VolumeView") &&
+        !C27GlassIs(expContent, "C27NowPlayingView")) {
+        const NSUInteger gen = C27FivePresentationGeneration();
+        const int64_t delaysMs[2] = {100, 280};
+        for (NSUInteger i = 0; i < 2; i++) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delaysMs[i] * NSEC_PER_MSEC),
+                           dispatch_get_main_queue(), ^{
+                if (gen != C27FivePresentationGeneration()) return;
+                id live = C27FiveLiveShell();
+                if (!live) return;
+                UIView *expContainer = C27GlassIvar(live, "_expandedContainer");
+                if (expContainer && expContainer.subviews.count > 0) {
+                    C27GlassRefreshModules(live);
+                }
+            });
+        }
     }
 }
-// The native animator changes _material geometry in NowPlaying layout. Read
-// its presentation layer, not its already-final model bounds, during collapse.
+
+// Native CAAnimation clock coupling for Now Playing (_material) expand/collapse
+// transitions so C27GlassView runs at 120Hz in lockstep with zero frame lag.
+@interface C27MediaNativeClock : NSObject
+@property(nonatomic,weak) C27GlassBinding *binding;
+@property(nonatomic,weak) CALayer *source;
+@property(nonatomic,strong) NSMutableSet<NSString *> *mirroredKeys;
+@property(nonatomic) BOOL writing;
+@property(nonatomic) uintptr_t watchedPtr;
+@end
+@implementation C27MediaNativeClock
+- (void)dealloc {
+    if (_watchedPtr) {
+        C27ClockWatchRemovePtr(_watchedPtr);
+        _watchedPtr = 0;
+    }
+}
+@end
+static char c27MediaClockLayerKey;
+static char c27MediaClockBindingKey;
+
+static BOOL C27MediaClockHasLayerHook(CALayer *layer) {
+    return layer && objc_getAssociatedObject(layer, &c27MediaClockLayerKey) != nil;
+}
+
+static BOOL C27MediaClockIsActive(C27GlassBinding *binding) {
+    C27MediaNativeClock *clock = binding ? objc_getAssociatedObject(binding, &c27MediaClockBindingKey) : nil;
+    return clock && clock.mirroredKeys.count > 0;
+}
+
+static void C27MediaClockSyncModel(C27MediaNativeClock *clock) {
+    C27GlassBinding *binding = clock.binding;
+    CALayer *source = clock.source;
+    if (!clock || clock.writing || !binding || !source || binding.inside ||
+        !binding.anchor.superview || binding.anchor.superview != binding.glass.superview) return;
+    CGRect bounds = source.bounds;
+    CGFloat radius = source.cornerRadius > 0 ? source.cornerRadius : C27GlassNativeRadius(binding.anchor);
+    if (!C27GlassFiniteRect(bounds) || !isfinite(radius) || radius < 0 ||
+        !isfinite(source.position.x) || !isfinite(source.position.y) ||
+        !C27SliderAffineFinite(source.transform)) return;
+    clock.writing = YES;
+    [UIView performWithoutAnimation:^{
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        [binding.glass prepareNativeClockBounds:bounds radius:radius];
+        if (binding.glass.layer.speed != source.speed) binding.glass.layer.speed = source.speed;
+        if (binding.glass.layer.timeOffset != source.timeOffset) binding.glass.layer.timeOffset = source.timeOffset;
+        if (binding.glass.layer.beginTime != source.beginTime) binding.glass.layer.beginTime = source.beginTime;
+        if (!CGPointEqualToPoint(binding.glass.layer.anchorPoint, source.anchorPoint)) binding.glass.layer.anchorPoint = source.anchorPoint;
+        if (!CGPointEqualToPoint(binding.glass.layer.position, source.position)) binding.glass.layer.position = source.position;
+        if (!CATransform3DEqualToTransform(binding.glass.layer.transform, source.transform)) binding.glass.layer.transform = source.transform;
+        [CATransaction commit];
+    }];
+    clock.writing = NO;
+}
+
+static void C27MediaClockLayerChanged(CALayer *source) {
+    C27MediaNativeClock *clock = objc_getAssociatedObject(source, &c27MediaClockLayerKey);
+    if (!clock || clock.writing || !NSThread.isMainThread) return;
+    C27MediaClockSyncModel(clock);
+}
+
+static void C27MediaClockLayerAdded(CALayer *source, CAAnimation *animation, NSString *key) {
+    C27MediaNativeClock *clock = objc_getAssociatedObject(source, &c27MediaClockLayerKey);
+    if (!clock || clock.writing || !NSThread.isMainThread || !key.length || !C27SliderAnimationHasGeometry(animation)) return;
+    C27GlassBinding *binding = clock.binding;
+    if (!binding || !binding.glass.ready) return;
+    C27MediaClockSyncModel(clock);
+    clock.writing = YES;
+    [UIView performWithoutAnimation:^{
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        BOOL ok = [binding.glass copyNativeClockAnimation:animation forKey:key fromLayer:source inside:NO capsuleRadius:NO];
+        if (ok) {
+            [clock.mirroredKeys addObject:key];
+        } else {
+            [clock.mirroredKeys removeObject:key];
+            [binding.glass removeNativeClockAnimationForKey:key];
+        }
+        [CATransaction commit];
+    }];
+    clock.writing = NO;
+}
+
+static void C27MediaClockLayerRemoved(CALayer *source, NSString *key, BOOL all) {
+    C27MediaNativeClock *clock = objc_getAssociatedObject(source, &c27MediaClockLayerKey);
+    if (!clock || clock.writing || !NSThread.isMainThread) return;
+    clock.writing = YES;
+    if (all) {
+        [clock.binding.glass removeAllNativeClockAnimations];
+        [clock.mirroredKeys removeAllObjects];
+    } else if (key.length) {
+        [clock.binding.glass removeNativeClockAnimationForKey:key];
+        [clock.mirroredKeys removeObject:key];
+    }
+    clock.writing = NO;
+    C27MediaClockSyncModel(clock);
+}
+
+static void C27MediaClockDetachForBinding(C27GlassBinding *binding) {
+    if (!binding) return;
+    C27MediaNativeClock *clock = objc_getAssociatedObject(binding, &c27MediaClockBindingKey);
+    if (!clock) return;
+    clock.writing = YES;
+    CALayer *src = clock.source;
+    if (src && objc_getAssociatedObject(src, &c27MediaClockLayerKey) == clock) {
+        objc_setAssociatedObject(src, &c27MediaClockLayerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (clock.watchedPtr) {
+        C27ClockWatchRemovePtr(clock.watchedPtr);
+        clock.watchedPtr = 0;
+    }
+    [binding.glass removeAllNativeClockAnimations];
+    objc_setAssociatedObject(binding, &c27MediaClockBindingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    clock.binding = nil;
+}
+
+static void C27MediaClockAttach(UIView *media) {
+    if (!NSThread.isMainThread || !C27GlassIs(media, "C27NowPlayingView")) return;
+    UIView *anchor = C27GlassIvar(media, "_material");
+    C27GlassBinding *binding = anchor ? objc_getAssociatedObject(anchor, &bindingKey) : nil;
+    if (!binding || binding.inside || !anchor.layer) return;
+    C27MediaNativeClock *existing = objc_getAssociatedObject(binding, &c27MediaClockBindingKey);
+    if (existing && existing.source == anchor.layer) return;
+    C27MediaClockDetachForBinding(binding);
+    C27MediaNativeClock *clock = [C27MediaNativeClock new];
+    clock.binding = binding;
+    clock.source = anchor.layer;
+    clock.mirroredKeys = [NSMutableSet set];
+    clock.watchedPtr = (uintptr_t)(__bridge void *)anchor.layer;
+    objc_setAssociatedObject(binding, &c27MediaClockBindingKey, clock, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(anchor.layer, &c27MediaClockLayerKey, clock, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    C27ClockWatchAdd(anchor.layer);
+}
+
+// The native animator changes _material geometry in NowPlaying layout. Prefer
+// lockstep CAAnimation clock replication; fall back to presentationLayer only
+// when no native clock animation is active.
 static BOOL C27MediaAlign(C27GlassBinding *binding) {
+    if (C27MediaClockIsActive(binding)) return YES;
     UIView *media=C27MediaClosing;
     if (!media || binding.anchor!=C27GlassIvar(media,"_material") || binding.inside ||
         !binding.anchor.superview || binding.anchor.superview!=binding.glass.superview) return NO;
@@ -1293,6 +1527,7 @@ static void C27MediaStop(void) {
     UIView *anchor=C27GlassIvar(C27MediaClosing,"_material");
     C27GlassBinding *binding=anchor ? objc_getAssociatedObject(anchor,&bindingKey) : nil;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
+    C27MediaClockDetachForBinding(binding);
     if (binding && binding.glass.superview==anchor.superview && C27GlassFiniteRect(anchor.bounds)) {
         binding.glass.layer.anchorPoint=anchor.layer.anchorPoint;
         binding.glass.layer.position=anchor.layer.position;
@@ -1332,6 +1567,7 @@ static void C27GlassCollapse(id shell,SEL cmd) {
         id module=C27GlassIvar(shell,"_expandedModule");
         UIView *media=C27FiveObject(module,sel_registerName("contentView"));
         if (C27GlassIs(media,"C27NowPlayingView")) {
+            C27MediaClockAttach(media);
             C27MediaClosing=media;
             C27MediaGeneration=C27FivePresentationGeneration();
             C27MediaDeadline=CACurrentMediaTime()+3.0;
@@ -1394,6 +1630,16 @@ static void C27GlassModuleResizeContent(id view,SEL cmd,CGSize size) {
 }
 void C27GlassInstall(void) {
     if (!NSThread.isMainThread) return;
+    static BOOL memObsInstalled;
+    if (!memObsInstalled) {
+        memObsInstalled = YES;
+        [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidReceiveMemoryWarningNotification
+                                                        object:nil
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(__unused NSNotification *note) {
+            [C27GlassView trimMemoryCaches];
+        }];
+    }
     materialClass=objc_getClass("MTMaterialView");
     C27GlassInstallPanels();
     C27GlassInstallConnectivity();

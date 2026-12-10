@@ -45,7 +45,7 @@ static NSString *C27FiveChineseTitle(NSString *identifier, NSString *fallback, N
         @"netskao.ccbadgeclear":@"清理角标", @"com.skypain.ccrespring":@"注销",
         @"netskao.cccellularratemodule":@"蜂窝4/5G切换", @"netskao.ccsim":@"蜂窝管理",
         @"netskao.ccswitchdatamodule":@"数据切换", @"com.skypain.ccvpn":@"CC VPN",
-        @"com.mtac.uptimemodule":@"开机计时", @"com.sop.cpumagicrootless":@"实时 CPU"
+        @"com.mtac.uptimemodule":@"开机计时"
     }; });
     NSString *title=[identifier isKindOfClass:NSString.class] ? names[identifier] : nil;
     if (title.length) return title;

@@ -19,8 +19,8 @@ static const CGFloat C27EdgeMargin = 2.0;
 static const CGFloat C27ShadowMargin = 17.0; /* ceil(3*2.8 + 8.03) */
 static const size_t C27MaxDimension = 2048;
 static const size_t C27MaxPixels = 1024 * 1024;
-static const NSUInteger C27CacheLimit = 48 * 1024 * 1024;
-static const NSUInteger C27CacheEntries = 32;
+static const NSUInteger C27CacheLimit = 16 * 1024 * 1024;
+static const NSUInteger C27CacheEntries = 24;
 
 typedef struct {
     CGFloat width, height, radius, scale, shadowScale;
@@ -438,7 +438,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
 @interface C27GlassView () {
     UIVisualEffectView *_material;
     CALayer *_gaussianLayer;
-    CALayer *_neutralTintLayer, *_warmTintLayer, *_shadowLayer, *_shadeLayer, *_glowLayer;
+    CALayer *_neutralTintLayer, *_warmTintLayer, *_transitionRimLayer, *_shadowLayer, *_shadeLayer, *_glowLayer;
     CAShapeLayer *_resizeRim, *_resizeShadow;
     C27GlassRequest *_activeRequest;
     C27GlassRaster *_installedRaster;
@@ -448,11 +448,12 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     NSMutableSet<NSString *> *_nativeClockKeys;
     NSHashTable<CALayer *> *_nativeClockSublayers;
     CFAbsoluteTime _lastChange;
-    BOOL _flushScheduled, _glassContinuousCorners, _followingTransition, _installedCompact;
+    BOOL _flushScheduled, _glassContinuousCorners, _followingTransition, _installedCompact, _transitionRimActive;
 }
 @property(nonatomic, readwrite) BOOL ready;
 - (void)c27Setup;
 - (void)c27ApplyBackdropGroupName;
+- (void)c27SetTransitionRimActive:(BOOL)active animated:(BOOL)animated;
 - (void)c27Revoke;
 - (void)c27SetReady:(BOOL)ready;
 - (void)c27RefreshGeometry;
@@ -468,6 +469,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
 @end
 
 @implementation C27GlassView
+
++ (void)trimMemoryCaches {
+    os_unfair_lock_lock(&C27CacheLock);
+    [C27CacheMap removeAllObjects];
+    [C27CacheOrder removeAllObjects];
+    C27CacheCost = 0;
+    os_unfair_lock_unlock(&C27CacheLock);
+}
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) [self c27Setup];
@@ -516,6 +525,15 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _warmTintLayer.backgroundColor=[UIColor colorWithRed:0.46 green:0.44 blue:0.41 alpha:0.10].CGColor;
     _warmTintLayer.hidden=YES;
     [self.layer addSublayer:_warmTintLayer];
+    _transitionRimLayer=[CALayer layer];
+    _transitionRimLayer.actions=actions;
+    _transitionRimLayer.backgroundColor=NULL;
+    _transitionRimLayer.borderWidth=1.0;
+    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.40].CGColor;
+    _transitionRimLayer.compositingFilter=@"plusL";
+    _transitionRimLayer.opacity=0;
+    _transitionRimLayer.hidden=YES;
+    [self.layer addSublayer:_transitionRimLayer];
     _resizeShadow=[CAShapeLayer layer];
     _resizeShadow.fillColor=UIColor.blackColor.CGColor;
     _resizeShadow.opacity=0.012 * 1.50;
@@ -590,11 +608,67 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     }
 }
 
+- (void)c27SetTransitionRimActive:(BOOL)active animated:(BOOL)animated {
+    if (_transitionRimActive == active) {
+        if (active) {
+            CGFloat rimAlpha = _desiredSpec.dark ? 0.44 : 0.38;
+            _transitionRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:rimAlpha].CGColor;
+        }
+        return;
+    }
+    _transitionRimActive = active;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [_shadeLayer removeAnimationForKey:@"c27.rim.fade"];
+    [_glowLayer removeAnimationForKey:@"c27.rim.fade"];
+    [_shadowLayer removeAnimationForKey:@"c27.rim.fade"];
+    [_transitionRimLayer removeAnimationForKey:@"c27.rim.fade"];
+    if (active) {
+        CGFloat rimAlpha = _desiredSpec.dark ? 0.44 : 0.38;
+        _transitionRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:rimAlpha].CGColor;
+        _transitionRimLayer.hidden = NO;
+        _transitionRimLayer.opacity = 1;
+        _shadeLayer.opacity = 0;
+        _glowLayer.opacity = 0;
+        _shadowLayer.opacity = 0;
+        _material.layer.borderWidth = 0.5;
+        _material.layer.borderColor = [UIColor colorWithWhite:0.0 alpha:0.14].CGColor;
+    } else {
+        _shadeLayer.opacity = 1;
+        _glowLayer.opacity = 1;
+        _shadowLayer.opacity = 1;
+        _material.layer.borderWidth = 0;
+        _material.layer.borderColor = NULL;
+        _transitionRimLayer.opacity = 0;
+        if (animated && self.window && !self.hidden) {
+            CABasicAnimation *fadeIn = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            fadeIn.fromValue = @0.0;
+            fadeIn.toValue = @1.0;
+            fadeIn.duration = 0.11;
+            fadeIn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            [_shadeLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
+            [_glowLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
+            [_shadowLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
+            CABasicAnimation *fadeOut = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            fadeOut.fromValue = @1.0;
+            fadeOut.toValue = @0.0;
+            fadeOut.duration = 0.11;
+            fadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            [_transitionRimLayer addAnimation:fadeOut forKey:@"c27.rim.fade"];
+        } else {
+            _transitionRimLayer.hidden = YES;
+        }
+    }
+    [CATransaction commit];
+}
+
 - (void)setHidden:(BOOL)hidden {
     const BOOL old = self.hidden;
     [super setHidden:hidden];
     if (old != hidden) {
-        C27SetGaussianBackdropEnabled(_gaussianLayer, !hidden && self.alpha > 0.01 && self.window != nil && !_gaussianLayer.hidden);
+        BOOL visible = !hidden && self.alpha > 0.01 && self.window != nil;
+        C27SetGaussianBackdropEnabled(_gaussianLayer, visible && !_gaussianLayer.hidden);
+        C27SetBackdropLayersEnabled(_material.layer, visible && !_material.hidden, 3);
     }
 }
 
@@ -603,7 +677,9 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     [super setAlpha:alpha];
     const BOOL nowVisible = !self.hidden && self.alpha > 0.01;
     if (wasVisible != nowVisible) {
-        C27SetGaussianBackdropEnabled(_gaussianLayer, nowVisible && self.window != nil && !_gaussianLayer.hidden);
+        BOOL visible = nowVisible && self.window != nil;
+        C27SetGaussianBackdropEnabled(_gaussianLayer, visible && !_gaussianLayer.hidden);
+        C27SetBackdropLayersEnabled(_material.layer, visible && !_material.hidden, 3);
     }
 }
 
@@ -647,16 +723,13 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     // The old implementation stretched the last bitmap with its old radius,
     // then snapped back to a different contour when the final raster arrived.
     // Build a bounded sprite with the CURRENT radius, preserving optical scale.
-    BOOL capsuleRadiusMismatch = _installedRaster &&
-        fabs(_installedSpec.radius - spec.radius) > 2.0 &&
-        spec.radius >= MIN(spec.width, spec.height) * 0.48;
+    // Whenever radius shifts across states (e.g. capsule sliders 34pt<->62pt or
+    // Now Playing 40pt<->22pt), mute mismatched 9-slice rasters and show the
+    // lockstep plusL transition rim so edges stay continuous without ghosting.
+    BOOL radiusMismatch = _installedRaster && fabs(_installedSpec.radius - spec.radius) > 1.5;
     if ([self c27InstallCompact:spec key:key]) {
-        if (capsuleRadiusMismatch && fabs(_installedSpec.radius - spec.radius) > 2.0) {
-            [CATransaction begin]; [CATransaction setDisableActions:YES];
-            _shadeLayer.opacity = _glowLayer.opacity = _shadowLayer.opacity = 0;
-            _material.layer.borderWidth = 0.5;
-            _material.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.28].CGColor;
-            [CATransaction commit];
+        if (radiusMismatch && fabs(_installedSpec.radius - spec.radius) > 1.5) {
+            [self c27SetTransitionRimActive:YES animated:NO];
         }
         return;
     }
@@ -672,18 +745,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         atomic_store_explicit(&_activeRequest->cancelled, true, memory_order_relaxed);
         _activeRequest=nil;
     }
-    if (!_nativeClockKeys.count) {
-        [CATransaction begin]; [CATransaction setDisableActions:YES];
-        _shadeLayer.opacity = _glowLayer.opacity = _shadowLayer.opacity = 1;
-        _material.layer.borderWidth = 0;
-        _material.layer.borderColor = NULL;
-        [CATransaction commit];
-    }
     // Do not hand off to the weaker vector preview at the final size.
     // Force the final raster now; keep the full composite until it arrives.
     _attemptedKey=nil;
     [self c27RefreshGeometry];
     if (![_installedKey isEqualToString:_desiredKey]) [self c27ScheduleImmediate:YES];
+    if (!_nativeClockKeys.count) {
+        [self c27SetTransitionRimActive:NO animated:YES];
+    }
     [self setNeedsLayout];
 }
 
@@ -708,14 +777,19 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     [super didMoveToWindow];
     if (!self.window) {
         C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
+        C27SetBackdropLayersEnabled(_material.layer, NO, 3);
         // UIKit may temporarily detach a module during expand/collapse or edit
         // transitions. Keep the last complete Light/rim/shadow composite.
         if (_activeRequest)
             atomic_store_explicit(&_activeRequest->cancelled, true, memory_order_relaxed);
         return;
     }
-    if (!self.hidden && self.alpha > 0.01 && !_gaussianLayer.hidden) {
+    BOOL visible = !self.hidden && self.alpha > 0.01;
+    if (visible && !_gaussianLayer.hidden) {
         C27SetGaussianBackdropEnabled(_gaussianLayer, YES);
+    }
+    if (visible && !_material.hidden) {
+        C27SetBackdropLayersEnabled(_material.layer, YES, 3);
     }
     if (![_installedKey isEqualToString:_desiredKey]) _attemptedKey = nil;
     [self c27RefreshGeometry];
@@ -742,8 +816,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _material.hidden = YES;
     _gaussianLayer.hidden = YES;
     C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
+    C27SetBackdropLayersEnabled(_material.layer, NO, 3);
     _neutralTintLayer.hidden=YES;
     _warmTintLayer.hidden=YES;
+    _transitionRimLayer.hidden=YES;
+    _transitionRimLayer.opacity=0;
+    _transitionRimActive=NO;
+    _material.layer.borderWidth=0;
+    _material.layer.borderColor=NULL;
     _resizeRim.hidden=_resizeShadow.hidden=YES;
     _resizeRim.path=NULL;
     _resizeShadow.path=NULL;
@@ -892,6 +972,11 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         if (layer.cornerCurve!=curve) layer.cornerCurve=curve;
         if (!layer.masksToBounds) layer.masksToBounds=YES;
         if (layer.hidden) layer.hidden=NO;
+    }
+    if (_transitionRimLayer) {
+        if (!CGRectEqualToRect(_transitionRimLayer.frame,body)) _transitionRimLayer.frame=body;
+        if (fabs(_transitionRimLayer.cornerRadius-radius)>1e-4) _transitionRimLayer.cornerRadius=radius;
+        if (_transitionRimLayer.cornerCurve!=curve) _transitionRimLayer.cornerCurve=curve;
     }
 }
 
@@ -1091,13 +1176,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     if (_shadowLayer.hidden || _shadeLayer.hidden || _glowLayer.hidden)
         _shadowLayer.hidden = _shadeLayer.hidden = _glowLayer.hidden = NO;
     if (!_nativeClockKeys.count && !_followingTransition) {
-        if (_shadeLayer.opacity != 1) _shadeLayer.opacity = 1;
-        if (_glowLayer.opacity != 1) _glowLayer.opacity = 1;
-        if (_shadowLayer.opacity != 1) _shadowLayer.opacity = 1;
-        if (_material.layer.borderWidth != 0) _material.layer.borderWidth = 0;
-        if (_material.layer.borderColor != NULL) _material.layer.borderColor = NULL;
+        [self c27SetTransitionRimActive:NO animated:NO];
     }
-    if (self.hidden) C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
+    if (self.hidden || !self.window || self.alpha <= 0.01) {
+        C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
+        C27SetBackdropLayersEnabled(_material.layer, NO, 3);
+    } else {
+        C27SetBackdropLayersEnabled(_material.layer, YES, 3);
+    }
     [CATransaction commit];
     _installedRaster = raster;
     _installedCompact = NO;

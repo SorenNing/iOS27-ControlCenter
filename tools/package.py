@@ -23,15 +23,14 @@ from patch_macho_c27 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.13"
+VERSION = "2.0.14"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
-    "极简流畅版 iOS 27.3 液态玻璃控制中心：彻底修复听力展开 3 张卡片液态玻璃与双材质遮挡、"
-    "消除音量与亮度滑块展开/收起方角虚影、修复音量展开顶部图标误显静音斜杠、"
-    "裁剪计时器分段滑块顶底横线贴合胶囊圆角、修复展开时旋转锁定等动画图标变暗闪动、"
-    "保留多库分立加载与首次安装默认启用及 27.3 全量 368 个 SF Symbols 8 图标。"
+    "极简流畅版 iOS 27.3 液态玻璃控制中心：彻底修复听力展开 3 卡内部三层材质遮挡、"
+    "修复定时器与字体大小分段滑块横线伸出胶囊圆角、升级音量/亮度与音乐播放器展开收起 120Hz 连续亮边过渡、"
+    "全面优化流畅度与 GPU/内存发热开销、彻底删除 CC+ CPU 模块并保留首次安装默认启用与 27.3 全量图标。"
 )
 POSTINST_SCRIPT = (
     b"#!/bin/sh\n"
@@ -88,6 +87,8 @@ def should_drop_baseline_entry(name: str) -> bool:
     if is_non_chinese_lproj(name):
         return True
     low = name.lower()
+    if "/library/controlcenter/bundles/cpumagicccbundle.bundle" in ("/" + low):
+        return True
     if "/packages/" in ("/" + low) and (
         low.endswith(".eps") or low.endswith(".ai") or
         low.endswith("/spokennotifications_fill.pdf") or

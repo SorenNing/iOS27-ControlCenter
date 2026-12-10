@@ -263,11 +263,12 @@ static void C27Symbols27EnsureLoaded(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         gSym27RawCache = [[NSCache alloc] init];
-        gSym27RawCache.countLimit = 256;
+        gSym27RawCache.countLimit = 128;
         gSym27ScaledCache = [[NSCache alloc] init];
-        gSym27ScaledCache.countLimit = 384;
+        gSym27ScaledCache.countLimit = 192;
+        gSym27ScaledCache.totalCostLimit = 6 * 1024 * 1024;
         gSym27CfgCache = [[NSCache alloc] init];
-        gSym27CfgCache.countLimit = 128;
+        gSym27CfgCache.countLimit = 64;
         NSString *dir = C27Symbols27ResolveDir();
         if (!dir.length) return;
         NSData *data = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"index.json"]];

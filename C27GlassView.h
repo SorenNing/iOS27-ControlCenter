@@ -50,6 +50,8 @@ API_AVAILABLE(ios(13.0))
 @property(nonatomic, readonly) BOOL ready;
 /** Called on the main thread when rendering becomes ready or is revoked. */
 @property(nonatomic, copy, nullable) void (^readinessChanged)(C27GlassView *view);
+/** Release unused global raster cache entries under memory pressure. */
++ (void)trimMemoryCaches;
 
 @end
 

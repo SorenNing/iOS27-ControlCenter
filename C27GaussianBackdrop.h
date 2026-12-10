@@ -16,6 +16,22 @@ static inline void C27SetGaussianBackdropEnabled(CALayer *layer, BOOL enabled) {
         ((void(*)(id,SEL,BOOL))objc_msgSend)(layer,setSel,enabled);
 }
 
+static inline void C27SetBackdropLayersEnabled(CALayer *root, BOOL enabled, NSUInteger maxDepth) {
+    if (!root) return;
+    static Class backdropCls;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ backdropCls = NSClassFromString(@"CABackdropLayer"); });
+    if (!backdropCls) return;
+    if ([root isKindOfClass:backdropCls]) {
+        C27SetGaussianBackdropEnabled(root, enabled);
+        return;
+    }
+    if (!maxDepth) return;
+    for (CALayer *sub in root.sublayers) {
+        C27SetBackdropLayersEnabled(sub, enabled, maxDepth - 1);
+    }
+}
+
 // Private compositor path: configuration success is not proof of rendering.
 // Always keep the existing UIKit Light material if this is unavailable.
 static inline CALayer *C27CreateGaussianBackdrop(void) {

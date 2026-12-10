@@ -19,7 +19,7 @@ static inline BOOL C27RemovedModuleID(id identifier) {
         // Preserve the two pre-existing migration identities.
         {40,UINT64_C(0x71bd801d90079b01)},
         {34,UINT64_C(0x3d4d019b04cfd5ea)},
-        // The 22 removed bundle identities from the baseline package Info.plists.
+        // The 23 removed bundle identities from the baseline package Info.plists.
         {43,UINT64_C(0x937e447a9903d4db)},
         {45,UINT64_C(0x7028c5755344676d)},
         {43,UINT64_C(0x145de2781bbae4be)},
@@ -42,6 +42,7 @@ static inline BOOL C27RemovedModuleID(id identifier) {
         {44,UINT64_C(0xcd551d51bed564da)},
         {18,UINT64_C(0x3ec57e29ef5475cf)},
         {24,UINT64_C(0x4287ac0c986eeb64)},
+        {24,UINT64_C(0x1360b47679c9cbd4)},
         // One historical alias of a removed bundle.
         {22,UINT64_C(0x96cf1aa7b9cdb160)}
     };

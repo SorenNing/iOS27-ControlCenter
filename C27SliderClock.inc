@@ -334,12 +334,13 @@ static void C27SliderClockAddHook(CALayer *self,SEL cmd,CAAnimation *animation,N
     // UIKit calls addAnimation outside a surrounding UIView animation block.
     // Unrelated CALayers bypass associated-object locks via lock-free filter.
     BOOL watched=C27ClockLayerMaybeWatched(self) && NSThread.isMainThread;
-    BOOL coupled=watched && (C27SliderClockForLayer(self)!=nil || C27FillMaskHasLayerHook(self));
+    BOOL coupled=watched && (C27SliderClockForLayer(self)!=nil || C27FillMaskHasLayerHook(self) || C27MediaClockHasLayerHook(self));
     if (coupled) [CATransaction begin];
     if (c27ClockAddOriginal) ((void(*)(id,SEL,id,id))c27ClockAddOriginal)(self,cmd,animation,key);
     if (watched) {
         C27SliderClockAdded(self,animation,key);
         C27FillMaskLayerAdded(self,animation,key);
+        C27MediaClockLayerAdded(self,animation,key);
     }
     if (coupled) [CATransaction commit];
 }
@@ -348,12 +349,14 @@ static void C27SliderClockRemoveHook(CALayer *self,SEL cmd,NSString *key) {
     if (!C27ClockLayerMaybeWatched(self)) return;
     C27SliderClockRemoved(self,key,NO);
     C27FillMaskLayerRemoved(self,key,NO);
+    C27MediaClockLayerRemoved(self,key,NO);
 }
 static void C27SliderClockRemoveAllHook(CALayer *self,SEL cmd) {
     if (c27ClockRemoveAllOriginal) ((void(*)(id,SEL))c27ClockRemoveAllOriginal)(self,cmd);
     if (!C27ClockLayerMaybeWatched(self)) return;
     C27SliderClockRemoved(self,nil,YES);
     C27FillMaskLayerRemoved(self,nil,YES);
+    C27MediaClockLayerRemoved(self,nil,YES);
 }
 static IMP c27ClockBoundsOriginal,c27ClockPositionOriginal,c27ClockAnchorOriginal;
 static IMP c27ClockTransformOriginal,c27ClockSublayerOriginal,c27ClockRadiusOriginal;
@@ -364,6 +367,7 @@ static void NAME(CALayer *self,SEL cmd,TYPE value) { \
     if (!C27ClockLayerMaybeWatched(self)) return; \
     C27SliderClockSourceChanged(self); \
     C27FillMaskLayerChanged(self); \
+    C27MediaClockLayerChanged(self); \
 }
 C27_CLOCK_SETTER(C27SliderClockBounds,CGRect,c27ClockBoundsOriginal)
 C27_CLOCK_SETTER(C27SliderClockPosition,CGPoint,c27ClockPositionOriginal)

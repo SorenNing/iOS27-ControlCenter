@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.10 deb bytes, thin Mach-O architectures, zero C18, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.11 deb bytes, thin Mach-O architectures, zero C18, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -149,32 +149,50 @@ def verify():
                 assert token in adapter
 
             helper = prefix + "usr/libexec/C27PowerHelper"
-            want_sub = 0x80000002 if arch == "arm64e" else 0
             core_names = [
                 folder + "ControlCenter27.dylib",
+                folder + "ControlCenter27Settings.dylib",
                 folder + "ControlCenter27Modules.dylib",
                 folder + "C27ConnectivityFive.dylib",
                 folder + "C27FourSettings.dylib",
                 helper,
             ]
-            # Verify ALL Mach-O files in the deb are thin, valid, strictly codesigned, and zero-C18
+            # Verify ALL Mach-O files:
+            # - RootHide (arm64e): thin single-slice arm64e (0x80000002)
+            # - Rootless (arm64): Fat (arm64 0x0 + arm64e 0x80000002) on all binaries (except single-slice CCSIMTool/CCSwitchDataModule)
             all_machos = [n for n, (i, c) in sorted(data.items()) if i.isfile() and c and is_macho(c)]
             assert len(all_machos) >= 29, f"Expected >=29 Mach-O binaries, got {len(all_machos)}"
             programs = []
             for index, name in enumerate(all_machos):
                 content = data[name][1]
-                magic, cpu, sub = struct.unpack_from("<3I", content, 0)
-                assert magic == 0xFEEDFACF and cpu == 0x100000C, (name, hex(magic), hex(cpu))
-                if Path(name).name not in ("CCSIMTool", "CCSwitchDataModule"):
-                    assert sub == want_sub, f"Wrong thin arch for {name}: {hex(sub)} != {hex(want_sub)}"
-                ncmds = struct.unpack_from("<I", content, 16)[0]
-                pos, cs_off = 32, len(content)
-                for _ in range(ncmds):
-                    cmd, cmdsize = struct.unpack_from("<II", content, pos)
-                    if cmd == 0x1D:
-                        cs_off = struct.unpack_from("<I", content, pos + 8)[0]
-                    pos += cmdsize
-                assert not FORBIDDEN_C18_RE.findall(content[:cs_off]), f"C18 leaked in Mach-O {name}"
+                head = content[:4]
+                if head == b"\xcf\xfa\xed\xfe":
+                    slices = [content]
+                else:
+                    assert head in (b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca"), (name, head.hex())
+                    endian = ">" if head == b"\xca\xfe\xba\xbe" else "<"
+                    nfat = struct.unpack_from(endian + "I", content, 4)[0]
+                    slices = []
+                    for si in range(nfat):
+                        _, _, off, sz, _ = struct.unpack_from(endian + "IIIII", content, 8 + si * 20)
+                        slices.append(content[off:off + sz])
+                subtypes = []
+                for sl in slices:
+                    magic, cpu, sub = struct.unpack_from("<3I", sl, 0)
+                    assert magic == 0xFEEDFACF and cpu == 0x100000C, (name, hex(magic), hex(cpu))
+                    subtypes.append(sub)
+                    ncmds = struct.unpack_from("<I", sl, 16)[0]
+                    pos, cs_off = 32, len(sl)
+                    for _ in range(ncmds):
+                        cmd, cmdsize = struct.unpack_from("<II", sl, pos)
+                        if cmd == 0x1D:
+                            cs_off = struct.unpack_from("<I", sl, pos + 8)[0]
+                        pos += cmdsize
+                    assert not FORBIDDEN_C18_RE.findall(sl[:cs_off]), f"C18 leaked in Mach-O {name}"
+                if arch == "arm64e" and Path(name).name not in ("CCSIMTool", "CCSwitchDataModule"):
+                    assert subtypes == [0x80000002], f"Wrong arm64e arch for {name}: {[hex(s) for s in subtypes]}"
+                if arch == "arm64" and Path(name).name not in ("CCSIMTool", "CCSwitchDataModule"):
+                    assert 0 in subtypes and 0x80000002 in subtypes, f"Rootless {name} must be Fat arm64+arm64e, got {[hex(s) for s in subtypes]}"
                 out = Path(temporary) / f"{arch}-{index:02d}-{Path(name).name}"
                 out.write_bytes(content)
                 subprocess.run(["codesign", "--verify", "--strict", "--verbose=2", str(out)], check=True)
@@ -187,7 +205,7 @@ def verify():
                     programs.append({
                         "name": name,
                         "sha256": hashlib.sha256(content).hexdigest(),
-                        "subtypes": [hex(sub)],
+                        "subtypes": [hex(s) for s in subtypes],
                         "codesign_strict": True,
                     })
 

@@ -23,15 +23,15 @@ from patch_macho_c27 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_VERSION = "1.0"
-VERSION = "2.0.10"
+VERSION = "2.0.11"
 CONTROL_VERSION_FIELD = re.compile(br"(?m)^Version:([^\r\n]*)")
 PACKAGE_ID = "com.ning.ios27controlcenter"
 PACKAGE_NAME = "iOS27控制中心"
 PACKAGE_DESCRIPTION = (
-    "极简流畅版 iOS 27.3 液态玻璃控制中心：恢复原版多库分立加载（零冲突稳定生效）、"
-    "启用开关置顶并修复设置页开关偏移、补齐录屏麦克风与亮度增强副滑块/6圆钮液态玻璃、"
-    "彻底修复听力展开卡片缩窄与圆角黑底问题、优化 GPU 抓屏位深与刷新节流降发热提流畅度、"
-    "纯中文语言包与冗余素材精简瘦身，集成 27.3 全量 368 个 SF Symbols 8 图标与 15 套 .ca 动画。"
+    "极简流畅版 iOS 27.3 液态玻璃控制中心：补齐听力展开 3 张卡片液态玻璃、"
+    "普通无根包恢复 Fat 双切片全面兼容 A12+ Dopamine 与 A11 无根、RootHide 保持精简单切片 arm64e、"
+    "保留多库分立加载、启用开关置顶与设置页开关防左偏、录屏麦克风与亮度副滑块/6圆钮液态玻璃、"
+    "GPU 抓屏降发热优化与 27.3 全量 368 个 SF Symbols 8 图标及 15 套 .ca 动画。"
 )
 CONFLICT_PACKAGE_IDS = ("com.dao.ccless", "com.evgeniy558.controlcenter18", "com.ning.controlcenter18")
 BASELINES = (

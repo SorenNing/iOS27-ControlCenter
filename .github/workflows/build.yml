@@ -1,4 +1,4 @@
-name: Build iOS27-ControlCenter 2.0.10
+name: Build iOS27-ControlCenter 2.0.11
 on:
   workflow_dispatch:
 permissions:
@@ -77,7 +77,18 @@ jobs:
             codesign --force --sign - --timestamp=none --identifier C27PowerHelper --entitlements Resources/C27PowerHelper.entitlements "build/C27PowerHelper-${ARCH}"
             codesign --verify --strict "build/C27PowerHelper-${ARCH}"
           done
-      - name: Compile and sign single-arch C27 native Settings adapter
+          # Rootless iphoneos-arm64 must carry Fat (arm64 + arm64e) slices so both A11 (palera1n)
+          # and A12+ (Dopamine, where SpringBoard runs arm64e) load natively; RootHide stays thin arm64e.
+          lipo -create build/C27ConnectivityFive-arm64.dylib build/C27ConnectivityFive-arm64e.dylib -output build/C27ConnectivityFive-arm64.fat.dylib
+          mv build/C27ConnectivityFive-arm64.fat.dylib build/C27ConnectivityFive-arm64.dylib
+          codesign --force --sign - --timestamp=none --identifier C27ConnectivityFive.dylib build/C27ConnectivityFive-arm64.dylib
+          codesign --verify --strict build/C27ConnectivityFive-arm64.dylib
+
+          lipo -create build/C27PowerHelper-arm64 build/C27PowerHelper-arm64e -output build/C27PowerHelper-arm64.fat
+          mv build/C27PowerHelper-arm64.fat build/C27PowerHelper-arm64
+          codesign --force --sign - --timestamp=none --identifier C27PowerHelper --entitlements Resources/C27PowerHelper.entitlements build/C27PowerHelper-arm64
+          codesign --verify --strict build/C27PowerHelper-arm64
+      - name: Compile and sign C27 native Settings adapter
         shell: bash
         run: |
           set -euo pipefail
@@ -93,6 +104,10 @@ jobs:
             codesign --force --sign - --timestamp=none --identifier C27FourSettings.dylib "build/C27FourSettings-${ARCH}.dylib"
             codesign --verify --strict "build/C27FourSettings-${ARCH}.dylib"
           done
+          lipo -create build/C27FourSettings-arm64.dylib build/C27FourSettings-arm64e.dylib -output build/C27FourSettings-arm64.fat.dylib
+          mv build/C27FourSettings-arm64.fat.dylib build/C27FourSettings-arm64.dylib
+          codesign --force --sign - --timestamp=none --identifier C27FourSettings.dylib build/C27FourSettings-arm64.dylib
+          codesign --verify --strict build/C27FourSettings-arm64.dylib
       - name: Render iOS 27.3 SF Symbols 8 into 4-bit compact atlas
         shell: bash
         run: |
@@ -111,10 +126,10 @@ jobs:
         run: python3 tools/verify_delivery.py
       - uses: actions/upload-artifact@v4
         with:
-          name: iOS27-ControlCenter-2.0.10-dual
+          name: iOS27-ControlCenter-2.0.11-dual
           path: |
-            dist/com.ning.ios27controlcenter_2.0.10_iphoneos-arm64.deb
-            dist/com.ning.ios27controlcenter_2.0.10_iphoneos-arm64e.deb
+            dist/com.ning.ios27controlcenter_2.0.11_iphoneos-arm64.deb
+            dist/com.ning.ios27controlcenter_2.0.11_iphoneos-arm64e.deb
             build/package-validation.json
             build/retained-seven-validation.json
             build/Glyphs27Out/glyphs27-report.json

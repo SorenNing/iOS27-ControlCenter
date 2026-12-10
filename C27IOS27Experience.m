@@ -608,11 +608,13 @@ static BOOL C27ExpApplyHearingCardRadius(UIView *card) {
     CALayerCornerCurve curve = (r >= h * 0.5 - 0.5) ? kCACornerCurveCircular : kCACornerCurveContinuous;
     BOOL changed = NO;
 
-    if (fabs(card.layer.cornerRadius - r) > 0.25 || !card.clipsToBounds ||
+    BOOL hasGlass = (gClsGlassView != Nil && C27ExpFindDescendantOfClass(card, gClsGlassView, 3) != nil);
+    BOOL needClip = !hasGlass;
+    if (fabs(card.layer.cornerRadius - r) > 0.25 || (needClip && !card.clipsToBounds) ||
         ![card.layer.cornerCurve isEqualToString:curve]) {
         card.layer.cornerRadius = r;
         card.layer.cornerCurve = curve;
-        card.clipsToBounds = YES;
+        if (needClip) card.clipsToBounds = YES;
         changed = YES;
     }
 
@@ -627,22 +629,22 @@ static BOOL C27ExpApplyHearingCardRadius(UIView *card) {
         }
         CGFloat sw = sub.bounds.size.width, sh = sub.bounds.size.height;
         if (isfinite(sw) && isfinite(sh) && sw >= w - 6.0 && sh >= h - 6.0) {
-            if (fabs(sub.layer.cornerRadius - r) > 0.25 || !sub.clipsToBounds ||
+            if (fabs(sub.layer.cornerRadius - r) > 0.25 || (needClip && !sub.clipsToBounds) ||
                 ![sub.layer.cornerCurve isEqualToString:curve]) {
                 sub.layer.cornerRadius = r;
                 sub.layer.cornerCurve = curve;
-                sub.clipsToBounds = YES;
+                if (needClip) sub.clipsToBounds = YES;
                 changed = YES;
             }
             for (UIView *sub2 in sub.subviews) {
                 if (!sub2 || (gClsGlassView && [sub2 isKindOfClass:gClsGlassView])) continue;
                 CGFloat sw2 = sub2.bounds.size.width, sh2 = sub2.bounds.size.height;
                 if (isfinite(sw2) && isfinite(sh2) && sw2 >= w - 6.0 && sh2 >= h - 6.0) {
-                    if (fabs(sub2.layer.cornerRadius - r) > 0.25 || !sub2.clipsToBounds ||
+                    if (fabs(sub2.layer.cornerRadius - r) > 0.25 || (needClip && !sub2.clipsToBounds) ||
                         ![sub2.layer.cornerCurve isEqualToString:curve]) {
                         sub2.layer.cornerRadius = r;
                         sub2.layer.cornerCurve = curve;
-                        sub2.clipsToBounds = YES;
+                        if (needClip) sub2.clipsToBounds = YES;
                         changed = YES;
                     }
                 }

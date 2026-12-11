@@ -750,12 +750,18 @@ static inline BOOL C27PillFiniteLineRect(CGRect r) {
 // top/bottom hairlines that are 0.33pt-1.0pt tall) to the exact inset 50%
 // circular capsule matching C27GlassView, without setting clipsToBounds on
 // the slider itself (preserving glass rim & outer shadow).
-static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
+static void C27PillUpdateSteppedSliderMasks(UIView *slider, BOOL usePresentation) {
     if (!NSThread.isMainThread || !C27GlassIs(slider, "CCUISteppedSliderView")) return;
     if (!C27PillSliderShouldBeCapsule(slider)) return;
     UIView *refView = C27PillSliderReferenceView(slider);
     if (!refView || !C27GlassFiniteRect(refView.bounds)) refView = slider;
-    CGRect refBounds = refView.bounds;
+    CALayer *refLayer = usePresentation ? refView.layer.presentationLayer : refView.layer;
+    // Before CoreAnimation commits the first presentation sample during an
+    // expand/collapse transition, never overwrite live masks with the already-
+    // jumped destination model bounds (which would slice stepped segments into
+    // detached rounded half-moons).
+    if (usePresentation && !refLayer) return;
+    CGRect refBounds = refLayer.bounds;
     if (!C27GlassFiniteRect(refBounds)) return;
     CGFloat shortSide = MIN(refBounds.size.width, refBounds.size.height);
     CGFloat longSide = MAX(refBounds.size.width, refBounds.size.height);
@@ -776,8 +782,10 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
     UIView *glyphView = C27FiveObject(slider, sel_registerName("glyphContainerView"));
 
     void (^applyLayerCapsuleMask)(CALayer *, BOOL) = ^(CALayer *targetLayer, BOOL clearCornerRadius) {
-        if (!targetLayer || !C27PillFiniteLineRect(targetLayer.bounds)) return;
-        CGRect capInTarget = [targetLayer convertRect:insetRef fromLayer:refView.layer];
+        if (!targetLayer) return;
+        CALayer *sampleTarget = usePresentation ? targetLayer.presentationLayer : targetLayer;
+        if (!sampleTarget || !C27PillFiniteLineRect(sampleTarget.bounds)) return;
+        CGRect capInTarget = [sampleTarget convertRect:insetRef fromLayer:refLayer];
         if (!C27GlassFiniteRect(capInTarget)) return;
         CALayer *mask = objc_getAssociatedObject(targetLayer, &c27PillStepMaskKey);
         if (!mask) {
@@ -799,7 +807,7 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
 
     void (^applyCapsuleMask)(UIView *, BOOL) = ^(UIView *target, BOOL clearCornerRadius) {
         if (![target isKindOfClass:UIView.class] || ![target isDescendantOfView:slider] ||
-            [target isKindOfClass:C27GlassView.class] || !C27PillFiniteLineRect(target.bounds)) return;
+            [target isKindOfClass:C27GlassView.class]) return;
         applyLayerCapsuleMask(target.layer, clearCornerRadius);
     };
 
@@ -831,14 +839,15 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
             NSUInteger depth = depths.firstObject.unsignedIntegerValue; [depths removeObjectAtIndex:0];
             if ([node isKindOfClass:C27GlassView.class] || node == refView ||
                 node == fillView || node == glyphView) continue;
-            if (C27PillFiniteLineRect(node.bounds)) {
-                CGFloat sw = node.bounds.size.width, sh = node.bounds.size.height;
+            CALayer *nodeSample = usePresentation ? (node.layer.presentationLayer ?: node.layer) : node.layer;
+            if (C27PillFiniteLineRect(nodeSample.bounds)) {
+                CGFloat sw = nodeSample.bounds.size.width, sh = nodeSample.bounds.size.height;
                 if (sh > 0.0 && sh <= 6.0 && sw >= refBounds.size.width * 0.50 &&
                     ![node isKindOfClass:UILabel.class] && ![node isKindOfClass:UIImageView.class]) {
                     applyCapsuleMask(node, NO);
                     continue;
                 }
-                if (depth == 1 && node.layer.cornerRadius > 0 &&
+                if (!usePresentation && depth == 1 && node.layer.cornerRadius > 0 &&
                     fabs(sw - refBounds.size.width) <= 2.0 &&
                     fabs(sh - refBounds.size.height) <= 2.0) {
                     node.layer.cornerCurve = kCACornerCurveCircular;
@@ -848,8 +857,9 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
             // Mask pure CALayer hairlines owned directly by this container.
             for (CALayer *sublayer in node.layer.sublayers) {
                 if (sublayer.delegate && [sublayer.delegate isKindOfClass:UIView.class]) continue;
-                if (!C27PillFiniteLineRect(sublayer.bounds)) continue;
-                CGFloat lw = sublayer.bounds.size.width, lh = sublayer.bounds.size.height;
+                CALayer *subSample = usePresentation ? (sublayer.presentationLayer ?: sublayer) : sublayer;
+                if (!C27PillFiniteLineRect(subSample.bounds)) continue;
+                CGFloat lw = subSample.bounds.size.width, lh = subSample.bounds.size.height;
                 if (lh > 0.0 && lh <= 6.0 && lw >= refBounds.size.width * 0.50) {
                     applyLayerCapsuleMask(sublayer, NO);
                 }
@@ -863,8 +873,9 @@ static void C27PillUpdateSteppedSliderMasks(UIView *slider) {
         }
         for (CALayer *sublayer in slider.layer.sublayers) {
             if (sublayer.delegate && [sublayer.delegate isKindOfClass:UIView.class]) continue;
-            if (!C27PillFiniteLineRect(sublayer.bounds)) continue;
-            CGFloat lw = sublayer.bounds.size.width, lh = sublayer.bounds.size.height;
+            CALayer *subSample = usePresentation ? (sublayer.presentationLayer ?: sublayer) : sublayer;
+            if (!C27PillFiniteLineRect(subSample.bounds)) continue;
+            CGFloat lw = subSample.bounds.size.width, lh = subSample.bounds.size.height;
             if (lh > 0.0 && lh <= 6.0 && lw >= refBounds.size.width * 0.50) {
                 applyLayerCapsuleMask(sublayer, NO);
             }
@@ -917,7 +928,7 @@ static void C27PillApplySliderFillRadiusWithState(UIView *slider, CGFloat radius
         animating = C27PillSliderIsAnimating(slider, refView, fill);
     }
     C27PillUpdateSliderFillMask(slider, animating);
-    if (C27GlassIs(slider, "CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider);
+    if (C27GlassIs(slider, "CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider, animating);
 }
 
 static void C27PillApplySliderFillRadius(UIView *slider, CGFloat radius, BOOL withoutAnimation) {
@@ -985,7 +996,7 @@ static void C27PillSyncSliderView(UIView *slider) {
     if (!animating) C27PillApplySliderFillRadiusWithState(slider, pill, YES, 0);
     else {
         C27PillUpdateSliderFillMask(slider, YES);
-        if (C27GlassIs(slider, "CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider);
+        if (C27GlassIs(slider, "CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider, YES);
     }
 }
 

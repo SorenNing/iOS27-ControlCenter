@@ -14,6 +14,7 @@
 @property(nonatomic) BOOL blockedUnnamed;
 @property(nonatomic) BOOL installedBeforeAnimation;
 @property(nonatomic) uintptr_t watchedPtr;
+@property(nonatomic) NSUInteger settleEpoch;
 @end
 @implementation C27SliderNativeClock
 - (void)dealloc {
@@ -309,15 +310,16 @@ static void C27SliderClockAdded(CALayer *source,CAAnimation *animation,NSString 
         [CATransaction commit];
     }];
     clock.writing=NO;
+    const NSUInteger settleEpoch = ++clock.settleEpoch;
     __weak UIView *weakSlider = clock.slider;
     __weak C27SliderNativeClock *weakClock = clock;
-    const int64_t settleMs[3] = {240, 380, 620};
-    for (NSUInteger i = 0; i < 3; i++) {
+    const int64_t settleMs[5] = {200, 260, 340, 480, 650};
+    for (NSUInteger i = 0; i < 5; i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, settleMs[i] * NSEC_PER_MSEC),
                        dispatch_get_main_queue(), ^{
             UIView *liveSlider = weakSlider;
             C27SliderNativeClock *liveClock = weakClock;
-            if (!liveSlider || !liveClock || liveClock.writing) return;
+            if (!liveSlider || !liveClock || liveClock.settleEpoch != settleEpoch || liveClock.writing) return;
             C27SliderSelection *liveSel = objc_getAssociatedObject(liveSlider, &c27SliderSelectionKey);
             if (!liveSel || liveSel.binding != liveClock.binding) return;
             if (!C27SliderClockHasGeometry(liveClock.source)) {

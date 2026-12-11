@@ -321,6 +321,7 @@ static BOOL C27SliderAlignLayer(UIView *slider, C27SliderSelection *selection, B
             if (selection.settledFrames>=2) {
                 C27SliderFinishNativeClock(slider,selection);
                 C27PillUpdateSliderFillMask(slider,NO);
+                if (C27GlassIs(slider,"CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider,NO);
                 [c27SliderAnimating removeObject:slider];
             } else {
                 C27SliderNativeClock *clock=selection.binding.sliderClock;
@@ -328,12 +329,14 @@ static BOOL C27SliderAlignLayer(UIView *slider, C27SliderSelection *selection, B
                     C27SliderNativeClockSync(slider,selection);
                 }
                 if (C27FillMaskNeedsPresentation(slider)) C27PillUpdateSliderFillMask(slider,YES);
+                if (C27GlassIs(slider,"CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider,YES);
             }
             continue;
         }
         if (selection.settledFrames>=2) {
             C27SliderAlignLayer(slider,selection,NO);
             C27PillUpdateSliderFillMask(slider,NO);
+            if (C27GlassIs(slider,"CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider,NO);
             [selection.binding.glass endTransitionGeometry];
             selection.followingGeometry=NO;
             [c27SliderAnimating removeObject:slider];
@@ -341,6 +344,7 @@ static BOOL C27SliderAlignLayer(UIView *slider, C27SliderSelection *selection, B
         }
         C27SliderAlignLayer(slider,selection,YES);
         C27PillUpdateSliderFillMask(slider,YES);
+        if (C27GlassIs(slider,"CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider,YES);
     }
     [CATransaction commit];
     if (!c27SliderAnimating.count) C27SliderStopObserving();
@@ -374,11 +378,11 @@ static void C27SliderSyncGeometry(UIView *slider) {
             }
 #if TARGET_OS_IPHONE && defined(UIKIT_EXTERN)
             if (@available(iOS 15.0, *)) {
-                BOOL needsHighRate=!coupled || C27FillMaskNeedsPresentation(slider);
+                BOOL needsHighRate=!coupled || C27FillMaskNeedsPresentation(slider) || C27GlassIs(slider,"CCUISteppedSliderView");
                 if (!needsHighRate) {
                     for (UIView *other in c27SliderAnimating.allObjects) {
                         C27SliderSelection *os=objc_getAssociatedObject(other,&c27SliderSelectionKey);
-                        if (!os.binding.sliderClock || C27FillMaskNeedsPresentation(other)) {
+                        if (!os.binding.sliderClock || C27FillMaskNeedsPresentation(other) || C27GlassIs(other,"CCUISteppedSliderView")) {
                             needsHighRate=YES; break;
                         }
                     }
@@ -391,10 +395,12 @@ static void C27SliderSyncGeometry(UIView *slider) {
             if (coupled) C27SliderNativeClockSync(slider,selection);
             else C27SliderAlignLayer(slider,selection,YES);
             C27PillUpdateSliderFillMask(slider,YES);
+            if (C27GlassIs(slider,"CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider,YES);
         } else {
             if (coupled) C27SliderFinishNativeClock(slider,selection);
             else C27SliderAlignLayer(slider,selection,NO);
             C27PillUpdateSliderFillMask(slider,NO);
+            if (C27GlassIs(slider,"CCUISteppedSliderView")) C27PillUpdateSteppedSliderMasks(slider,NO);
             if (selection.followingGeometry) {
                 [binding.glass endTransitionGeometry];
                 selection.followingGeometry=NO;

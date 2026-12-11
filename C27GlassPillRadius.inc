@@ -347,13 +347,27 @@ static void C27FillMaskRemoveAllMapped(CALayer *mask,
     [baselines removeAllObjects];
 }
 
+static void C27FillMaskClearFillCornerRadius(CALayer *fillLayer) {
+    if (!fillLayer) return;
+    NSArray<NSString *> *keys = fillLayer.animationKeys;
+    for (NSString *k in keys) {
+        CAAnimation *a = [fillLayer animationForKey:k];
+        if ([k isEqualToString:@"cornerRadius"] ||
+            ([a isKindOfClass:CAPropertyAnimation.class] &&
+             [((CAPropertyAnimation *)a).keyPath isEqualToString:@"cornerRadius"])) {
+            [fillLayer removeAnimationForKey:k];
+        }
+    }
+    if (fillLayer.cornerRadius != 0) fillLayer.cornerRadius = 0;
+}
+
 static void C27FillMaskCaptureBaseline(CAAnimation *anim, CALayer *source, NSMutableDictionary *out) {
     if ([anim isKindOfClass:CAAnimationGroup.class]) {
         for (CAAnimation *child in ((CAAnimationGroup *)anim).animations)
             C27FillMaskCaptureBaseline(child, source, out);
     } else if ([anim isKindOfClass:CAPropertyAnimation.class]) {
         CAPropertyAnimation *p = (CAPropertyAnimation *)anim;
-        if (!p.additive && C27FillAnimDims(p.keyPath)) {
+        if (!p.additive && C27FillAnimDims(p.keyPath) && ![p.keyPath isEqual:@"cornerRadius"]) {
             id val = [source valueForKeyPath:p.keyPath];
             if (val) out[p.keyPath] = val;
         }
@@ -444,8 +458,11 @@ static BOOL C27FillMaskResolveRef(C27FillMaskState *state) {
         state.activeRefLayer = targetRef;
         state.activeRole = targetRole;
         for (NSString *k in targetRef.animationKeys) {
-            if (C27GlassGeometryAnimation([targetRef animationForKey:k])) {
-                [state.blockedRefKeys addObject:k];
+            CAAnimation *a = [targetRef animationForKey:k];
+            if (C27GlassGeometryAnimation(a)) {
+                BOOL ok = YES;
+                NSArray *m = C27FillMaskMapAnimation(a, targetRef, NO, targetRole, &ok);
+                if (!ok || m.count) [state.blockedRefKeys addObject:k];
             }
         }
     }
@@ -499,7 +516,7 @@ static void C27FillMaskApplyMaskModel(C27FillMaskState *state, BOOL usePresentat
         }
         if (C27FillMaskSyncGeometry(state.maskLayer, state.activeRefLayer, state.fillLayer,
                                     state.activeRole, usePresentation)) {
-            if (state.fillLayer.cornerRadius != 0) state.fillLayer.cornerRadius = 0;
+            C27FillMaskClearFillCornerRadius(state.fillLayer);
             if (!state.fillLayer.mask || state.fillLayer.mask == state.maskLayer)
                 state.fillLayer.mask = state.maskLayer;
         }
@@ -542,8 +559,11 @@ static C27FillMaskState *C27FillMaskEnsureState(UIView *slider) {
         objc_setAssociatedObject(fill, &c27PillFillMaskKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         C27FillMaskRegisterLayer(fill.layer, state);
         for (NSString *k in fill.layer.animationKeys) {
-            if (C27GlassGeometryAnimation([fill.layer animationForKey:k])) {
-                [state.blockedFillKeys addObject:k];
+            CAAnimation *a = [fill.layer animationForKey:k];
+            if (C27GlassGeometryAnimation(a)) {
+                BOOL ok = YES;
+                NSArray *m = C27FillMaskMapAnimation(a, fill.layer, YES, C27FillMaskRoleSibling, &ok);
+                if (!ok || m.count) [state.blockedFillKeys addObject:k];
             }
         }
     } else {
@@ -608,7 +628,7 @@ static void C27FillMaskLayerAdded(CALayer *layer, CAAnimation *animation, NSStri
             [CATransaction setDisableActions:YES];
             C27FillMaskSyncGeometry(state.maskLayer, state.activeRefLayer, state.fillLayer,
                                     state.activeRole, NO);
-            if (state.fillLayer.cornerRadius != 0) state.fillLayer.cornerRadius = 0;
+            C27FillMaskClearFillCornerRadius(state.fillLayer);
             if (!state.fillLayer.mask || state.fillLayer.mask == state.maskLayer)
                 state.fillLayer.mask = state.maskLayer;
             if (supported) {
@@ -718,15 +738,18 @@ static void C27PillUpdateSliderFillMask(UIView *slider, BOOL usePresentation) {
         // Native CA clock animations are actively driving maskLayer at 120Hz;
         // never overwrite with stale presentationLayer samples.
         if (state.fillLayer.cornerRadius != 0 ||
+            [state.fillLayer animationForKey:@"cornerRadius"] != nil ||
             (!state.fillLayer.mask && state.maskLayer)) {
+            state.writing = YES;
             [UIView performWithoutAnimation:^{
                 [CATransaction begin];
                 [CATransaction setDisableActions:YES];
-                if (state.fillLayer.cornerRadius != 0) state.fillLayer.cornerRadius = 0;
+                C27FillMaskClearFillCornerRadius(state.fillLayer);
                 if (!state.fillLayer.mask || state.fillLayer.mask == state.maskLayer)
                     state.fillLayer.mask = state.maskLayer;
                 [CATransaction commit];
             }];
+            state.writing = NO;
         }
     }
 }

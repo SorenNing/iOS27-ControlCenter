@@ -118,7 +118,12 @@ assert 'C27PillSliderReferenceView' in inc
 assert 'C27PillSliderFillView' in inc
 assert 'C27FillMaskState' in inc
 assert 'C27FillMaskLayerAdded' in inc
-assert 'state.fillLayer.cornerRadius = 0' in inc
+assert 'C27FillMaskClearFillCornerRadius' in inc
+assert 'fillLayer.cornerRadius = 0' in inc
+clk_src = (ROOT / 'C27SliderClock.inc').read_text()
+assert clk_src.index('C27FillMaskLayerAdded(self,animation,key);') < clk_src.index('C27SliderClockAdded(self,animation,key);')
+assert clk_src.index('C27FillMaskLayerRemoved(self,key,NO);') < clk_src.index('C27SliderClockRemoved(self,key,NO);')
+assert clk_src.index('C27FillMaskLayerChanged(self);') < clk_src.index('C27SliderClockSourceChanged(self);')
 assert 'mask.cornerCurve = kCACornerCurveCircular' in inc
 assert 'CAShapeLayer' not in inc
 assert 'bezierPathWithRoundedRect:' not in inc

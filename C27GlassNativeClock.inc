@@ -12,9 +12,9 @@ static BOOL C27NativeClockFullSublayer(CALayer *sub, CALayer *parent) {
         fabs(sub.position.x-CGRectGetMidX(pb))<=1.0 && fabs(sub.position.y-CGRectGetMidY(pb))<=1.0;
 }
 
-static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNumber *> *fromLocs,
-                                                 NSArray<NSNumber *> *toLocs) {
-    if (!src || fromLocs.count != 10 || toLocs.count != 10 || [fromLocs isEqualToArray:toLocs]) return nil;
+static CAAnimation *C27NativeClockCloneProperty(CAAnimation *src, NSString *keyPath,
+                                                id fromVal, id toVal) {
+    if (!src || !keyPath.length || !fromVal || !toVal || [fromVal isEqual:toVal]) return nil;
     CAAnimation *timing = src;
     if ([timing isKindOfClass:CAAnimationGroup.class]) {
         for (CAAnimation *child in ((CAAnimationGroup *)timing).animations) {
@@ -23,7 +23,7 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
     }
     if ([timing isKindOfClass:CASpringAnimation.class]) {
         CASpringAnimation *s = (CASpringAnimation *)timing;
-        CASpringAnimation *out = [CASpringAnimation animationWithKeyPath:@"locations"];
+        CASpringAnimation *out = [CASpringAnimation animationWithKeyPath:keyPath];
         out.mass = s.mass;
         out.stiffness = s.stiffness;
         out.damping = s.damping;
@@ -36,13 +36,13 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
         out.fillMode = s.fillMode;
         out.removedOnCompletion = s.removedOnCompletion;
         out.additive = NO;
-        out.fromValue = fromLocs;
-        out.toValue = toLocs;
+        out.fromValue = fromVal;
+        out.toValue = toVal;
         return out;
     }
     if ([timing isKindOfClass:CABasicAnimation.class]) {
         CABasicAnimation *b = (CABasicAnimation *)timing;
-        CABasicAnimation *out = [CABasicAnimation animationWithKeyPath:@"locations"];
+        CABasicAnimation *out = [CABasicAnimation animationWithKeyPath:keyPath];
         out.duration = b.duration;
         out.beginTime = b.beginTime;
         out.speed = b.speed;
@@ -51,8 +51,8 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
         out.fillMode = b.fillMode;
         out.removedOnCompletion = b.removedOnCompletion;
         out.additive = NO;
-        out.fromValue = fromLocs;
-        out.toValue = toLocs;
+        out.fromValue = fromVal;
+        out.toValue = toVal;
         return out;
     }
     return nil;
@@ -170,8 +170,13 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
     __block BOOL installed=NO;
     void (^commitWork)(void)=^{
         [CATransaction begin]; [CATransaction setDisableActions:YES];
-        NSArray<NSNumber *> *prevRimLocs = _transitionRimMask.locations;
-        NSArray<NSNumber *> *prevShadeLocs = _transitionShadeMask.locations;
+        CAGradientLayer *rimPres = (CAGradientLayer *)_transitionRimMask.presentationLayer;
+        CAGradientLayer *shadePres = (CAGradientLayer *)_transitionShadeMask.presentationLayer;
+        NSArray<NSNumber *> *prevRimLocs = (_nativeClockKeys.count && rimPres.locations.count == 10)
+            ? rimPres.locations : (_committedRimMaskLocations.count == 10 ? _committedRimMaskLocations : _transitionRimMask.locations);
+        NSArray<NSNumber *> *prevShadeLocs = (_nativeClockKeys.count && shadePres.locations.count == 10)
+            ? shadePres.locations : (_committedShadeMaskLocations.count == 10 ? _committedShadeMaskLocations : _transitionShadeMask.locations);
+        const CGFloat prevScale = _committedTransitionScale > 0.5 ? _committedTransitionScale : (_desiredSpec.scale > 0.5 ? _desiredSpec.scale : 3.0);
         if (![self prepareNativeClockBounds:self.bounds radius:self.glassCornerRadius]) {
             [CATransaction commit]; return;
         }
@@ -179,6 +184,8 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
         if (!_nativeClockKeys) _nativeClockKeys=[NSMutableSet set];
         [_nativeClockKeys addObject:key];
         for (NSUInteger i=0;i<layers.count;i++) [layers[i] addAnimation:animations[i] forKey:keys[i]];
+        const CGFloat nextScale = _desiredSpec.scale > 0.5 ? _desiredSpec.scale : 3.0;
+        const BOOL scaleShift = prevScale > 0.5 && fabs(prevScale - nextScale) > 0.02;
         if (subSize || subCenter || subRadius || shadeSubRadius) {
             CALayer *masks[2]={_transitionRimMask,_transitionShadeMask};
             for (NSUInteger m=0;m<2;m++) {
@@ -189,13 +196,17 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
                 if (subSize) [ml addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
                 if (subCenter) [ml addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
             }
-            if (_transitionRimMask) {
-                CAAnimation *locAnim = C27NativeClockCloneLocations(animation, prevRimLocs, _transitionRimMask.locations);
+            if (_transitionRimMask && prevRimLocs.count == 10 && _transitionRimMask.locations.count == 10) {
+                CAAnimation *locAnim = C27NativeClockCloneProperty(animation, @"locations", prevRimLocs, _transitionRimMask.locations);
                 if (locAnim) [_transitionRimMask addAnimation:locAnim forKey:C27NativeClockKey(key,@"locations")];
             }
-            if (_transitionShadeMask) {
-                CAAnimation *locAnim = C27NativeClockCloneLocations(animation, prevShadeLocs, _transitionShadeMask.locations);
+            if (_transitionShadeMask && prevShadeLocs.count == 10 && _transitionShadeMask.locations.count == 10) {
+                CAAnimation *locAnim = C27NativeClockCloneProperty(animation, @"locations", prevShadeLocs, _transitionShadeMask.locations);
                 if (locAnim) [_transitionShadeMask addAnimation:locAnim forKey:C27NativeClockKey(key,@"locations")];
+            }
+            if (scaleShift && _transitionShadeLayer) {
+                CAAnimation *bwAnim = C27NativeClockCloneProperty(animation, @"borderWidth", @(2.8 / prevScale), @(2.8 / nextScale));
+                if (bwAnim) [_transitionShadeLayer addAnimation:bwAnim forKey:C27NativeClockKey(key,@"borderWidth")];
             }
             if (_transitionShadeInnerLayer) {
                 if (!_nativeClockSublayers) _nativeClockSublayers=[NSHashTable weakObjectsHashTable];
@@ -203,10 +214,22 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
                 if (subSize) [_transitionShadeInnerLayer addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
                 if (subCenter) [_transitionShadeInnerLayer addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
                 if (shadeSubRadius) [_transitionShadeInnerLayer addAnimation:[shadeSubRadius copy] forKey:C27NativeClockKey(key,@"radius")];
+                if (scaleShift) {
+                    CAAnimation *bwAnim = C27NativeClockCloneProperty(animation, @"borderWidth", @(1.4 / prevScale), @(1.4 / nextScale));
+                    if (bwAnim) [_transitionShadeInnerLayer addAnimation:bwAnim forKey:C27NativeClockKey(key,@"borderWidth")];
+                }
             }
             if (_transitionRimGroup) {
-                CALayer *rimSubs[4]={_transitionOuterBloomLayer,_transitionInnerGlowLayer,_transitionMidGlowLayer,_transitionRimLayer};
-                for (NSUInteger r=0;r<4;r++) {
+                CALayer *rimSubs[5]={_transitionTailGlowLayer,_transitionOuterBloomLayer,_transitionInnerGlowLayer,_transitionMidGlowLayer,_transitionRimLayer};
+                const BOOL dark = _desiredSpec.dark;
+                const CGFloat pxWidths[5]={
+                    dark ? 20.35 : 12.53,
+                    dark ? 10.05 : 7.06,
+                    dark ? 4.34 : 4.16,
+                    dark ? 3.08 : 2.86,
+                    dark ? 1.58 : 1.55
+                };
+                for (NSUInteger r=0;r<5;r++) {
                     CALayer *rl=rimSubs[r];
                     if (!rl) continue;
                     if (!_nativeClockSublayers) _nativeClockSublayers=[NSHashTable weakObjectsHashTable];
@@ -214,6 +237,10 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
                     if (subSize) [rl addAnimation:[subSize copy] forKey:C27NativeClockKey(key,@"size")];
                     if (subCenter) [rl addAnimation:[subCenter copy] forKey:C27NativeClockKey(key,@"center")];
                     if (subRadius) [rl addAnimation:[subRadius copy] forKey:C27NativeClockKey(key,@"radius")];
+                    if (scaleShift) {
+                        CAAnimation *bwAnim = C27NativeClockCloneProperty(animation, @"borderWidth", @(pxWidths[r] / prevScale), @(pxWidths[r] / nextScale));
+                        if (bwAnim) [rl addAnimation:bwAnim forKey:C27NativeClockKey(key,@"borderWidth")];
+                    }
                 }
             }
             if (subSize || subCenter) {
@@ -260,6 +287,7 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
     if (_transitionShadeInnerLayer) [layers addObject:_transitionShadeInnerLayer];
     if (_transitionShadeMask) [layers addObject:_transitionShadeMask];
     if (_transitionRimGroup) [layers addObject:_transitionRimGroup];
+    if (_transitionTailGlowLayer) [layers addObject:_transitionTailGlowLayer];
     if (_transitionOuterBloomLayer) [layers addObject:_transitionOuterBloomLayer];
     if (_transitionInnerGlowLayer) [layers addObject:_transitionInnerGlowLayer];
     if (_transitionMidGlowLayer) [layers addObject:_transitionMidGlowLayer];
@@ -267,12 +295,15 @@ static CAAnimation *C27NativeClockCloneLocations(CAAnimation *src, NSArray<NSNum
     if (_material.layer.sublayers.count) [layers addObjectsFromArray:_material.layer.sublayers];
     if (_nativeClockSublayers.count) [layers addObjectsFromArray:_nativeClockSublayers.allObjects];
     for (CALayer *layer in layers)
-        for (NSString *part in @[@"root",@"rootCenter",@"size",@"center",@"radius",@"locations"])
+        for (NSString *part in @[@"root",@"rootCenter",@"size",@"center",@"radius",@"locations",@"borderWidth"])
             [layer removeAnimationForKey:C27NativeClockKey(key,part)];
     [_nativeClockKeys removeObject:key];
     if (!_nativeClockKeys.count) {
         [_nativeClockSublayers removeAllObjects];
         if (!_followingTransition) {
+            if (_transitionRimMask.locations.count == 10) _committedRimMaskLocations = _transitionRimMask.locations;
+            if (_transitionShadeMask.locations.count == 10) _committedShadeMaskLocations = _transitionShadeMask.locations;
+            if (_desiredSpec.scale > 0.5) _committedTransitionScale = _desiredSpec.scale;
             _radiusChangedInTransition = NO;
             [self c27SetTransitionRimActive:NO animated:YES];
         }

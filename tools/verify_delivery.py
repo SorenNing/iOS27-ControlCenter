@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify final 2.0.21 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
+"""Verify final 2.0.22 deb bytes, Mach-O architectures, postinst, zero C18, zero CPU module, Chinese-only locales, icon-free, and macOS strict signatures."""
 import hashlib
 import json
 import platform
@@ -152,7 +152,9 @@ def verify():
                 b"settleTransitionRimEarly",
                 b"_transitionShadowLayer",
                 b"_transitionShadeLayer",
+                b"_transitionShadeInnerLayer",
                 b"_transitionRimGroup",
+                b"_transitionTailGlowLayer",
                 b"_transitionInnerGlowLayer",
             ):
                 assert required in companion, f"Required token {required!r} missing from C27ConnectivityFive.dylib"

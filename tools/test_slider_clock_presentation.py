@@ -59,9 +59,11 @@ static void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
  TestPlate *_material;
  CALayer *_gaussianLayer,*_neutralTintLayer,*_warmTintLayer;
  CALayer *_transitionShadowLayer,*_transitionShadeLayer,*_transitionShadeInnerLayer;
- CALayer *_transitionRimGroup,*_transitionOuterBloomLayer,*_transitionInnerGlowLayer,*_transitionMidGlowLayer,*_transitionRimLayer;
+ CALayer *_transitionRimGroup,*_transitionTailGlowLayer,*_transitionOuterBloomLayer,*_transitionInnerGlowLayer,*_transitionMidGlowLayer,*_transitionRimLayer;
  CALayer *_shadeLayer,*_glowLayer,*_shadowLayer;
  CAGradientLayer *_transitionRimMask,*_transitionShadeMask;
+ NSArray<NSNumber *> *_committedRimMaskLocations,*_committedShadeMaskLocations;
+ CGFloat _committedTransitionScale;
  CAShapeLayer *_resizeRim,*_resizeShadow;
  NSObject *_installedRaster;
  C27GlassSpec _desiredSpec,_installedSpec;
@@ -91,13 +93,13 @@ static void C27LayoutGaussianBackdrop(CALayer *layer,CGRect body,CGFloat radius)
   _layer=[CALayer layer];_material=[TestPlate new];_window=[NSObject new];_ready=YES;_installedRaster=[NSObject new];
   _gaussianLayer=[CALayer layer];_neutralTintLayer=[CALayer layer];_warmTintLayer=[CALayer layer];
   _transitionShadowLayer=[CALayer layer];_transitionShadeLayer=[CALayer layer];_transitionShadeInnerLayer=[CALayer layer];_transitionRimGroup=[CALayer layer];
-  _transitionOuterBloomLayer=[CALayer layer];_transitionInnerGlowLayer=[CALayer layer];_transitionMidGlowLayer=[CALayer layer];_transitionRimLayer=[CALayer layer];
+  _transitionTailGlowLayer=[CALayer layer];_transitionOuterBloomLayer=[CALayer layer];_transitionInnerGlowLayer=[CALayer layer];_transitionMidGlowLayer=[CALayer layer];_transitionRimLayer=[CALayer layer];
   _transitionRimMask=[CAGradientLayer layer];_transitionShadeMask=[CAGradientLayer layer];
   _shadeLayer=[CALayer layer];_glowLayer=[CALayer layer];_shadowLayer=[CALayer layer];
   _resizeRim=[CAShapeLayer layer];_resizeShadow=[CAShapeLayer layer];
   for(CALayer *l in self.paintLayers){l.actions=@{@"bounds":NSNull.null,@"position":NSNull.null,@"cornerRadius":NSNull.null};[_layer addSublayer:l];}
   _transitionShadeInnerLayer.actions=@{@"bounds":NSNull.null,@"position":NSNull.null,@"cornerRadius":NSNull.null};[_transitionShadeLayer addSublayer:_transitionShadeInnerLayer];
-  for(CALayer *sub in @[_transitionOuterBloomLayer,_transitionInnerGlowLayer,_transitionMidGlowLayer,_transitionRimLayer]){sub.actions=@{@"bounds":NSNull.null,@"position":NSNull.null,@"cornerRadius":NSNull.null};[_transitionRimGroup addSublayer:sub];}
+  for(CALayer *sub in @[_transitionTailGlowLayer,_transitionOuterBloomLayer,_transitionInnerGlowLayer,_transitionMidGlowLayer,_transitionRimLayer]){sub.actions=@{@"bounds":NSNull.null,@"position":NSNull.null,@"cornerRadius":NSNull.null};[_transitionRimGroup addSublayer:sub];}
  }return self;
 }
 - (void)c27SetTransitionRimActive:(BOOL)active animated:(BOOL)animated {
@@ -179,7 +181,7 @@ int main(void){@autoreleasepool{
   CGFloat lag=error(n.bounds,l.bounds)+fabs(n.position.y-l.position.y);lagMaximum=fmax(lagMaximum,lag);if(lag>.5)negative++;
   for(NSUInteger k=0;k<glass.paintLayers.count;k++){
    CALayer *p=glass.paintLayers[k].presentationLayer;CHECK(p);
-   CGFloat margin=(k==5) ? (2.8/3.0 - C27BodyInset) : (k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin));
+   CGFloat margin=(k==5) ? (2.8/2.0 - C27BodyInset) : (k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin));
    CHECK(fabs(p.bounds.size.width-(n.bounds.size.width+2*margin))<.12);
    CHECK(fabs(p.bounds.size.height-(n.bounds.size.height+2*margin))<.12);
    CHECK(fabs(p.position.x-CGRectGetMidX(n.bounds))<.12);
@@ -245,13 +247,13 @@ int main(void){@autoreleasepool{
    if(fabs(n.cornerRadius-rTo)>.5)rMotion++;
    for(NSUInteger k=0;k<glass.paintLayers.count;k++){
     CALayer *p=glass.paintLayers[k].presentationLayer;CHECK(p);
-    CGFloat margin=(k==5) ? (2.8/3.0 - C27BodyInset) : (k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin));
+    CGFloat margin=(k==5) ? (2.8/2.0 - C27BodyInset) : (k<7 ? -C27BodyInset : (k==9?C27ShadowMargin:C27EdgeMargin));
     CHECK(fabs(p.bounds.size.width-(n.bounds.size.width+2*margin))<.12);
     CHECK(fabs(p.bounds.size.height-(n.bounds.size.height+2*margin))<.12);
     CHECK(fabs(p.position.x-CGRectGetMidX(n.bounds))<.12);
     CHECK(fabs(p.position.y-CGRectGetMidY(n.bounds))<.12);
     if(k<6){
-     CGFloat re=fabs(p.cornerRadius-(n.cornerRadius+(k==5 ? (2.8/3.0 - C27BodyInset) : -C27BodyInset)));
+     CGFloat re=fabs(p.cornerRadius-(n.cornerRadius+(k==5 ? (2.8/2.0 - C27BodyInset) : -C27BodyInset)));
      maxRErr=fmax(maxRErr,re);CHECK(re<.12);
     }
    }

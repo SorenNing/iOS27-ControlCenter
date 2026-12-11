@@ -440,9 +440,11 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     CALayer *_gaussianLayer;
     CALayer *_neutralTintLayer, *_warmTintLayer;
     CALayer *_transitionShadowLayer, *_transitionShadeLayer, *_transitionShadeInnerLayer;
-    CALayer *_transitionRimGroup, *_transitionOuterBloomLayer, *_transitionInnerGlowLayer, *_transitionMidGlowLayer, *_transitionRimLayer;
+    CALayer *_transitionRimGroup, *_transitionTailGlowLayer, *_transitionOuterBloomLayer, *_transitionInnerGlowLayer, *_transitionMidGlowLayer, *_transitionRimLayer;
     CALayer *_shadowLayer, *_shadeLayer, *_glowLayer;
     CAGradientLayer *_transitionRimMask, *_transitionShadeMask;
+    NSArray<NSNumber *> *_committedRimMaskLocations, *_committedShadeMaskLocations;
+    CGFloat _committedTransitionScale;
     CAShapeLayer *_resizeRim, *_resizeShadow;
     C27GlassRequest *_activeRequest;
     C27GlassRaster *_installedRaster;
@@ -547,14 +549,14 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _warmTintLayer.backgroundColor=[UIColor colorWithRed:0.46 green:0.44 blue:0.41 alpha:0.10].CGColor;
     _warmTintLayer.hidden=YES;
     [self.layer addSublayer:_warmTintLayer];
-    // Outer black side-shade matching C27EvaluateEdge: d in [0..2.8px @3x] = [0..0.933pt] outside body.
-    // Two concentric bands ([0.47..0.93pt] outer + [0..0.47pt] inner) under a single nx^6 horizontal mask.
+    // Outer black side-shade matching C27EvaluateEdge: d in [0..2.8px / scale] outside body.
+    // Two concentric bands (outer [0..2.8px], inner [0..1.4px]) under an nx^6 horizontal mask.
     _transitionShadeLayer=[CALayer layer];
     _transitionShadeLayer.actions=actions;
     _transitionShadeLayer.allowsGroupOpacity=NO;
     _transitionShadeLayer.backgroundColor=NULL;
     _transitionShadeLayer.borderWidth=2.8 / 3.0;
-    _transitionShadeLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.20].CGColor;
+    _transitionShadeLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.255].CGColor;
     _transitionShadeLayer.opacity=0;
     _transitionShadeLayer.hidden=YES;
     _transitionShadeInnerLayer=[CALayer layer];
@@ -562,7 +564,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _transitionShadeInnerLayer.allowsGroupOpacity=NO;
     _transitionShadeInnerLayer.backgroundColor=NULL;
     _transitionShadeInnerLayer.borderWidth=1.4 / 3.0;
-    _transitionShadeInnerLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.35].CGColor;
+    _transitionShadeInnerLayer.borderColor=[UIColor colorWithWhite:0.0 alpha:0.3624].CGColor;
     [_transitionShadeLayer addSublayer:_transitionShadeInnerLayer];
     _transitionShadeMask=[CAGradientLayer layer];
     _transitionShadeMask.actions=actions;
@@ -583,57 +585,65 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     ];
     _transitionShadeLayer.mask=_transitionShadeMask;
     [self.layer addSublayer:_transitionShadeLayer];
-    // 4-band additive inner glow matching C27GlowProfile (0..5.2pt smooth decay, <3% RMSE)
-    // under a single ny^1.6 vertical mask (strictly 0.0 on straight vertical walls y in [r, H-r]).
+    // 5-band scale-adaptive additive inner glow matching C27GlowProfile (0..21px / scale,
+    // sourceOver-solved RMSE < 2.9/255 dark & < 1.6/255 light) under a flat-top ny^1.6 vertical mask
+    // (1.0 across the top/bottom flat rim band, strictly 0.0 on straight vertical walls y in [r, H-r]).
     _transitionRimGroup=[CALayer layer];
     _transitionRimGroup.actions=actions;
     _transitionRimGroup.backgroundColor=NULL;
     _transitionRimGroup.compositingFilter=@"plusL";
     _transitionRimGroup.opacity=0;
     _transitionRimGroup.hidden=YES;
+    _transitionTailGlowLayer=[CALayer layer];
+    _transitionTailGlowLayer.actions=actions;
+    _transitionTailGlowLayer.allowsGroupOpacity=NO;
+    _transitionTailGlowLayer.backgroundColor=NULL;
+    _transitionTailGlowLayer.borderWidth=12.53 / 3.0;
+    _transitionTailGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.0200].CGColor;
+    [_transitionRimGroup addSublayer:_transitionTailGlowLayer];
     _transitionOuterBloomLayer=[CALayer layer];
     _transitionOuterBloomLayer.actions=actions;
     _transitionOuterBloomLayer.allowsGroupOpacity=NO;
     _transitionOuterBloomLayer.backgroundColor=NULL;
-    _transitionOuterBloomLayer.borderWidth=3.8;
-    _transitionOuterBloomLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.032].CGColor;
+    _transitionOuterBloomLayer.borderWidth=7.06 / 3.0;
+    _transitionOuterBloomLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.0337].CGColor;
     [_transitionRimGroup addSublayer:_transitionOuterBloomLayer];
     _transitionInnerGlowLayer=[CALayer layer];
     _transitionInnerGlowLayer.actions=actions;
     _transitionInnerGlowLayer.allowsGroupOpacity=NO;
     _transitionInnerGlowLayer.backgroundColor=NULL;
-    _transitionInnerGlowLayer.borderWidth=1.55;
-    _transitionInnerGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.102].CGColor;
+    _transitionInnerGlowLayer.borderWidth=4.16 / 3.0;
+    _transitionInnerGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.1246].CGColor;
     [_transitionRimGroup addSublayer:_transitionInnerGlowLayer];
     _transitionMidGlowLayer=[CALayer layer];
     _transitionMidGlowLayer.actions=actions;
     _transitionMidGlowLayer.allowsGroupOpacity=NO;
     _transitionMidGlowLayer.backgroundColor=NULL;
-    _transitionMidGlowLayer.borderWidth=1.05;
-    _transitionMidGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.167].CGColor;
+    _transitionMidGlowLayer.borderWidth=2.86 / 3.0;
+    _transitionMidGlowLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.1568].CGColor;
     [_transitionRimGroup addSublayer:_transitionMidGlowLayer];
     _transitionRimLayer=[CALayer layer];
     _transitionRimLayer.actions=actions;
     _transitionRimLayer.allowsGroupOpacity=NO;
     _transitionRimLayer.backgroundColor=NULL;
-    _transitionRimLayer.borderWidth=0.55;
-    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.208].CGColor;
+    _transitionRimLayer.borderWidth=1.55 / 3.0;
+    _transitionRimLayer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.2089].CGColor;
     [_transitionRimGroup addSublayer:_transitionRimLayer];
     _transitionRimMask=[CAGradientLayer layer];
     _transitionRimMask.actions=actions;
     _transitionRimMask.startPoint=CGPointMake(0.5,0.0);
     _transitionRimMask.endPoint=CGPointMake(0.5,1.0);
-    _transitionRimMask.locations=@[@0.0,@0.04,@0.08,@0.12,@0.15,@0.85,@0.88,@0.92,@0.96,@1.0];
+    _transitionRimMask.locations=@[@0.0,@0.015,@0.055,@0.11,@0.15,@0.85,@0.89,@0.945,@0.985,@1.0];
     _transitionRimMask.colors=@[
         (__bridge id)[UIColor colorWithWhite:1.0 alpha:1.000].CGColor,
-        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.574].CGColor,
-        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.278].CGColor,
-        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.065].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:1.000].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.620].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.250].CGColor,
         (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.000].CGColor,
         (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.000].CGColor,
-        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.065].CGColor,
-        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.278].CGColor,
-        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.574].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.250].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.620].CGColor,
+        (__bridge id)[UIColor colorWithWhite:1.0 alpha:1.000].CGColor,
         (__bridge id)[UIColor colorWithWhite:1.0 alpha:1.000].CGColor
     ];
     _transitionRimGroup.mask=_transitionRimMask;
@@ -735,24 +745,33 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         return;
     }
     const BOOL dark = _desiredSpec.dark;
-    const CGFloat rimAlpha = dark ? 0.270 : 0.208;
-    const CGFloat midAlpha = dark ? 0.204 : 0.167;
-    const CGFloat innerAlpha = dark ? 0.138 : 0.102;
-    const CGFloat bloomAlpha = dark ? 0.058 : 0.032;
-    const CGFloat midWidth = dark ? 1.15 : 1.05;
-    const CGFloat bloomWidth = dark ? 5.20 : 3.80;
-    const CGFloat shadeOuterAlpha = dark ? 0.51 : 0.20;
-    const CGFloat shadeInnerAlpha = dark ? 0.85 : 0.35;
+    const CGFloat invScale = 1.0 / (_desiredSpec.scale > 0.5 ? _desiredSpec.scale : 3.0);
+    const CGFloat rimAlpha = dark ? 0.2839 : 0.2089;
+    const CGFloat midAlpha = dark ? 0.1899 : 0.1568;
+    const CGFloat innerAlpha = dark ? 0.1559 : 0.1246;
+    const CGFloat bloomAlpha = dark ? 0.0527 : 0.0337;
+    const CGFloat tailAlpha = dark ? 0.0320 : 0.0200;
+    const CGFloat rimW = (dark ? 1.58 : 1.55) * invScale;
+    const CGFloat midW = (dark ? 3.08 : 2.86) * invScale;
+    const CGFloat innerW = (dark ? 4.34 : 4.16) * invScale;
+    const CGFloat bloomW = (dark ? 10.05 : 7.06) * invScale;
+    const CGFloat tailW = (dark ? 20.35 : 12.53) * invScale;
+    const CGFloat shadeOuterAlpha = dark ? 0.510 : 0.255;
+    const CGFloat shadeInnerAlpha = dark ? 1.000 : 0.3624;
     void (^applyStyle)(void) = ^{
-        _transitionRimLayer.borderWidth = 0.55;
+        _transitionRimLayer.borderWidth = rimW;
         _transitionRimLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:rimAlpha].CGColor;
-        _transitionMidGlowLayer.borderWidth = midWidth;
+        _transitionMidGlowLayer.borderWidth = midW;
         _transitionMidGlowLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:midAlpha].CGColor;
-        _transitionInnerGlowLayer.borderWidth = 1.55;
+        _transitionInnerGlowLayer.borderWidth = innerW;
         _transitionInnerGlowLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:innerAlpha].CGColor;
-        _transitionOuterBloomLayer.borderWidth = bloomWidth;
+        _transitionOuterBloomLayer.borderWidth = bloomW;
         _transitionOuterBloomLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:bloomAlpha].CGColor;
+        _transitionTailGlowLayer.borderWidth = tailW;
+        _transitionTailGlowLayer.borderColor = [UIColor colorWithWhite:1.0 alpha:tailAlpha].CGColor;
+        _transitionShadeLayer.borderWidth = 2.8 * invScale;
         _transitionShadeLayer.borderColor = [UIColor colorWithWhite:0.0 alpha:shadeOuterAlpha].CGColor;
+        _transitionShadeInnerLayer.borderWidth = 1.4 * invScale;
         _transitionShadeInnerLayer.borderColor = [UIColor colorWithWhite:0.0 alpha:shadeInnerAlpha].CGColor;
     };
     if (_transitionRimActive == active) {
@@ -823,7 +842,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             CABasicAnimation *fadeIn = [CABasicAnimation animationWithKeyPath:@"opacity"];
             fadeIn.fromValue = @0.0;
             fadeIn.toValue = @1.0;
-            fadeIn.duration = 0.10;
+            fadeIn.duration = 0.08;
             fadeIn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
             [_shadeLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
             [_glowLayer addAnimation:fadeIn forKey:@"c27.rim.fade"];
@@ -831,18 +850,18 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             CABasicAnimation *fadeOut = [CABasicAnimation animationWithKeyPath:@"opacity"];
             fadeOut.fromValue = @1.0;
             fadeOut.toValue = @0.0;
-            fadeOut.duration = 0.10;
+            fadeOut.duration = 0.08;
             fadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
             [_transitionRimGroup addAnimation:fadeOut forKey:@"c27.rim.fade"];
             [_transitionShadeLayer addAnimation:[fadeOut copy] forKey:@"c27.rim.fade"];
             CABasicAnimation *shFadeOut = [CABasicAnimation animationWithKeyPath:@"opacity"];
             shFadeOut.fromValue = @0.018;
             shFadeOut.toValue = @0.0;
-            shFadeOut.duration = 0.10;
+            shFadeOut.duration = 0.08;
             shFadeOut.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
             [_transitionShadowLayer addAnimation:shFadeOut forKey:@"c27.rim.fade"];
             __weak C27GlassView *weakSelf = self;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 110 * NSEC_PER_MSEC),
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 90 * NSEC_PER_MSEC),
                            dispatch_get_main_queue(), ^{
                 C27GlassView *view = weakSelf;
                 if (!view || view->_transitionRimEpoch != epoch || view->_transitionRimActive) return;
@@ -868,6 +887,9 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         fabs(_installedSpec.width - _desiredSpec.width) <= 1.0 &&
         fabs(_installedSpec.height - _desiredSpec.height) <= 1.0 &&
         fabs(_installedSpec.radius - _desiredSpec.radius) <= 1.0) {
+        if (_nativeClockKeys.count) {
+            [self c27RetargetRaster:_desiredSpec];
+        }
         _radiusChangedInTransition = NO;
         [self c27SetTransitionRimActive:NO animated:YES];
     } else if (_desiredKey && ![_attemptedKey isEqualToString:_desiredKey]) {
@@ -906,6 +928,15 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     if (!self.window || !C27MakeSpec(bounds.size,radius,scale,dark,&spec)) return;
     spec.continuous=_glassContinuousCorners && C27GlassShouldUseContinuous(spec.width,spec.height,spec.radius);
     if (!_followingTransition) {
+        if (!_committedRimMaskLocations.count && _transitionRimMask.locations.count == 10) {
+            _committedRimMaskLocations = _transitionRimMask.locations;
+        }
+        if (!_committedShadeMaskLocations.count && _transitionShadeMask.locations.count == 10) {
+            _committedShadeMaskLocations = _transitionShadeMask.locations;
+        }
+        if (_committedTransitionScale <= 0.5 && _installedSpec.scale > 0.5) {
+            _committedTransitionScale = _installedSpec.scale;
+        }
         _followingTransition=YES;
         if (_activeRequest) {
             atomic_store_explicit(&_activeRequest->cancelled, true, memory_order_relaxed);
@@ -1217,15 +1248,19 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         if (_transitionShadowLayer.cornerCurve!=curve) _transitionShadowLayer.cornerCurve=curve;
     }
     if (_transitionShadeLayer) {
-        // Exact C27EvaluateEdge outer shade band: [0..2.8px @3x] = +0.9333pt outside body
-        // (+0.2667pt outside self.bounds). Inner band: [0..1.4px @3x] = +0.4667pt outside body.
-        const CGFloat shadeOutset = 2.8 / 3.0;
-        const CGFloat shadeHalf = 1.4 / 3.0;
+        // Exact C27EvaluateEdge outer shade band: [0..2.8px / scale] outside body.
+        // Inner band aligns outer edge to +1.4px / scale and extends to -0.35px / scale
+        // so the d=0 anti-aliased boundary matches true SDF with zero luminance step.
+        const CGFloat effScale = _desiredSpec.scale > 0.5 ? _desiredSpec.scale : 3.0;
+        const CGFloat invScale = 1.0 / effScale;
+        const CGFloat shadeOutset = 2.8 * invScale;
+        const CGFloat shadeHalf = 1.4 * invScale;
         CGRect shadeFrame = CGRectInset(body, -shadeOutset, -shadeOutset);
         CGFloat shadeRadius = radius + shadeOutset;
         if (!CGRectEqualToRect(_transitionShadeLayer.frame,shadeFrame)) _transitionShadeLayer.frame=shadeFrame;
         if (fabs(_transitionShadeLayer.cornerRadius-shadeRadius)>1e-4) _transitionShadeLayer.cornerRadius=shadeRadius;
         if (_transitionShadeLayer.cornerCurve!=curve) _transitionShadeLayer.cornerCurve=curve;
+        if (fabs(_transitionShadeLayer.borderWidth - shadeOutset) > 1e-4) _transitionShadeLayer.borderWidth = shadeOutset;
         if (_transitionShadeInnerLayer) {
             CGRect innerFrame = CGRectMake(shadeHalf, shadeHalf,
                                            MAX(shadeFrame.size.width - 2.0 * shadeHalf, 0.0),
@@ -1234,6 +1269,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             if (!CGRectEqualToRect(_transitionShadeInnerLayer.frame,innerFrame)) _transitionShadeInnerLayer.frame=innerFrame;
             if (fabs(_transitionShadeInnerLayer.cornerRadius-innerShadeR)>1e-4) _transitionShadeInnerLayer.cornerRadius=innerShadeR;
             if (_transitionShadeInnerLayer.cornerCurve!=curve) _transitionShadeInnerLayer.cornerCurve=curve;
+            if (fabs(_transitionShadeInnerLayer.borderWidth - shadeHalf) > 1e-4) _transitionShadeInnerLayer.borderWidth = shadeHalf;
         }
         if (_transitionShadeMask) {
             CGRect maskBounds=CGRectMake(0,0,shadeFrame.size.width,shadeFrame.size.height);
@@ -1247,6 +1283,9 @@ static NSString *C27SpecKey(C27GlassSpec s) {
         }
     }
     if (_transitionRimGroup) {
+        const CGFloat effScale = _desiredSpec.scale > 0.5 ? _desiredSpec.scale : 3.0;
+        const CGFloat invScale = 1.0 / effScale;
+        const BOOL dark = _desiredSpec.dark;
         if (!CGRectEqualToRect(_transitionRimGroup.frame,body)) _transitionRimGroup.frame=body;
         CGRect localBounds=CGRectMake(0,0,body.size.width,body.size.height);
         if (_transitionRimMask) {
@@ -1254,18 +1293,28 @@ static NSString *C27SpecKey(C27GlassSpec s) {
                 _transitionRimMask.frame=localBounds;
             CGFloat g = (body.size.height > 1.0 && radius > 0.0)
                 ? MIN(radius / body.size.height, 0.49) : 0.08;
+            CGFloat tFlat = (body.size.height > 1.0) ? MIN(2.2 / body.size.height, 0.16 * g) : 0.01;
+            CGFloat span = MAX(g - tFlat, 0.001);
             _transitionRimMask.locations = @[
-                @(0.0), @(0.293 * g), @(0.55 * g), @(0.85 * g), @(g),
-                @(1.0 - g), @(1.0 - 0.85 * g), @(1.0 - 0.55 * g), @(1.0 - 0.293 * g), @(1.0)
+                @(0.0), @(tFlat), @(tFlat + 0.32 * span), @(tFlat + 0.68 * span), @(g),
+                @(1.0 - g), @(1.0 - (tFlat + 0.68 * span)), @(1.0 - (tFlat + 0.32 * span)), @(1.0 - tFlat), @(1.0)
             ];
         }
-        CALayer *rims[4]={_transitionOuterBloomLayer,_transitionInnerGlowLayer,_transitionMidGlowLayer,_transitionRimLayer};
-        for (NSUInteger i=0;i<4;i++) {
+        CALayer *rims[5]={_transitionTailGlowLayer,_transitionOuterBloomLayer,_transitionInnerGlowLayer,_transitionMidGlowLayer,_transitionRimLayer};
+        const CGFloat widths[5]={
+            (dark ? 20.35 : 12.53) * invScale,
+            (dark ? 10.05 : 7.06) * invScale,
+            (dark ? 4.34 : 4.16) * invScale,
+            (dark ? 3.08 : 2.86) * invScale,
+            (dark ? 1.58 : 1.55) * invScale
+        };
+        for (NSUInteger i=0;i<5;i++) {
             CALayer *rl=rims[i];
             if (!rl) continue;
             if (!CGRectEqualToRect(rl.frame,localBounds)) rl.frame=localBounds;
             if (fabs(rl.cornerRadius-radius)>1e-4) rl.cornerRadius=radius;
             if (rl.cornerCurve!=curve) rl.cornerCurve=curve;
+            if (fabs(rl.borderWidth-widths[i])>1e-4) rl.borderWidth=widths[i];
         }
     } else if (_transitionRimLayer) {
         if (!CGRectEqualToRect(_transitionRimLayer.frame,body)) _transitionRimLayer.frame=body;
@@ -1275,6 +1324,11 @@ static NSString *C27SpecKey(C27GlassSpec s) {
             CGRect maskBounds=CGRectMake(0,0,body.size.width,body.size.height);
             if (!CGRectEqualToRect(_transitionRimMask.frame,maskBounds)) _transitionRimMask.frame=maskBounds;
         }
+    }
+    if (!_followingTransition && !_nativeClockKeys.count) {
+        if (_transitionRimMask.locations.count == 10) _committedRimMaskLocations = _transitionRimMask.locations;
+        if (_transitionShadeMask.locations.count == 10) _committedShadeMaskLocations = _transitionShadeMask.locations;
+        if (_desiredSpec.scale > 0.5) _committedTransitionScale = _desiredSpec.scale;
     }
 }
 
@@ -1480,7 +1534,9 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     _installedKey = key;
     _installedSpec = s;
     _installedBounds = self.bounds;
-    if (!_nativeClockKeys.count && !_followingTransition && _transitionRimActive) {
+    if (_nativeClockKeys.count) {
+        [self c27RetargetRaster:s];
+    } else if (!_followingTransition && _transitionRimActive) {
         [self c27SetTransitionRimActive:NO animated:YES];
     }
     /* Full-layer atomic installation precedes the observable readiness event.

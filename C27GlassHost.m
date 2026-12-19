@@ -255,7 +255,20 @@ static void C27GlassSetBackdropPaused(UIView *view, BOOL paused, BOOL *savedFlag
     }
     if (!target) return;
     Class cls=object_getClass(target);
-    if (!C27HookCanInstall(cls,getSel,"B",@[]) || !C27HookCanInstall(cls,setSel,"v",@[@"B"])) return;
+    static Class cachedCls[8];
+    static uint8_t cachedOk[8];
+    uint8_t ok=0;
+    for (NSUInteger i=0;i<8;i++) {
+        if (cachedCls[i]==cls) { ok=cachedOk[i]; break; }
+        if (!cachedCls[i]) {
+            ok=(C27HookCanInstall(cls,getSel,"B",@[]) && C27HookCanInstall(cls,setSel,"v",@[@"B"])) ? 1 : 2;
+            cachedCls[i]=cls;
+            cachedOk[i]=ok;
+            break;
+        }
+    }
+    if (!ok) ok=(C27HookCanInstall(cls,getSel,"B",@[]) && C27HookCanInstall(cls,setSel,"v",@[@"B"])) ? 1 : 2;
+    if (ok!=1) return;
     if (paused) {
         BOOL cur=((BOOL(*)(id,SEL))objc_msgSend)(target,getSel);
         if (!*savedFlag) { *savedEnabled=cur; *savedFlag=YES; }
@@ -1320,9 +1333,14 @@ static BOOL C27GlassShellIsScrolling(id shell) {
     if (![scroll isKindOfClass:UIScrollView.class]) return NO;
     return scroll.dragging || scroll.decelerating || scroll.tracking;
 }
+static BOOL c27PendingAfterScroll;
 static void C27GlassQueueCoalescedRefresh(void) {
     if (!NSThread.isMainThread || pending || pendingCoalesced || refreshing || !C27FiveIsPresented()) return;
-    if (C27GlassShellIsScrolling(C27FiveLiveShell())) return;
+    if (C27GlassShellIsScrolling(C27FiveLiveShell())) {
+        c27PendingAfterScroll=YES;
+        return;
+    }
+    c27PendingAfterScroll=NO;
     pendingCoalesced=YES;
     const NSUInteger generation=C27FivePresentationGeneration();
     const NSUInteger coalesceGen=c27RefreshCoalesceGen;
@@ -1334,7 +1352,7 @@ static void C27GlassQueueCoalescedRefresh(void) {
         id shell=C27FiveLiveShell();
         if (!shell || generation!=C27FivePresentationGeneration()) return;
         if (C27GlassShellIsScrolling(shell)) {
-            C27GlassQueueCoalescedRefresh();
+            c27PendingAfterScroll=YES;
             return;
         }
         C27GlassRefreshModules(shell);
@@ -1482,7 +1500,7 @@ static IMP bgHolderLayoutOriginal, roundBtnSelectedOriginal;
 static void C27GlassBgHolderLayout(UIView *view,SEL cmd) {
     if (bgHolderLayoutOriginal) ((void(*)(id,SEL))bgHolderLayoutOriginal)(view,cmd);
     if (!NSThread.isMainThread || !C27FiveIsPresented()) return;
-    if (!view.hidden && view.alpha>0.01) C27GlassQueueRefresh();
+    if (!view.hidden && view.alpha>0.01) C27GlassQueueCoalescedRefresh();
 }
 static void C27GlassRoundBtnSelected(UIView *view,SEL cmd,BOOL selected) {
     BOOL changed=NO;
@@ -1490,7 +1508,7 @@ static void C27GlassRoundBtnSelected(UIView *view,SEL cmd,BOOL selected) {
     if (roundBtnSelectedOriginal) ((void(*)(id,SEL,BOOL))roundBtnSelectedOriginal)(view,cmd,selected);
     if (changed && NSThread.isMainThread && C27FiveIsPresented()) {
         UIView *root=C27GlassIvar(C27FiveLiveShell(),"_root");
-        if (root && [view isDescendantOfView:root]) C27GlassQueueRefresh();
+        if (root && [view isDescendantOfView:root]) C27GlassQueueCoalescedRefresh();
     }
 }
 static void C27GlassRelayout(id shell,SEL cmd) {
@@ -1877,11 +1895,21 @@ static void C27GlassScrollDidEndDecel(id shell,SEL cmd,UIScrollView *scrollView)
     if (scrollDidEndDecelOriginal) ((void(*)(id,SEL,id))scrollDidEndDecelOriginal)(shell,cmd,scrollView);
     if (!NSThread.isMainThread || shell != C27FiveLiveShell()) return;
     C27GlassUpdateBackdropSuspension(shell);
+    if (c27PendingAfterScroll) {
+        c27PendingAfterScroll=NO;
+        C27GlassQueueCoalescedRefresh();
+    }
 }
 static void C27GlassScrollDidEndDrag(id shell,SEL cmd,UIScrollView *scrollView,BOOL decelerate) {
     if (scrollDidEndDragOriginal) ((void(*)(id,SEL,id,BOOL))scrollDidEndDragOriginal)(shell,cmd,scrollView,decelerate);
     if (!NSThread.isMainThread || shell != C27FiveLiveShell()) return;
-    if (!decelerate) C27GlassUpdateBackdropSuspension(shell);
+    if (!decelerate) {
+        C27GlassUpdateBackdropSuspension(shell);
+        if (c27PendingAfterScroll) {
+            c27PendingAfterScroll=NO;
+            C27GlassQueueCoalescedRefresh();
+        }
+    }
 }
 static void C27GlassModuleSize(id view,SEL cmd,long long size) {
     if (moduleSizeOriginal) ((void(*)(id,SEL,long long))moduleSizeOriginal)(view,cmd,size);

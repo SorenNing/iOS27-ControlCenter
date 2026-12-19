@@ -120,13 +120,17 @@ static C27EdgePixel C27EvaluateEdge(C27GlassSDF g, BOOL dark) {
     double level = 0;
     if (inside > 0) {
         const double depth = fmax(-d, 0);
-        level = C27GlowProfile(depth / 1.35, dark) * (1.30 * 1.40 * 1.50) * pow(ny2, 0.8) * inside;
+        if (ny2 > 0.0 && depth < (dark ? 22.3 : 12.9)) {
+            level = C27GlowProfile(depth / 1.35, dark) * (1.30 * 1.40 * 1.50) * (ny2 == 1.0 ? 1.0 : pow(ny2, 0.8)) * inside;
+        }
         if (ny < 0) {
             const double t = (depth - 33) / 23.5;
             a += 0.016 * exp(-t * t) * ny2 * inside;
         }
-        const double t = depth / 45.5;
-        a += 0.021 * exp(-t * t) * nx2 * inside;
+        if (nx2 > 0.0) {
+            const double t = depth / 45.5;
+            a += 0.021 * exp(-t * t) * nx2 * inside;
+        }
     }
     pixel.shade = (uint8_t)(C27GlassClamp(a * 1.50, 0, 1) * 255);
     pixel.glow = (uint8_t)C27GlassClamp(level, 0, 255);
@@ -158,17 +162,24 @@ static BOOL C27RenderEdges(C27GlassRequest *request, C27GlassRaster *raster) {
     const double axisExtent = useCont ? clampedR * C27GlassContinuousExtentRatio : clampedR;
     /* Beyond this depth from all 4 box edges, C27EvaluateEdge is provably {0,0}
      * (glow stops at 22px, shade exp(-(170/45.5)^2) < 1e-6 -> uint8 0). */
-    const double deepInteriorCut = 170.0 + 0.30 * clampedR;
+    const double deepInteriorCut = 170.0 + (useCont ? 0.30 * clampedR : 0.0);
     const BOOL exactMirrorX = columns != NULL && (2.0 * cx == (double)s.edgeWidth);
     if (columns) {
         for (size_t x = 0; x < s.edgeWidth; ++x)
             columns[x].qx = fabs(x + 0.5 - cx) - (halfW - axisExtent);
     }
+    size_t deepFlatRow = s.edgeHeight;
     for (size_t y = 0; y < s.edgeHeight; ++y) {
         if (C27Cancelled(request)) { free(columns); free(shade); free(glow); return NO; }
         const double dyAbs = fabs(y + 0.5 - cy);
         const double qy = dyAbs - (halfH - axisExtent);
-        const BOOL yDeep = useCont && (halfH - dyAbs >= deepInteriorCut);
+        const BOOL yDeep = (halfH - dyAbs >= deepInteriorCut);
+        if (columns && yDeep && qy <= 0.0 && deepFlatRow != s.edgeHeight) {
+            const size_t rowBytes = s.edgeWidth * 4;
+            __builtin_memcpy(shade + y * rowBytes, shade + deepFlatRow * rowBytes, rowBytes);
+            __builtin_memcpy(glow + y * rowBytes, glow + deepFlatRow * rowBytes, rowBytes);
+            continue;
+        }
         C27EdgePixel rowPixel = {0, 0};
         BOOL rowReady = NO;
         for (size_t x = 0; x < s.edgeWidth; ++x) {
@@ -196,9 +207,14 @@ static BOOL C27RenderEdges(C27GlassRequest *request, C27GlassRaster *raster) {
                 if (axis == 1) { columns[x].pixel = pixel; columns[x].ready = 1; }
                 if (axis == 2) { rowPixel = pixel; rowReady = YES; }
             }
-            const size_t i = (y * s.edgeWidth + x) * 4;
-            shade[i + 3] = pixel.shade;
-            glow[i] = glow[i + 1] = glow[i + 2] = glow[i + 3] = pixel.glow;
+            if (pixel.shade || pixel.glow) {
+                const size_t i = (y * s.edgeWidth + x) * 4;
+                if (pixel.shade) shade[i + 3] = pixel.shade;
+                if (pixel.glow) glow[i] = glow[i + 1] = glow[i + 2] = glow[i + 3] = pixel.glow;
+            }
+        }
+        if (columns && yDeep && qy <= 0.0 && deepFlatRow == s.edgeHeight) {
+            deepFlatRow = y;
         }
     }
     free(columns);
@@ -265,10 +281,24 @@ static BOOL C27RenderShadow(C27GlassRequest *request, C27GlassRaster *raster) {
             start = left + r - half;
             end = left + s.width * scale - r + half;
         }
-        for (size_t x = 0; x < width; ++x) {
+        float *dstRow = horizontal + row * width;
+        const double invSpread = 1.0 / spread;
+        const BOOL exactShadowMirrorX = (2.0 * left + s.width * scale == (double)width);
+        const size_t xLimit = exactShadowMirrorX ? (width + 1) / 2 : width;
+        for (size_t x = 0; x < xLimit; ++x) {
             const double px = x + 0.5;
-            horizontal[row * width + x] = (float)(0.5 *
-                           (erfc((px - end) / spread) - erfc((px - start) / spread)));
+            const double uStart = (px - start) * invSpread;
+            const double uEnd = (px - end) * invSpread;
+            /* |u| >= 6.0: erfc(6) < 2.2e-17, IEEE-754 float result is exact 0.0f / 1.0f. */
+            if (uStart <= -6.0 || uEnd >= 6.0) continue;
+            float val;
+            if (uStart >= 6.0 && uEnd <= -6.0) {
+                val = 1.0f;
+            } else {
+                val = (float)(0.5 * (erfc(uEnd) - erfc(uStart)));
+            }
+            dstRow[x] = val;
+            if (exactShadowMirrorX) dstRow[width - 1 - x] = val;
         }
     }
     /* Four-sigma truncation; preserves the original normalization, not an
@@ -301,15 +331,22 @@ static BOOL C27RenderShadow(C27GlassRequest *request, C27GlassRaster *raster) {
         const int kMax = middle < reach ? middle : reach;
         if (kMin > kMax) continue;
         if (useRowAcc) {
-            __builtin_memset(acc, 0, width * sizeof(double));
+            const BOOL exactShadowMirrorX = (2.0 * left + s.width * scale == (double)width);
+            const size_t xLim = exactShadowMirrorX ? (width + 1) / 2 : width;
+            __builtin_memset(acc, 0, xLim * sizeof(double));
             for (int k = kMin; k <= kMax; ++k) {
                 const float *src = horizontal + (size_t)(middle - k) * width;
                 const double w = weights[k + reach];
-                for (size_t x = 0; x < width; ++x) acc[x] += src[x] * w;
+                for (size_t x = 0; x < xLim; ++x) acc[x] += src[x] * w;
             }
             uint8_t *dst = bytes + y * width * 4;
-            for (size_t x = 0; x < width; ++x)
-                dst[x * 4 + 3] = (uint8_t)(C27GlassClamp(acc[x] * (0.012 * 1.50), 0, 1) * 255 + 0.5);
+            for (size_t x = 0; x < xLim; ++x) {
+                const uint8_t a = (uint8_t)(C27GlassClamp(acc[x] * (0.012 * 1.50), 0, 1) * 255 + 0.5);
+                if (a) {
+                    dst[x * 4 + 3] = a;
+                    if (exactShadowMirrorX) dst[(width - 1 - x) * 4 + 3] = a;
+                }
+            }
         } else {
             for (size_t x = 0; x < width; ++x) {
                 double coverage = 0;
@@ -455,6 +492,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
     NSHashTable<CALayer *> *_nativeClockSublayers;
     CFAbsoluteTime _lastChange;
     NSUInteger _transitionRimEpoch;
+    int8_t _lastBackdropState;
     BOOL _flushScheduled, _glassContinuousCorners, _followingTransition, _installedCompact, _transitionRimActive, _glassBackdropSuspended, _radiusChangedInTransition;
 }
 @property(nonatomic, readwrite) BOOL ready;
@@ -497,6 +535,7 @@ static NSString *C27SpecKey(C27GlassSpec s) {
 
 - (void)c27Setup {
     _glassCornerRadius = CGFLOAT_MAX;
+    _lastBackdropState = -1;
     self.backgroundColor = UIColor.clearColor;
     self.opaque = NO;
     self.userInteractionEnabled = NO;
@@ -900,8 +939,13 @@ static NSString *C27SpecKey(C27GlassSpec s) {
 - (void)c27SyncBackdropActive {
     BOOL visible = !_glassBackdropSuspended && self.window != nil && !self.hidden &&
                    self.alpha > 0.01 && self.layer.opacity > 0.01f;
-    C27SetGaussianBackdropEnabled(_gaussianLayer, visible && !_gaussianLayer.hidden);
-    C27SetBackdropLayersEnabled(_material.layer, visible && !_material.hidden, 3);
+    BOOL gaussOn = visible && !_gaussianLayer.hidden;
+    BOOL matOn = visible && !_material.hidden;
+    int8_t state = (int8_t)((gaussOn ? 2 : 0) | (matOn ? 1 : 0));
+    if (state == _lastBackdropState) return;
+    _lastBackdropState = state;
+    C27SetGaussianBackdropEnabled(_gaussianLayer, gaussOn);
+    C27SetBackdropLayersEnabled(_material.layer, matOn, 3);
 }
 
 - (void)setHidden:(BOOL)hidden {
@@ -1040,9 +1084,11 @@ static NSString *C27SpecKey(C27GlassSpec s) {
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
+    _lastBackdropState = -1;
     if (!self.window) {
         C27SetGaussianBackdropEnabled(_gaussianLayer, NO);
         C27SetBackdropLayersEnabled(_material.layer, NO, 3);
+        _lastBackdropState = 0;
         // UIKit may temporarily detach a module during expand/collapse or edit
         // transitions. Keep the last complete Light/rim/shadow composite.
         if (_activeRequest)

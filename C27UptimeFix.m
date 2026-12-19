@@ -22,24 +22,31 @@ static id C27UptimeIvar(id object,const char *name) {
 @end
 static void C27UptimeUpdate(id object) {
     if (!NSThread.isMainThread || ![object isKindOfClass:gUptimeButtonClass]) return;
+    static SEL selLabel, selSetText;
+    static dispatch_once_t selOnce;
+    dispatch_once(&selOnce, ^{
+        selLabel = sel_registerName("uptimeLabel");
+        selSetText = sel_registerName("setUptimeText");
+    });
     UIViewController *controller=object;UIView *view=controller.viewIfLoaded;
-    UILabel *label=C27FiveObject(object,NSSelectorFromString(@"uptimeLabel"));
+    UILabel *label=C27FiveObject(object,selLabel);
     if (!view || ![label isKindOfClass:UILabel.class]) return;
     // The old controller positions its fixed-width label before its parent
     // receives real bounds. Use the current local bounds, never view.center.
     CGRect frame=CGRectInset(view.bounds,6,0);
     if (frame.size.width<0) frame.size.width=0;
     if (!CGRectEqualToRect(label.frame,frame)) label.frame=frame;
-    label.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    if (label.autoresizingMask!=(UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight))
+        label.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     // Use the module's formatter verbatim: keep newlines, spaces and units.
     // Only remove a leading heart and its optional variation selector/space.
-    if (oUptimeText) oUptimeText(object,NSSelectorFromString(@"setUptimeText"));
+    if (oUptimeText) oUptimeText(object,selSetText);
     NSString *text=label.text;
     if ([text hasPrefix:@"❤️"]) text=[text substringFromIndex:@"❤️".length];
     else if ([text hasPrefix:@"❤"]) text=[text substringFromIndex:@"❤".length];
     if (text!=label.text) {
         while ([text hasPrefix:@" "]) text=[text substringFromIndex:1];
-        label.text=text;
+        if (![text isEqualToString:label.text]) label.text=text;
     }
 }
 static void C27UptimeStop(id object) {
@@ -47,7 +54,7 @@ static void C27UptimeStop(id object) {
     [state.timer invalidate];state.timer=nil;
     // Also retires the timer that a naturally loaded old module may already
     // have created before this metadata hook was registered.
-    if (oUptimeRemove) oUptimeRemove(object,NSSelectorFromString(@"removeTimer"));
+    if (oUptimeRemove) oUptimeRemove(object,sel_registerName("removeTimer"));
 }
 static void C27UptimeAdd(id object,SEL cmd) {
     (void)cmd;if (!NSThread.isMainThread) return;
@@ -60,9 +67,10 @@ static void C27UptimeAdd(id object,SEL cmd) {
     __weak UIViewController *weakController=object;
     state.timer=[NSTimer timerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer){
         UIViewController *controller=weakController;
-        if (!controller) {[timer invalidate];return;}
+        if (!controller || !C27FiveIsPresented() || !controller.viewIfLoaded.window) {[timer invalidate];return;}
         C27UptimeUpdate(controller);
     }];
+    state.timer.tolerance=0.15;
     // Tracking the control-center pull gesture must not pause the first tick.
     [NSRunLoop.mainRunLoop addTimer:state.timer forMode:NSRunLoopCommonModes];
 }

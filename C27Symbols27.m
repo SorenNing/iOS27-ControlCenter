@@ -33,7 +33,18 @@ static _Atomic uintptr_t gCC27TextEnd = 0;
 static _Atomic uintptr_t gCC27ModTextStart = 0;
 static _Atomic uintptr_t gCC27ModTextEnd = 0;
 static _Atomic int gCC27NeedRescan = 1;
+static _Atomic uint32_t gCC27ScannedImageCount = 0;
+static _Atomic int gSym27BoldTextCache = -1;
 static CFTimeInterval gCC27LastRangeScan = 0.0;
+
+static BOOL C27Symbols27IsBoldTextEnabled(void);
+static BOOL C27Symbols27IsBoldTextEnabled(void) {
+    int v = atomic_load_explicit(&gSym27BoldTextCache, memory_order_acquire);
+    if (v >= 0) return v != 0;
+    BOOL bold = UIAccessibilityIsBoldTextEnabled();
+    atomic_store_explicit(&gSym27BoldTextCache, bold ? 1 : 0, memory_order_release);
+    return bold;
+}
 
 // Lock-free 4096-slot exact-pointer 2-way table (32KiB L1/L2-resident).
 // Unlike a monotonic bloom filter, exact pointer slots never saturate into
@@ -175,7 +186,9 @@ static void C27Symbols27RefreshCC27Ranges(void) {
     }
 
     uint32_t count = _dyld_image_count();
-    for (uint32_t i = 0; i < count; i++) {
+    uint32_t prevCount = atomic_load_explicit(&gCC27ScannedImageCount, memory_order_acquire);
+    uint32_t startIdx = (prevCount <= count) ? prevCount : 0;
+    for (uint32_t i = startIdx; i < count; i++) {
         const char *name = _dyld_get_image_name(i);
         if (!name) continue;
         BOOL isMain = (strstr(name, "ControlCenter27.dylib") != NULL);
@@ -209,6 +222,7 @@ static void C27Symbols27RefreshCC27Ranges(void) {
             cmdPtr += lc->cmdsize;
         }
     }
+    atomic_store_explicit(&gCC27ScannedImageCount, count, memory_order_release);
 }
 
 static BOOL C27Symbols27AddrInCC27(const void *rawAddr) {
@@ -359,7 +373,7 @@ static BOOL C27Symbols27ConfigIsBold(UIImageConfiguration *config) {
     if (parsed && parsed.weightHint >= 0) {
         return parsed.weightHint == 1;
     }
-    return UIAccessibilityIsBoldTextEnabled();
+    return C27Symbols27IsBoldTextEnabled();
 }
 
 static UIImage *C27Symbols27RawImage(NSString *canonical, NSDictionary *entry, BOOL bold) {
@@ -399,10 +413,11 @@ static UIImage *C27Symbols27RawImage(NSString *canonical, NSDictionary *entry, B
                         rgba[i * 4 + 3] = a;
                     }
                 }
-                CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-                CGContextRef ctx = CGBitmapContextCreate(rgba, w, h, 8, w * 4, cs,
+                static CGColorSpaceRef sharedCS = NULL;
+                static dispatch_once_t csOnce;
+                dispatch_once(&csOnce, ^{ sharedCS = CGColorSpaceCreateDeviceRGB(); });
+                CGContextRef ctx = CGBitmapContextCreate(rgba, w, h, 8, w * 4, sharedCS,
                                                          kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast);
-                CGColorSpaceRelease(cs);
                 if (ctx) {
                     CGImageRef cgImg = CGBitmapContextCreateImage(ctx);
                     CGContextRelease(ctx);
@@ -448,14 +463,18 @@ static UIImage *C27Symbols27RenderFitted(UIImage *raw, CGSize targetSize, UIImag
     CGFloat dh = src.height * sc;
     CGRect drawRect = CGRectMake((targetSize.width - dw) * 0.5, (targetSize.height - dh) * 0.5, dw, dh);
 
-    UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat preferredFormat];
-    fmt.opaque = NO;
-    fmt.scale = 3.0;
-    if (@available(iOS 12.0, *)) {
-        // 8-bit standard range halves GPU texture memory & bandwidth for monochrome template icons.
-        fmt.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
-    }
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:targetSize format:fmt];
+    static UIGraphicsImageRendererFormat *sharedFmt = nil;
+    static dispatch_once_t fmtOnce;
+    dispatch_once(&fmtOnce, ^{
+        sharedFmt = [UIGraphicsImageRendererFormat preferredFormat];
+        sharedFmt.opaque = NO;
+        sharedFmt.scale = 3.0;
+        if (@available(iOS 12.0, *)) {
+            // 8-bit standard range halves GPU texture memory & bandwidth for monochrome template icons.
+            sharedFmt.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+        }
+    });
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:targetSize format:sharedFmt];
     UIImage *rendered = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         (void)ctx;
         [raw drawInRect:drawRect];
@@ -519,7 +538,7 @@ static UIImage *C27Symbols27Lookup(NSString *name, UIImageConfiguration *config,
     }
     NSDictionary *entry = gSym27Entries[canonical];
     C27Sym27ParsedCfg *parsed = C27Symbols27ParseConfig(config);
-    BOOL bold = (parsed && parsed.weightHint >= 0) ? (parsed.weightHint == 1) : UIAccessibilityIsBoldTextEnabled();
+    BOOL bold = (parsed && parsed.weightHint >= 0) ? (parsed.weightHint == 1) : C27Symbols27IsBoldTextEnabled();
     NSArray *rec = bold ? (entry[@"bold"] ?: entry[@"reg"]) : entry[@"reg"];
     BOOL hasPackRec = ([rec isKindOfClass:NSArray.class] && rec.count == 3);
     NSString *fname = bold ? (entry[@"boldFile"] ?: entry[@"file"]) : entry[@"file"];
@@ -710,8 +729,9 @@ static id C27HookNamedInBundle(id self, SEL cmd, NSString *name, NSBundle *bundl
 }
 
 static id C27HookApplySymCfg(id self, SEL cmd, UIImageSymbolConfiguration *config) {
+    if (gInSymbols27 || !self || !config) return oApplySymCfg ? oApplySymCfg(self, cmd, config) : self;
     BOOL tagged = C27Symbols27MaybeTagged((__bridge const void *)self) || C27Symbols27AddrInCC27(__builtin_return_address(0));
-    if (!gInSymbols27 && config && tagged && [self isKindOfClass:UIImage.class]) {
+    if (tagged && [self isKindOfClass:UIImage.class]) {
         UIImage *reapplied = C27Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
@@ -723,8 +743,9 @@ static id C27HookApplySymCfg(id self, SEL cmd, UIImageSymbolConfiguration *confi
 }
 
 static id C27HookApplyCfg(id self, SEL cmd, UIImageConfiguration *config) {
+    if (gInSymbols27 || !self || !config) return oApplyCfg ? oApplyCfg(self, cmd, config) : self;
     BOOL tagged = C27Symbols27MaybeTagged((__bridge const void *)self) || C27Symbols27AddrInCC27(__builtin_return_address(0));
-    if (!gInSymbols27 && tagged && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
+    if (tagged && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
         UIImage *reapplied = C27Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
@@ -736,8 +757,9 @@ static id C27HookApplyCfg(id self, SEL cmd, UIImageConfiguration *config) {
 }
 
 static id C27HookWithCfg(id self, SEL cmd, UIImageConfiguration *config) {
+    if (gInSymbols27 || !self || !config) return oWithCfg ? oWithCfg(self, cmd, config) : self;
     BOOL tagged = C27Symbols27MaybeTagged((__bridge const void *)self) || C27Symbols27AddrInCC27(__builtin_return_address(0));
-    if (!gInSymbols27 && tagged && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
+    if (tagged && [self isKindOfClass:UIImage.class] && [config isKindOfClass:UIImageSymbolConfiguration.class]) {
         UIImage *reapplied = C27Symbols27ReapplyConfig((UIImage *)self, config);
         if (reapplied) return reapplied;
     }
@@ -807,7 +829,7 @@ static id C27HookSymbolConfig(id self, SEL cmd) {
 
 static id C27HookImgViewInitWithImage(id self, SEL cmd, UIImage *image) {
     id res = oImgViewInitWithImage ? oImgViewInitWithImage(self, cmd, image) : self;
-    if (!gInSymbols27 && res && C27Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC27Sym27MetaKey)) {
+    if (!gInSymbols27 && image && res && C27Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC27Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIImageView *)res preferredSymbolConfiguration];
         if (pref) {
             UIImage *reapplied = C27Symbols27ReapplyConfig(image, pref);
@@ -823,7 +845,7 @@ static id C27HookImgViewInitWithImage(id self, SEL cmd, UIImage *image) {
 }
 
 static void C27HookImgViewSetImage(id self, SEL cmd, UIImage *image) {
-    if (!gInSymbols27 && C27Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC27Sym27MetaKey)) {
+    if (!gInSymbols27 && image && C27Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC27Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIImageView *)self preferredSymbolConfiguration];
         if (pref) {
             UIImage *reapplied = C27Symbols27ReapplyConfig(image, pref);
@@ -850,7 +872,7 @@ static void C27HookImgViewSetPrefCfg(id self, SEL cmd, UIImageSymbolConfiguratio
 }
 
 static void C27HookBtnSetImgForState(id self, SEL cmd, UIImage *image, UIControlState state) {
-    if (!gInSymbols27 && C27Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC27Sym27MetaKey)) {
+    if (!gInSymbols27 && image && C27Symbols27MaybeTagged((__bridge const void *)image) && objc_getAssociatedObject(image, &kC27Sym27MetaKey)) {
         UIImageSymbolConfiguration *pref = [(UIButton *)self preferredSymbolConfigurationForImageInState:state];
         if (!pref && state != UIControlStateNormal) {
             pref = [(UIButton *)self preferredSymbolConfigurationForImageInState:UIControlStateNormal];
@@ -898,18 +920,23 @@ static void C27HookBtnSetConfig(id self, SEL cmd, UIButtonConfiguration *config)
 }
 
 static void C27HookBtnModSetGlyphImage(id self, SEL cmd, UIImage *image) {
-    if (!gInSymbols27 && [image isKindOfClass:UIImage.class]) {
+    if (!gInSymbols27 && image && C27Symbols27MaybeTagged((__bridge const void *)image) && [image isKindOfClass:UIImage.class]) {
         C27Sym27Meta *meta = objc_getAssociatedObject(image, &kC27Sym27MetaKey);
         if (meta && !meta.appliedConfig && meta.usedDefaultUnconfiguredMetrics) {
             // Standalone connectivity/hearing modules pass unconfigured systemImageNamed: (17pt)
             // before attachment to C27ButtonModuleView; upgrade once to Control Center's 25pt Semibold Medium.
+            static CGFloat cachedScreenW = -1.0;
+            static UIImageSymbolConfiguration *cachedCfg = nil;
             CGFloat screenW = UIScreen.mainScreen.bounds.size.width;
-            CGFloat scaleFactor = (screenW >= 420.0) ? 1.04 : ((screenW > 1.0 && screenW < 385.0) ? 0.94 : 1.0);
-            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:(25.0 * scaleFactor)
-                                                                                              weight:UIImageSymbolWeightSemibold
-                                                                                               scale:UIImageSymbolScaleMedium];
-            if (cfg) {
-                UIImage *sized = C27Symbols27ReapplyConfig(image, cfg);
+            if (!cachedCfg || fabs(screenW - cachedScreenW) > 1.0) {
+                cachedScreenW = screenW;
+                CGFloat scaleFactor = (screenW >= 420.0) ? 1.04 : ((screenW > 1.0 && screenW < 385.0) ? 0.94 : 1.0);
+                cachedCfg = [UIImageSymbolConfiguration configurationWithPointSize:(25.0 * scaleFactor)
+                                                                            weight:UIImageSymbolWeightSemibold
+                                                                             scale:UIImageSymbolScaleMedium];
+            }
+            if (cachedCfg) {
+                UIImage *sized = C27Symbols27ReapplyConfig(image, cachedCfg);
                 if (sized) image = sized;
             }
         }
@@ -952,6 +979,12 @@ void C27Symbols27Install(void) {
     if (!gSym27Entries.count) return;
     _dyld_register_func_for_add_image(C27Symbols27OnImageAdd);
     C27Symbols27RefreshCC27Ranges();
+    [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityBoldTextStatusDidChangeNotification
+                                                    object:nil
+                                                     queue:nil
+                                                usingBlock:^(__unused NSNotification *note) {
+        atomic_store_explicit(&gSym27BoldTextCache, UIAccessibilityIsBoldTextEnabled() ? 1 : 0, memory_order_release);
+    }];
     C27Symbols27InstallButtonGlyphGuard();
     Class meta = object_getClass((id)UIImage.class);
     if (!meta) return;

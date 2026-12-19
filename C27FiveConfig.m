@@ -89,31 +89,78 @@ NSArray *C27FiveDefaultSlots(void) { return @[@"builtin:4",@"builtin:2",@"builti
 id C27FiveGet(id object, NSString *key) {
     @try { return object ? [object valueForKey:key] : nil; } @catch(NSException *e) { return nil; }
 }
+static BOOL C27FiveSigCheck(Class cls, SEL sel, uint8_t kind) {
+    if (!cls || !sel) return NO;
+    // Direct-mapped 64-slot main-thread cache avoids repeated class_getInstanceMethod
+    // + method_getReturnType + NSArray allocation on hot layout/scroll paths.
+    if (NSThread.isMainThread) {
+        enum { C27SigCacheSize = 64 };
+        static struct { Class cls; SEL sel; uint8_t kind; uint8_t ok; } cache[C27SigCacheSize];
+        uintptr_t h = ((uintptr_t)(__bridge void *)cls >> 4) ^ ((uintptr_t)(void *)sel >> 2) ^ (uintptr_t)kind;
+        NSUInteger slot = (NSUInteger)(h & (C27SigCacheSize - 1));
+        if (cache[slot].cls == cls && cache[slot].sel == sel && cache[slot].kind == kind && cache[slot].ok) {
+            return cache[slot].ok == 1;
+        }
+        BOOL valid = NO;
+        if (kind == 1) {
+            Method method = class_getInstanceMethod(cls, sel);
+            if (method && method_getNumberOfArguments(method) == 2) {
+                char ret[64]; ret[sizeof(ret)-2] = '\0';
+                method_getReturnType(method, ret, sizeof(ret));
+                BOOL retOK = ret[sizeof(ret)-2] == '\0'
+                    ? (C27HookTypeMatches(ret, "@") || C27HookTypeMatches(ret, "#"))
+                    : (C27HookSignatureMatches(method, "@", @[]) || C27HookSignatureMatches(method, "#", @[]));
+                if (retOK) {
+                    char arg0[32], arg1[32];
+                    method_getArgumentType(method, 0, arg0, sizeof(arg0));
+                    method_getArgumentType(method, 1, arg1, sizeof(arg1));
+                    valid = C27HookTypeMatches(arg0, "@") && C27HookTypeMatches(arg1, ":");
+                }
+            }
+        } else if (kind == 2) {
+            valid = C27HookCanInstall(cls, sel, "B", @[]);
+        } else if (kind == 3) {
+            valid = C27HookCanInstall(cls, sel, "v", @[]);
+        } else if (kind == 4) {
+            valid = C27HookCanInstall(cls, sel, "v", @[@"q"]);
+        }
+        cache[slot].cls = cls;
+        cache[slot].sel = sel;
+        cache[slot].kind = kind;
+        cache[slot].ok = valid ? 1 : 2;
+        return valid;
+    }
+    if (kind == 1) {
+        Method method = class_getInstanceMethod(cls, sel);
+        if (!method || method_getNumberOfArguments(method) != 2) return NO;
+        char ret[64]; ret[sizeof(ret)-2] = '\0';
+        method_getReturnType(method, ret, sizeof(ret));
+        BOOL retOK = ret[sizeof(ret)-2] == '\0'
+            ? (C27HookTypeMatches(ret, "@") || C27HookTypeMatches(ret, "#"))
+            : (C27HookSignatureMatches(method, "@", @[]) || C27HookSignatureMatches(method, "#", @[]));
+        if (!retOK) return NO;
+        char arg0[32], arg1[32];
+        method_getArgumentType(method, 0, arg0, sizeof(arg0));
+        method_getArgumentType(method, 1, arg1, sizeof(arg1));
+        return C27HookTypeMatches(arg0, "@") && C27HookTypeMatches(arg1, ":");
+    }
+    if (kind == 2) return C27HookCanInstall(cls, sel, "B", @[]);
+    if (kind == 3) return C27HookCanInstall(cls, sel, "v", @[]);
+    return C27HookCanInstall(cls, sel, "v", @[@"q"]);
+}
 id C27FiveObject(id object, SEL sel) {
-    if (!object) return nil;
-    Method method=class_getInstanceMethod(object_getClass(object),sel);
-    if (!method || method_getNumberOfArguments(method)!=2) return nil;
-    char ret[64]; ret[sizeof(ret)-2]='\0';
-    method_getReturnType(method,ret,sizeof(ret));
-    BOOL retOK=ret[sizeof(ret)-2]=='\0'
-        ? (C27HookTypeMatches(ret,"@") || C27HookTypeMatches(ret,"#"))
-        : (C27HookSignatureMatches(method,"@",@[]) || C27HookSignatureMatches(method,"#",@[]));
-    if (!retOK) return nil;
-    char arg0[32], arg1[32];
-    method_getArgumentType(method,0,arg0,sizeof(arg0));
-    method_getArgumentType(method,1,arg1,sizeof(arg1));
-    if (!C27HookTypeMatches(arg0,"@") || !C27HookTypeMatches(arg1,":")) return nil;
+    if (!object || !C27FiveSigCheck(object_getClass(object), sel, 1)) return nil;
     return ((id(*)(id,SEL))objc_msgSend)(object,sel);
 }
 BOOL C27FiveBool(id object, SEL sel) {
-    if (!object || !C27HookCanInstall(object_getClass(object),sel,"B",@[])) return NO;
+    if (!object || !C27FiveSigCheck(object_getClass(object), sel, 2)) return NO;
     return ((BOOL(*)(id,SEL))objc_msgSend)(object,sel);
 }
 void C27FiveVoid(id object, SEL sel) {
-    if (object && C27HookCanInstall(object_getClass(object),sel,"v",@[])) ((void(*)(id,SEL))objc_msgSend)(object,sel);
+    if (object && C27FiveSigCheck(object_getClass(object), sel, 3)) ((void(*)(id,SEL))objc_msgSend)(object,sel);
 }
 void C27FiveSetInteger(id object, SEL sel, NSInteger v) {
-    if (object && C27HookCanInstall(object_getClass(object),sel,"v",@[@"q"])) ((void(*)(id,SEL,NSInteger))objc_msgSend)(object,sel,v);
+    if (object && C27FiveSigCheck(object_getClass(object), sel, 4)) ((void(*)(id,SEL,NSInteger))objc_msgSend)(object,sel,v);
 }
 static BOOL C27FiveValid(NSInteger mode, NSArray *slots) {
     if (mode!=0 && mode!=4 && mode!=5) return NO;

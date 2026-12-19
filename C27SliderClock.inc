@@ -35,6 +35,7 @@ enum { C27ClockWatchCapacity = 32 };
 static os_unfair_lock c27ClockWatchLock = OS_UNFAIR_LOCK_INIT;
 static _Atomic(uint32_t) c27ClockWatchCount;
 static _Atomic(uint32_t) c27ClockWatchOverflow;
+static _Atomic(int) c27ClockWatchHighWater;
 static _Atomic(uintptr_t) c27ClockWatchSlots[C27ClockWatchCapacity];
 static uint32_t c27ClockWatchRefs[C27ClockWatchCapacity];
 
@@ -55,6 +56,8 @@ static void C27ClockWatchAdd(CALayer *layer) {
     if (freeIdx >= 0) {
         c27ClockWatchRefs[freeIdx] = 1;
         atomic_store_explicit(&c27ClockWatchSlots[freeIdx], ptr, memory_order_release);
+        int hw = atomic_load_explicit(&c27ClockWatchHighWater, memory_order_relaxed);
+        if (freeIdx + 1 > hw) atomic_store_explicit(&c27ClockWatchHighWater, freeIdx + 1, memory_order_release);
     } else {
         atomic_fetch_add_explicit(&c27ClockWatchOverflow, 1, memory_order_release);
     }
@@ -70,6 +73,12 @@ static void C27ClockWatchRemovePtr(uintptr_t ptr) {
         if (cur == ptr && c27ClockWatchRefs[i] > 0) {
             if (--c27ClockWatchRefs[i] == 0) {
                 atomic_store_explicit(&c27ClockWatchSlots[i], 0, memory_order_release);
+                int hw = atomic_load_explicit(&c27ClockWatchHighWater, memory_order_relaxed);
+                if (i + 1 == hw) {
+                    int nextHw = i;
+                    while (nextHw > 0 && c27ClockWatchRefs[nextHw - 1] == 0) nextHw--;
+                    atomic_store_explicit(&c27ClockWatchHighWater, nextHw, memory_order_release);
+                }
                 uint32_t prev = atomic_load_explicit(&c27ClockWatchCount, memory_order_relaxed);
                 if (prev > 0) atomic_store_explicit(&c27ClockWatchCount, prev - 1, memory_order_release);
             }
@@ -97,7 +106,9 @@ static inline BOOL C27ClockLayerMaybeWatched(CALayer *layer) {
     if (__builtin_expect(atomic_load_explicit(&c27ClockWatchOverflow, memory_order_relaxed) != 0, 0))
         return YES;
     uintptr_t ptr = (uintptr_t)(__bridge void *)layer;
-    for (int i = 0; i < C27ClockWatchCapacity; i++) {
+    int hw = atomic_load_explicit(&c27ClockWatchHighWater, memory_order_acquire);
+    if (hw > C27ClockWatchCapacity) hw = C27ClockWatchCapacity;
+    for (int i = 0; i < hw; i++) {
         if (atomic_load_explicit(&c27ClockWatchSlots[i], memory_order_relaxed) == ptr) return YES;
     }
     return NO;
